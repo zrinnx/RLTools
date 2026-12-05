@@ -3,9 +3,7 @@
 Tools and macros for Roblox **Rogue Lineage**, in the game's own look. One AutoHotkey v2 app: a small RL button opens a menu where you switch features on and off.
 
 ## Download
-Get the newest version from **[Releases](https://github.com/zrinnx/RLTools/releases/latest)**:
-- **RLTools.zip**: nothing taught yet.
-- **RLTools.partially.taught.zip**: Subclass Automation ingredients / ingots, Spell Watch spells and potions and the Gate box title already taught (on one screen size; re-teach any that aren't recognised on yours).
+Get **RLTools.zip** from the newest **[Release](https://github.com/zrinnx/RLTools/releases/latest)**. Nothing comes taught: you teach your own items and spells on your screen.
 
 ## Install
 1. Install **AutoHotkey v2** (free): https://www.autohotkey.com ("Download v2.0").
