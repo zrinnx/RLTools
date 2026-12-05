@@ -1,0 +1,26 @@
+# RLTools
+
+Tools and macros for Roblox **Rogue Lineage**, in the game's own look. One AutoHotkey v2 app: a small RL button opens a menu where you switch features on and off.
+
+## Download
+Get the newest version from **[Releases](https://github.com/zrinnx/RLTools/releases/latest)**:
+- **RLTools.zip**: nothing taught yet.
+- **RLTools.partially.taught.zip**: Subclass Automation ingredients / ingots, Spell Watch spells and potions and the Gate box title already taught (on one screen size; re-teach any that aren't recognised on yours).
+
+## Install
+1. Install **AutoHotkey v2** (free): https://www.autohotkey.com ("Download v2.0").
+2. Unzip the RLTools folder anywhere (e.g. Documents).
+3. Double-click `RLTools.ahk`. The RL button shows while Roblox is the active window; click it for the menu.
+
+## What's in it
+- **GUI:** mana overlay (your picture, or one made in the Mana Overlay Builder), General Overlay (pictures and ticks over the health / hunger / toxicity bars), Inventory Highlighting.
+- **FEATURES:** Menu Macro, Gate Autofill, Backwards Run, cooldown indicators, Autoclicker, Subclass Automation and Training, Kill Counter, Edict Checklist.
+- **SETTINGS:** hotkeys, options, UPDATE, Discord, EXPORT ALL (move everything of yours to another PC).
+- **EXTERNAL:** start your own .ahk macros from RLTools.
+- **PRESETS:** global profiles and mana / general overlay presets.
+
+## Updating
+Settings > UPDATES & DISCORD > **UPDATE** can check here for a new version (or pick a downloaded .zip). Turn on **Auto-update** in Settings > Options to be asked at start. Your settings, presets, overlays and taught items are kept.
+
+## Discord
+Suggestions and news of updates: https://discord.gg/pZY9vdrXD
