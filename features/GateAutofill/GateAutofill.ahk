@@ -1,0 +1,191 @@
+; ============================================================================
+;  Gate Autofill  -  a feature of RLTools (RLTools.ahk includes this file). Gaia only.
+;  With the Gate box open, press "/" and type an abbreviation (sk, d1, df2 ...): as soon as it matches one
+;  destination for sure, RLTools erases it and pastes the full name (gates.ini).
+;  It never blocks the keyboard. Optional: press Enter by itself.
+;  Setup (SET UP on its row): open the Gate box and drag a box around its white "Gate" title.
+;  Facts: docs/FEATURES.md §8, docs/GAME-HUD.md.
+; ============================================================================
+#Include %A_LineFile%\..\GateMatch.ahk
+
+global GADir := RegExReplace(A_LineFile, "\\[^\\]+$")
+global GADict := GALoad(GADir "\gates.ini")
+global GATitlePng := GADir "\gate-title.png"       ; white pixels of the Gate box's title
+global GAEnabled := IniRead(RLTINI, "Features", "GateAutofill", 0) = 1
+global GAAutoEnter := IniRead(RLTINI, "GateAutofill", "AutoEnter", 0) = 1
+global GATypeIt := IniRead(RLTINI, "GateAutofill", "TypeIt", 0) = 1      ; type instead of paste
+global GAAfter := Trim(IniRead(RLTINI, "GateAutofill", "AfterText", ""))   ; added after every fill (user, 2026-11-30)
+global GAHook := ""
+RLTSlashFns.Push(GAOnSlash)
+RLTSuspendFns.Push((on) => on ? GAStopHooks() : 0)
+
+GAIsOn() => GAEnabled
+GAOn() {
+    global GAEnabled := true
+}
+GAOff() {
+    global GAEnabled := false
+    GAStopHooks()
+}
+
+GAGetTypeIt() => GATypeIt
+GASetTypeIt(on) {
+    global GATypeIt := on
+    IniWrite on ? 1 : 0, RLTINI, "GateAutofill", "TypeIt"
+}
+
+GAGetAutoEnter() => GAAutoEnter
+GASetAutoEnter(on) {
+    global GAAutoEnter := on
+    IniWrite on ? 1 : 0, RLTINI, "GateAutofill", "AutoEnter"
+}
+
+; After-Text: any text or emojis added after the name. Gate reads only the first keyword, so "Skycastle :)" still
+; gates; it's for fun / taunts. Lives in [GateAutofill], so global presets keep it.
+GAExtras() => [{zone: "x:GateAutofill:after", label: "AFTER TEXT"}]
+GAExtra(action) {
+    if action = "after"
+        RLTAsk("Text added after every Gate fill (empty = none)", GAAfter, GASetAfter, , , 260)
+}
+GASetAfter(text) {
+    global GAAfter := Trim(text)
+    IniWrite GAAfter, RLTINI, "GateAutofill", "AfterText"
+    if RLTMenuOpen()
+        RLTRenderMenu()
+}
+GABlurb() => GAAfter = "" ? "" : "After the name: " GAAfter
+GAFillText(dest) => GAAfter = "" ? dest : dest " " GAAfter
+
+; "/" was pressed in Roblox: start listening at once (fast typers' first letters come before any check),
+; then make sure it's the Gate box; if it isn't (chat), stop without touching anything.
+global GAGate := ""                                 ; "" = not checked yet, else true / false
+GAOnSlash() {
+    global GAHook, GAGate := ""
+    if !GAEnabled || RLTSuspended
+        return
+    GAStopHooks()
+    GAHook := InputHook("V L40")                    ; V: keys still reach Roblox; we only watch
+    GAHook.KeyOpt("{Enter}{NumpadEnter}{Escape}", "E")
+    GAHook.OnChar := GAOnChar
+    GAHook.Start()
+    SetTimer GACheckGate, -120                      ; the box needs a moment to focus
+}
+
+GACheckGate() {
+    global GAGate
+    if GAGate != "" || !IsObject(GAHook) || !GAHook.InProgress
+        return
+    GAGate := GAGateOpen()
+    if !GAGate
+        GAHook.Stop()
+    else
+        GAOnChar(GAHook, "")                        ; letters typed before the check may already match
+}
+
+GAOnChar(ih, ch) {
+    global GAGate
+    if !ih.InProgress
+        return
+    dest := GAMatch(GADict, ih.Input)
+    if dest = ""
+        return
+    if GAGate = ""                                  ; a match before the timed check: check now
+        GAGate := GAGateOpen()
+    if !GAGate {
+        ih.Stop()
+        return
+    }
+    n := StrLen(ih.Input)
+    ih.Stop()
+    ; fill from a timer, out of the hook's callback, once the user's last key is released
+    text := GAFillText(dest)
+    SetTimer () => GAFill(n, text), -1
+}
+
+; Fill: erase the abbreviation, then paste the name (instant; your clipboard is put back afterwards).
+; Settings > Options can switch to typing it instead (SendEvent with a key delay: Roblox drops or reorders fast
+; typed input). While it fills, the user's own keys are held back so they can't land in the middle; the guard
+; is always removed afterwards, and nothing is blocked once the name is in.
+; An Enter the user presses meanwhile isn't lost: it's sent right after the name (user, 2026-12-04: the guard
+; swallowed it). Auto Enter goes straight after the paste, before the wait to restore the clipboard (quicker).
+GAFill(n, dest) {
+    userEnter := false
+    guard := InputHook("L0 T3")
+    guard.MinSendLevel := 1                         ; ignore our own SendEvent (level 0)
+    guard.KeyOpt("{All}", "S")
+    guard.KeyOpt("{Enter}{NumpadEnter}", "N")       ; (still held back, but noticed)
+    guard.OnKeyDown := (ih, vk, sc) => (userEnter := true)
+    guard.Start()
+    try {
+        Sleep 25                                    ; let the user's last key-up reach Roblox first
+        SetKeyDelay 20, 15
+        SendEvent "{Backspace " n "}"
+        enter := GAAutoEnter                        ; (the user's Enter so far counts too)
+        if GATypeIt {
+            SetKeyDelay 30, 20
+            SendEvent "{Text}" dest
+            GAEnterNow(enter || userEnter)
+        } else
+            GAPaste(dest, () => GAEnterNow(GAAutoEnter || userEnter))
+    } finally
+        guard.Stop()
+    if userEnter && !GAAutoEnter && !GAEntered      ; pressed while the clipboard was being put back
+        GAEnterNow(true)
+}
+
+global GAEntered := false
+GAEnterNow(go) {
+    global GAEntered := go
+    if !go
+        return
+    SendEvent "{Enter}"
+    RLTSetTyping(false)
+}
+
+; afterPaste: called right after Ctrl+V (Enter goes in order behind the paste), before the clipboard wait
+GAPaste(text, afterPaste := "") {
+    saved := ClipboardAll()
+    A_Clipboard := text
+    if !ClipWait(0.5) {                              ; clipboard busy: type it instead
+        SetKeyDelay 30, 20
+        SendEvent "{Text}" text
+        if IsObject(afterPaste)
+            afterPaste.Call()
+    } else {
+        SendEvent "^v"
+        if IsObject(afterPaste)
+            afterPaste.Call()
+        Sleep 150                                   ; Roblox reads the clipboard before it's restored
+    }
+    A_Clipboard := saved
+}
+
+GAStopHooks() {
+    if IsObject(GAHook) && GAHook.InProgress
+        GAHook.Stop()
+}
+
+; the Gate box is in the middle of the Roblox window
+GAGateOpen() {
+    if !FileExist(GATitlePng)
+        return false
+    try WinGetClientPos &wx, &wy, &ww, &wh, "ahk_group Roblox"
+    catch
+        return false
+    try
+        return ImageSearch(&fx, &fy, wx + ww // 4, wy + wh // 8, wx + ww * 3 // 4, wy + wh // 2, "*60 *TransFF00FF " GATitlePng)
+    catch
+        return false
+}
+
+GASetup() {
+    RLTPickBox("Gate Autofill: cast Gate so its box shows, then box its white 'Gate' title", GASetTitle)
+}
+
+GASetTitle(x, y, w, h) {
+    ok := RLTSaveMask(x, y, w, h, GATitlePng, GAIsWhite)
+    ToolTip ok ? "Gate Autofill is set up." : "No white text in that box. Try again from SET UP.", x, y + h + 8
+    SetTimer () => ToolTip(), -2500
+}
+
+GAIsWhite(r, g, b) => r > 215 && g > 215 && b > 215

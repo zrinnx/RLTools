@@ -20,5 +20,8 @@ Get **RLTools.zip** from the newest **[Release](https://github.com/zrinnx/RLTool
 ## Updating
 Settings > UPDATES & DISCORD > **UPDATE** can check here for a new version (or pick a downloaded .zip). Turn on **Auto-update** in Settings > Options to be asked at start. Your settings, presets, overlays and taught items are kept.
 
+## The code
+Everything RLTools runs is here, exactly the files in `RLTools.zip`. Each version is one commit, so you can see what changed before you update. RLTools always asks before updating.
+
 ## Discord
 Suggestions and news of updates: https://discord.gg/pZY9vdrXD
