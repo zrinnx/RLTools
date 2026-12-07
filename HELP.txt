@@ -1,0 +1,244 @@
+RLTOOLS HELP
+============
+
+How every part of RLTools works. Press Ctrl+F and type a name to jump to it.
+For a guided walk-through instead: click ? next to the RLTOOLS title, then TUTORIAL.
+
+  1. Getting started
+  2. Teaching (F1 and drag a box)
+  3. FEATURES: Menu Macro, Gate Autofill, Backwards Run, Cd indicators, Autoclicker,
+     Subclass Automation, Subclass Training, Kill Counter, Edict Checklist
+  4. GUI: Mana overlay, General Overlay, Inventory Highlighting
+  5. SETTINGS: hotkeys and options
+  6. EXTERNAL: your own macros
+  7. PRESETS
+  8. Updating, backups, moving to another PC
+  9. Common problems
+
+
+1. GETTING STARTED
+------------------
+You need Windows and AutoHotkey v2 (https://www.autohotkey.com). Double-click RLTools.ahk to start.
+
+- A small RL button appears. Click it to open or close the menu. Drag it to move it.
+- The menu has five tabs: GUI, FEATURES, SETTINGS, EXTERNAL and PRESETS. The mouse wheel scrolls a tab.
+- Every feature has an ON / OFF switch. A green stripe on its left means it's on.
+- Drag any RLTools window by an empty spot. Esc closes the one you clicked last.
+- The button, the windows and the overlays hide while Roblox isn't the active window.
+- The tray icon (next to the Windows clock), right-clicked: open the menu, put the button back in its default
+  place, hide the button, make it see-through, or exit RLTools.
+
+The icons next to the RLTOOLS title:
+  Arrow    update RLTools
+  Discord  the RLTools Discord
+  Chest    export everything into one backup file
+  ?        this help, or the tutorial
+
+
+2. TEACHING (F1 AND DRAG A BOX)
+-------------------------------
+RLTools finds things by how they look on your own screen, so nothing comes taught. Almost everywhere it goes
+like this:
+
+  1. Click SET UP, TEACH or ADD. A tip follows your mouse and says what to box.
+  2. Get ready in game (open the inventory, cast Gate, select the spell...).
+  3. Press F1.
+  4. Hold the left mouse button and drag a box around it, then let go.
+
+If an RLTools window is over what you need to box, drag it away first.
+Esc or a right-click cancels. If you don't drag anything for a minute, it cancels by itself.
+If you change your Roblox window size or your screen, teach again whatever stops being found.
+
+
+3. FEATURES
+-----------
+
+MENU MACRO
+  One key opens the game's menu. In combat the menu can't open, so it waits (... shows above the Menu button)
+  and opens it once you're out of danger. Press the key again while it waits to cancel.
+  Set up:  SET UP, get into combat so the yellow IN DANGER text shows, F1, box that text.
+           Then pick its key in SETTINGS > HOTKEYS. It has none until you do.
+
+GATE AUTOFILL  (Gaia only)
+  Type a short name in the Gate box and it fills in the whole one.
+  Set up:  SET UP, cast Gate so its box shows, F1, box the white "Gate" title.
+  Use:     cast Gate, press / and type the short name:
+             d1-d5 desert      t1-t7 tundra    f1-f5 forest    df1-df5 deepforest
+             s1-s4 shore       c1-c9 canyon    sk or sky = skycastle
+             sn = snail        si = sigil      co = counts
+  AFTER TEXT (on its row) adds your own text after every name it fills in.
+  Options (SETTINGS > OPTIONS): press / by itself when the Gate box opens, press Enter after filling, type the
+  name instead of pasting it.
+  Your own short names: edit features\GateAutofill\gates.ini in Notepad, then restart RLTools. An update can
+  replace that file, so keep a copy of what you add.
+
+BACKWARDS RUN
+  Double-tap S and keep it held to run backwards or block run. Let go of S to stop. One S is a normal S.
+  The Suspend key (F1 at first) pauses it, and Gate Autofill with it. Press it again to carry on.
+
+CD INDICATORS
+  Small round icons by the health bar: they go dark and count down while your dash or potion is on cooldown.
+  The dash (Q) works by itself.
+  POTIONS  teach the potions you use: pick one, press its hotbar key so its slot turns cream, F1, box that cream
+           slot. The list has a button to set up the hotbar first. Needs Selection Watching ON (SETTINGS).
+  MOVE     drag the icons somewhere else, then DONE.    RESET  puts them back.
+  They take the colour of the General Overlay's DEF. FRAME (SETTINGS > OPTIONS can turn that off).
+
+AUTOCLICKER
+  Turning it on shows a small mouse button on screen: bright = clicking, dark = not. Click it, or press the
+  toggle key, to switch. Drag it to move it.
+  SETTINGS:  TOGGLE KEY  a keyboard key or a mouse button. It has none until you pick one.
+             MODE        HOLD TO CLICK clicks only while you hold the mouse button. ALWAYS clicks on its own.
+             BUTTON      which mouse button it clicks.
+             CPS         the lowest and highest clicks per second. Each click picks a speed in between.
+             COLOUR      the colour of the button on screen.
+  It only clicks while Roblox is active and you aren't typing.
+
+SUBCLASS AUTOMATION
+  Brews potions (Alchemist) or forges weapons (Blacksmith) for you, in its own window.
+  The eye on that window:  click = hide or show it.  Right-click = switch between ALCHEMIST and BLACKSMITH, or
+  put the eye on the side or on top.
+
+  Set up (once per place you stand):
+    1. Stand at the cauldron or anvil. Don't move yourself or the camera afterwards.
+    2. Set Cauldron / Set Anvil, then click the water or the anvil's top. Pick a spot that the OPEN inventory
+       won't cover.
+    3. Set Handle / Set Hammer, then click the handle or the hammer. A green dot means it's set.
+    4. Pick a potion or weapon in the dropdown, open your inventory in game, click Teach, and drag a box around
+       the card of each item it names (no F1 needed here). You only do this once per item.
+       One item at a time: open Ingredients / Ingots, right-click the item, F1, box its card.
+    5. Keep any item in hotbar slot 1. It's used to empty your hands.
+
+  Use:
+    Amount and MAKE    makes that many. F8 stops.
+    Ingredients /      UPDATE counts what you have. If an amount shows ?, click it and type the real number: it
+    Ingots             learns the digits.
+    Bulk               (top of the dropdown) a list, one "Name, Amount" on each line.
+    Silver             (Blacksmith) works out which weapons make the most silver from your bars. MAX uses
+                       everything; or type how much silver you want and click PLAN.
+    Beaker tab         (Alchemist) turn it on if each of your brews makes 2 potions.
+    Anvil tab          (Blacksmith) your smith skill, for the right selling prices.
+    Click ms           the wait after each click. Raise it if the game misses clicks.
+    Brew ms / Forge ms the wait after the handle or hammer. Raise it if the next one starts too soon.
+  It pauses when Roblox isn't the active window and carries on when you go back.
+
+SUBCLASS TRAINING
+  Works out what to make for your next subclass skill and stops at the right count. It uses Subclass Automation's
+  spots and item pictures, so set that up first and leave it ON.
+  TRAIN > pick your CLASS and the skill you're TRAINING FOR > PLAN counts your inventory and shows what to make >
+  START, then CONFIRM in the Subclass Automation window.
+
+KILL COUNTER
+  Press its key (F6 at first) after every kill. OPEN shows the counts:
+  START SESSION   also counts your kills for this session, until END SESSION.
+  I DIED          starts a new life and keeps your best one. It can have its own key.
+  SHOW ON SCREEN  a small box over the game. Drag it anywhere. BOX LOOK: text or icons.
+  Every global profile has its own counts.
+
+EDICT CHECKLIST
+  Checklists for the Seer, Healer and Blademaster edicts. OPEN, create one, give it a title. Click a row to cross
+  it off. Some rows have a tally with + and -, or a list of spells. The icon in its corner hides and shows it.
+
+
+4. GUI
+------
+
+MANA OVERLAY
+  A picture over the game's mana bar, and the mana range of the spell you're holding. CUSTOMIZE:
+  EDIT ON SCREEN   drag to move it, corners resize, edges stretch. DONE when it fits.
+  X Y WIDTH HEIGHT the same, with numbers.
+  PICTURE / RESET  your own image, or back to how it was. The thin button next to PICTURE is its opacity.
+  HIDE             takes the picture away and keeps the spell ranges.
+  HOTBAR           FIND IT (AUTOMATIC) is usually enough. Or box all 12 slots by hand.
+  MANA BAR         FIND IT shows two lines: check they're on the bar's top and bottom, drag them if not, DONE.
+  TEACH SPELL      pick the spell, press its hotbar key so its slot turns CREAM, F1, box that cream slot. STAY OPEN
+                   keeps the list open for the next one. Right-click a taught spell to forget it.
+  BRACKETS         your own pictures for the marks that show a spell's range.
+  OVERLAY TYPE     IMAGE = one picture. BUILDER = a bar made of parts. OPEN BUILDER opens the Mana Overlay
+                   Builder, where you add, draw, colour and move every part.
+  It's placed for each Roblox window size separately.
+
+GENERAL OVERLAY (HEALTH BAR, ETC)
+  Your own look over the health, hunger and toxicity bars. CUSTOMIZE > ADD ASSETS:
+  IMAGE       any picture. Animated GIFs play.
+  BAR TICKS   marks that divide a bar into parts.
+  DEF. FRAME  the game's own frame, so you can recolour it.
+  PIXEL ART   DRAW ON A GRID, or DRAW ON SCREEN: on a close-up picture of your game, and
+              it then sits exactly where you drew it. Both have frames for animations, UNDO,
+              BRIGHTEN and DARKEN.
+  Click a layer to select it, then EDIT ON SCREEN to move or resize it. Layer 1 is on top: drag names or use the
+  arrows to change the order. Each layer can have its own opacity and colour, PICK FROM SCREEN, or a GRADIENT.
+  KEEP ON SCREEN makes a layer always show and never fade.
+
+INVENTORY HIGHLIGHTING
+  Coloured frames around the items you choose while your inventory is open.
+  OPEN > ADD ITEM > type its name > open your inventory > F1 > box the item's WHOLE card, with its frame.
+  Each item has its own colour, a fill, ON / OFF, TEACH (again) and a remove button.
+  The frames don't show in screenshots or recordings. That is how RLTools can still see the items under them.
+
+
+5. SETTINGS
+-----------
+HOTKEYS   Click a key's box, then press the new key within 8 seconds. Esc cancels, Backspace clears it. They work in Roblox, and
+          not while you're typing in chat.
+OPTIONS   EXTERNAL macros only work while Roblox is active: pauses their hotkeys outside Roblox.
+          Hide overlays out of game: no overlays in the menus and loading screens.
+          Selection Watching: how RLTools sees which spell or potion you're holding. LOW uses the least CPU, ULTRA
+          is nearly instant. OFF: no potion cooldown, and spells only count with the hotbar keys.
+          Auto-update: checks online at start, and always asks before it updates.
+UPDATES & DISCORD   see part 8.
+
+
+6. EXTERNAL
+-----------
+Your own .ahk macros, with a switch each. ADD MACRO picks one or more files. They can stay where they are or be
+moved into RLTools. MORE on a row: edit, rename, move in, or put it in a group. REMOVE takes it off the list.
+RLTools only starts them, it doesn't check them: only add macros you trust.
+
+
+7. PRESETS
+----------
+GLOBAL PROFILES            everything: overlays, features, settings, which EXTERNAL macros are on.
+MANA OVERLAY PRESETS       only the mana overlay.
+GENERAL OVERLAY PRESETS    only the General Overlay.
+Pick one in the list to load it (RLTools restarts). SAVE saves over the open one, NEW makes another.
+EXPORT makes a .zip with its pictures to share, IMPORT adds one. What you taught is never lost by switching.
+
+
+8. UPDATING, BACKUPS, MOVING TO ANOTHER PC
+------------------------------------------
+UPDATE      CHECK ONLINE FOR AN UPDATE, or PICK A DOWNLOADED .ZIP. Your settings, presets, pictures and taught
+            items are kept. RLTools restarts by itself.
+EXPORT ALL  one .zip with your presets, profiles, pictures, taught items, checklists and moved-in macros.
+            On another PC: start RLTools there, UPDATE, PICK A DOWNLOADED .ZIP, and pick that file.
+
+
+9. COMMON PROBLEMS
+------------------
+The RL button is gone
+    It only shows while Roblox or RLTools is the active window. Click into Roblox. If it's still gone, right-click
+    the tray icon: untick "Hide RLTools button", or choose "Reset to default position".
+A key does nothing
+    Look in SETTINGS > HOTKEYS that it has one. Keys don't work while you're typing in chat, or outside Roblox. If
+    it's Backwards Run or Gate Autofill, you may have paused them: press the Suspend key (F1 at first).
+Something taught isn't found any more
+    Teach it again at the Roblox window size you play at now.
+"That slot isn't selected (it isn't cream)"
+    Press the spell's or potion's hotbar key first, so its slot turns cream, then box it.
+Spell ranges or the potion cooldown don't show
+    Set up HOTBAR and MANA BAR in the mana overlay's CUSTOMIZE, teach the spell or potion, and turn Selection
+    Watching on.
+No overlay shows at all
+    Is its switch ON? The overlays also hide when the game's Menu button and health bar aren't visible (SETTINGS >
+    OPTIONS > Hide overlays out of game).
+Subclass Automation can't find an item
+    Open the inventory so the item's card is on screen, and teach that item again.
+Subclass Automation misses clicks, or starts the next one too soon
+    Raise Click ms, or Brew ms / Forge ms.
+Subclass Automation clicks the wrong place
+    You or the camera moved. Set the two spots again.
+It can't pull the handle or hit with the hammer
+    Your hands weren't empty. Keep an item in hotbar slot 1.
+
+Anything else: ask on the Discord, https://discord.gg/pZY9vdrXD
+The code and the changes in each version: https://github.com/zrinnx/RLTools

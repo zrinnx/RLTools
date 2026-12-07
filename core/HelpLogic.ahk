@@ -1,0 +1,79 @@
+; ============================================================================
+;  HelpLogic - the tutorial's steps and moving through them. Pure (no windows), tested by tests\test_help.ahk.
+;  A step: {sec, title, text} and, when it has them:
+;    tab, zone    the menu tab it belongs to and the row / button it outlines there (a RLTZones name)
+;    on           a feature key: the panel shows TURN ON, or "ON" when it already is
+;    go, label    a menu zone the second button runs (SET UP, CUSTOMIZE, ...) and that button's text
+;    done         a setup to show a tick for (HLDoneNow in Help.ahk)
+;  HLClamp(n)     n inside the list      HLSkip(n)   the next section's first step (0 = there is none)
+; ============================================================================
+global HLSteps := [
+    {sec: "START", title: "WELCOME TO RLTOOLS", tab: "FEATURES", zone: "hd:help"
+        , text: "This tutorial walks you through setting RLTools up, one feature at a time.`n`nNEXT and BACK move one step. SKIP jumps past the part you're in to the next one. END TUTORIAL stops it.`n`nThe ✕ closes this window but keeps your place. Open it again with the ? button.`n`nIt helps to be in game in Rogue Lineage while you do this. Drag this window by any empty spot if it's in the way."},
+    {sec: "START", title: "THE MENU", tab: "FEATURES", zone: "tab:FEATURES"
+        , text: "The RL button opens and closes this menu. Drag the button to put it somewhere else.`n`nThe tabs are GUI (overlays), FEATURES (macros and tools), SETTINGS (keys and options), EXTERNAL (your own macros) and PRESETS.`n`nThe mouse wheel scrolls a tab. Esc closes the RLTools window you clicked last.`n`nEverything hides while Roblox isn't the active window, and comes back when you return to it."},
+    {sec: "START", title: "HOW TEACHING WORKS", tab: "FEATURES", zone: ""
+        , text: "RLTools finds things by how they look on YOUR screen, so a few of them have to be shown to it once. It works like this almost everywhere:`n`n1. Click the SET UP or TEACH button. A tip follows your mouse.`n2. Get ready in game (open the inventory, cast Gate...).`n3. Press F1.`n4. Hold the left mouse button and drag a box around what the tip asks for.`n`nThe menu and this window hide while you box. Esc or a right-click cancels. If you change your Roblox window size later, teach again what stops working."},
+
+    {sec: "COMBAT", title: "MENU MACRO", tab: "FEATURES", zone: "su:MenuMacro", on: "MenuMacro", go: "su:MenuMacro", label: "SET UP"
+        , text: "One key opens the game's menu. In combat, where the menu won't open, it waits and opens it as soon as you're out of danger. Press the key again to stop waiting.`n`n1. Turn it on.`n2. Click SET UP, get into combat so the yellow IN DANGER text shows, press F1 and box that text.`n`nThe next step sets its key."},
+    {sec: "COMBAT", title: "MENU MACRO: ITS KEY", tab: "SETTINGS", zone: "hk:MenuMacro", go: "hk:MenuMacro", label: "SET THE KEY", done: "menukey"
+        , text: "Menu Macro has no key until you pick one.`n`nClick SET THE KEY, then press the key you want within 8 seconds. Esc cancels, Backspace clears it.`n`nAll the other keys are in this list too. They work in Roblox, and not while you're typing in chat."},
+    {sec: "COMBAT", title: "GATE AUTOFILL", tab: "FEATURES", zone: "su:GateAutofill", on: "GateAutofill", go: "su:GateAutofill", label: "SET UP", done: "gate"
+        , text: "Type a short name in the Gate box and it fills in the whole one: sk = skycastle, d1 = desert 1, df2 = deepforest 2, c4 = canyon 4 (Gaia only).`n`n1. Turn it on.`n2. Click SET UP, cast Gate so its box shows, press F1 and box the white 'Gate' title.`n`nThen cast Gate, press / and type sk. AFTER TEXT on its row adds your own text after every name."},
+    {sec: "COMBAT", title: "GATE: THE OPTIONS", tab: "SETTINGS", zone: "opt:GASlash"
+        , text: "In SETTINGS > OPTIONS you can also let RLTools:`n`n- press / by itself when the Gate box opens,`n- press Enter after filling in the name,`n- type the name instead of pasting it, if pasting doesn't work for you.`n`nClick a switch in the menu to change it."},
+    {sec: "COMBAT", title: "BACKWARDS RUN", tab: "FEATURES", zone: "sw:BackwardsRun", on: "BackwardsRun"
+        , text: "Double-tap S and keep it held to run backwards, or block run. Letting go of S stops it. A single S still walks back as normal.`n`nThere's nothing to set up.`n`nThe Suspend key (F1 unless you changed it) pauses Backwards Run and Gate Autofill. Press it again to carry on."},
+    {sec: "COMBAT", title: "COOLDOWN INDICATORS", tab: "FEATURES", zone: "x:Cooldowns:potions", on: "Cooldowns", go: "x:Cooldowns:potions", label: "POTIONS", done: "potions"
+        , text: "Small round icons by the health bar that count down your dash and your potion.`n`nDash works right away. For potions:`n1. Click POTIONS. If it says SET UP HOTBAR on the side, click that first.`n2. Pick your potion in the list.`n3. Press its hotbar key so its slot turns cream, press F1 and box that cream slot.`n`nThe potion icon needs Selection Watching ON (SETTINGS). MOVE lets you drag the icons, RESET puts them back."},
+    {sec: "COMBAT", title: "AUTOCLICKER", tab: "FEATURES", zone: "x:AutoClicker:open", on: "AutoClicker", go: "x:AutoClicker:open", label: "SETTINGS"
+        , text: "Turning it on shows a small mouse button on screen. That button, or the toggle key, switches the clicking on and off.`n`nIn SETTINGS pick the TOGGLE KEY (it has none until you do), the MODE (HOLD TO CLICK only clicks while you hold the mouse button, ALWAYS clicks on its own), which mouse BUTTON, and the CPS: the lowest and highest clicks per second.`n`nIt only clicks in Roblox."},
+
+    {sec: "MANA", title: "MANA OVERLAY", tab: "GUI", zone: "x:ManaOverlay:custom", on: "ManaOverlay", go: "x:ManaOverlay:custom", label: "CUSTOMIZE"
+        , text: "A picture over the game's mana bar, and the mana range of the spell you're holding.`n`nTurn it on and click CUSTOMIZE. In that window:`n- EDIT ON SCREEN: drag it into place, corners resize it, edges stretch it, then DONE.`n- PICTURE: use your own image.`n- OPEN BUILDER: make your own bar out of parts.`n`nHIDE takes the picture away and keeps the spell ranges."},
+    {sec: "MANA", title: "HOTBAR AND MANA BAR", tab: "GUI", zone: "x:ManaOverlay:custom", go: "x:ManaOverlay:custom", label: "CUSTOMIZE", done: "bars"
+        , text: "RLTools has to know where your hotbar and mana bar are. In CUSTOMIZE, under SPELL RANGES:`n`n1. HOTBAR > FIND IT (AUTOMATIC).`n2. MANA BAR > FIND IT (AUTOMATIC). Two lines show. Check they're on the top and bottom of the mana bar, drag them if not, then click DONE.`n`nBoth buttons get a ✓. Roblox must be open. They're saved for this window size, so do it again if you play at another one."},
+    {sec: "MANA", title: "TEACH YOUR SPELLS", tab: "GUI", zone: "x:ManaOverlay:custom", go: "x:ManaOverlay:custom", label: "CUSTOMIZE", done: "spells"
+        , text: "1. In CUSTOMIZE click TEACH SPELL and pick the spell.`n2. Press its hotbar key in game, so its slot turns CREAM.`n3. Press F1 and box that cream slot.`n`nSTAY OPEN brings the list back after each one, to teach several in a row. Right-click a taught spell to forget it.`n`nNow hold the spell in game: brackets on the mana bar show where you can cast it (and snap it)."},
+    {sec: "MANA", title: "SELECTION WATCHING", tab: "SETTINGS", zone: "optm:SelectionWatching"
+        , text: "This option is how RLTools sees which spell or potion you're holding.`n`nLOW uses the least CPU, HIGH spots a new spell faster, ULTRA is nearly instant.`n`nIf your PC struggles, use LOW or switch it off. With it off, the potion cooldown doesn't work and spells only count when you pick them with the hotbar keys."},
+
+    {sec: "OVERLAYS", title: "GENERAL OVERLAY", tab: "GUI", zone: "x:BarOverlay:custom", on: "BarOverlay", go: "x:BarOverlay:custom", label: "CUSTOMIZE"
+        , text: "Your own look over the health, hunger and toxicity bars. Click CUSTOMIZE, then ADD ASSETS:`n`n- IMAGE: any picture, GIFs play.`n- BAR TICKS: marks that divide a bar.`n- DEF. FRAME: the game's own frame, to recolour.`n- PIXEL ART: draw on a grid, or on a close-up of your game.`n`nClick a layer to select it, then EDIT ON SCREEN to place it. Layer 1 is on top. Each layer can have its own colour or GRADIENT."},
+    {sec: "OVERLAYS", title: "INVENTORY HIGHLIGHTING", tab: "GUI", zone: "x:InvHighlight:open", on: "InvHighlight", go: "x:InvHighlight:open", label: "OPEN", done: "inv"
+        , text: "Draws a coloured frame around the items you choose while your inventory is open.`n`n1. Click OPEN, then ADD ITEM, and type the item's name.`n2. Open your inventory in game and press F1.`n3. Box the item's WHOLE card, with its frame.`n`nIn the list you can change each item's colour, fill it in, switch it off, teach it again or remove it."},
+
+    {sec: "CRAFTING", title: "SUBCLASS AUTOMATION", tab: "FEATURES", zone: "sw:SubclassAutomation", on: "SubclassAutomation"
+        , text: "Brews potions and forges weapons for you. Turning it on shows its own window.`n`nThe EYE on that window hides and shows it. Right-click the eye to switch between ALCHEMIST and BLACKSMITH.`n`nThe next steps set it up. Stand at your cauldron or anvil first, and stay in the same spot and camera angle: it clicks the places you set."},
+    {sec: "CRAFTING", title: "SET THE TWO SPOTS", tab: "FEATURES", zone: "sw:SubclassAutomation", on: "SubclassAutomation"
+        , text: "In the Subclass Automation window:`n`n1. Set Cauldron (Set Anvil for Blacksmith), then click the water or the top of the anvil. Pick a spot the OPEN inventory won't cover.`n2. Set Handle (Set Hammer), then click the handle or the hammer.`n`nA green dot means it's set. If you or the camera move, set them again."},
+    {sec: "CRAFTING", title: "TEACH THE INGREDIENTS", tab: "FEATURES", zone: "sw:SubclassAutomation", on: "SubclassAutomation"
+        , text: "1. Pick a potion or weapon in the dropdown.`n2. Open your inventory in game.`n3. Click Teach. It names each item that recipe needs: drag a box around that item's card. (No F1 here.)`n`nOr one at a time: open the Ingredients tab (Ingots for Blacksmith), right-click an item, press F1 and box its card.`n`nUPDATE in that tab counts what you have. If an amount shows ?, click it and type the number: it learns it."},
+    {sec: "CRAFTING", title: "MAKE SOMETHING", tab: "FEATURES", zone: "sw:SubclassAutomation", on: "SubclassAutomation"
+        , text: "1. Keep an item in hotbar slot 1: it's used to empty your hands.`n2. Type an Amount (try 1 first) and click MAKE.`n3. F8 stops it at any time. It pauses when you leave Roblox.`n`nIf the game misses clicks, raise Click ms. If it starts again too soon, raise Brew ms or Forge ms.`n`nBulk in the dropdown makes a whole list. Silver (Blacksmith) works out which weapons earn the most from your bars."},
+    {sec: "CRAFTING", title: "SUBCLASS TRAINING", tab: "FEATURES", zone: "x:SubclassTraining:open", on: "SubclassTraining", go: "x:SubclassTraining:open", label: "TRAIN"
+        , text: "Works out what to make for your next subclass skill, and stops at the right count.`n`n1. Click TRAIN, pick your CLASS and the skill you're TRAINING FOR.`n2. Click PLAN: it counts your inventory and shows what to make.`n3. Click START, then CONFIRM in the Subclass Automation window.`n`nIt uses the spots and item pictures from the steps before, so set those up first and keep Subclass Automation ON."},
+
+    {sec: "TRACKING", title: "KILL COUNTER", tab: "FEATURES", zone: "x:KillCounter:open", on: "KillCounter", go: "x:KillCounter:open", label: "OPEN"
+        , text: "Counts your kills: press its key (F6 unless you changed it) after each one.`n`nIn OPEN you can START SESSION for a separate session count, track your kills per life with I DIED, and SHOW ON SCREEN to put a small box over the game that you can drag anywhere.`n`nBoth keys are in SETTINGS > HOTKEYS."},
+    {sec: "TRACKING", title: "EDICT CHECKLIST", tab: "FEATURES", zone: "x:EdictChecklist:open", on: "EdictChecklist", go: "x:EdictChecklist:open", label: "OPEN"
+        , text: "Checklists for the Seer, Healer and Blademaster edicts.`n`nClick OPEN, create a checklist and give it a title. Click a row to cross it off. Some rows have a tally with + and -, or a list of spells.`n`nThe icon in its corner hides and shows it."},
+
+    {sec: "WRAP-UP", title: "YOUR OWN MACROS", tab: "EXTERNAL", zone: "ex:add"
+        , text: "Have other .ahk macros? ADD MACRO puts them in this list, with an ON / OFF switch each. They can stay where they are or be moved into RLTools.`n`nMORE on a macro's row edits, renames or groups it.`n`nOnly add macros you trust: RLTools just starts them, it doesn't check them."},
+    {sec: "WRAP-UP", title: "SAVE YOUR SETUP", tab: "PRESETS", zone: "tab:PRESETS"
+        , text: "A GLOBAL PROFILE holds everything: overlays, features and settings. Click NEW to save what you have now.`n`nMana and General Overlay presets only hold that one overlay. EXPORT makes a .zip to share with a friend, and IMPORT adds one.`n`nPicking a preset restarts RLTools. What you taught stays."},
+    {sec: "WRAP-UP", title: "UPDATES AND BACKUPS", tab: "SETTINGS", zone: "hd:upd"
+        , text: "The icons next to the RLTOOLS title:`n`n- the arrow UPDATES RLTools,`n- Discord, for news and suggestions,`n- the chest exports everything into one backup .zip. Pick that .zip in UPDATE on another PC to move your setup there,`n- the ? opens the HELP text or this tutorial."},
+    {sec: "WRAP-UP", title: "YOU'RE READY", tab: "FEATURES", zone: "hd:help"
+        , text: "That's everything.`n`nStuck on something? ? > HELP explains every feature again, with a list of common problems at the end.`n`nHave fun!"}]
+
+HLClamp(n) => IsInteger(n) ? Max(1, Min(HLSteps.Length, Integer(n))) : 1
+HLSkip(n) {
+    i := n
+    while ++i <= HLSteps.Length
+        if HLSteps[i].sec != HLSteps[n].sec
+            return i
+    return 0
+}

@@ -5,6 +5,9 @@ What you need
   - Windows.
   - AutoHotkey v2 (free): https://www.autohotkey.com  (pick "Download v2.0").
 
+New to it? Click the ? next to the RLTOOLS title in the menu: TUTORIAL guides you through setting everything up,
+HELP opens HELP.txt, which explains every feature.
+
 Start it
   1. Unzip the RLTools folder anywhere you like (e.g. Documents).
   2. Double-click RLTools.ahk. A small logo button appears; click it to open the menu.

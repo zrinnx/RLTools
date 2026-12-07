@@ -9,6 +9,7 @@ Get **RLTools.zip** from the newest **[Release](https://github.com/zrinnx/RLTool
 1. Install **AutoHotkey v2** (free): https://www.autohotkey.com ("Download v2.0").
 2. Unzip the RLTools folder anywhere (e.g. Documents).
 3. Double-click `RLTools.ahk`. The RL button shows while Roblox is the active window; click it for the menu.
+4. New to it? Click **?** next to the RLTOOLS title: TUTORIAL guides you through setting it up, HELP explains every feature.
 
 ## What's in it
 - **GUI:** mana overlay (your picture, or one made in the Mana Overlay Builder), General Overlay (pictures and ticks over the health / hunger / toxicity bars), Inventory Highlighting.

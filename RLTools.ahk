@@ -60,6 +60,7 @@ global RLTInGameMiss := 0
 #Include %A_LineFile%\..\features\EdictChecklist\EdictChecklist.ahk
 #Include %A_LineFile%\..\features\AutoClicker\AutoClicker.ahk
 #Include %A_LineFile%\..\features\InvHighlight\InvHighlight.ahk
+#Include %A_LineFile%\..\core\Help.ahk
 OnExit(RLTExit)                     ; registered after the features' handlers, so it runs after they save
 RLTInputInit()
 BRInit()
@@ -406,6 +407,12 @@ RLTPreview(dir) {
 
 ; --preview: the gradient editor, DEF. FRAME with gradients in both overlays, both drawing editors (2026-12-06)
 RLTPreviewNewArt(dir) {
+    global HLAt, RLTPreviewFile
+    loop HLSteps.Length {                            ; the tutorial, every step
+        HLAt := A_Index, RLTPreviewFile := dir "\tutorial-" Format("{:02}", A_Index) ".png"
+        HLRender()
+    }
+    HLAt := 1
     global RLTPreviewFile, GRNow, GRSel, GRTitle, SDcw, SDch, SDBuf, SDBmp, SDShot, SDShotBmp, SDFr, SDZoom, SDPanX, SDPanY, SDCell, SDTool, SDLayer
     keep := [GRNow, GRSel, GRTitle]
     GRNow := GRParse(GRReady[2][2]), GRSel := 3, GRTitle := "Def. Frame"
@@ -577,7 +584,7 @@ RLTResetPositions() {
 
 ; the tray item activates the menu, so it stays visible even if Roblox isn't open
 ; ------------------------------ panels: kept open while tabbed out; Esc closes the active one -----------
-RLTPanels() => [RLTMenu, MOPanel, BOPanel, BOTkPanel, SWPicker, OBEd, OBPx, TRPanel, KCPanel, ECWin, ACPanel, IHPanel, GRWin, SDWin]
+RLTPanels() => [RLTMenu, MOPanel, BOPanel, BOTkPanel, SWPicker, OBEd, OBPx, TRPanel, KCPanel, ECWin, ACPanel, IHPanel, GRWin, SDWin, HLWin]
 
 ; the visible panels (plus the ask box / dropdown when withAsk), front one first (test run 12: a panel still
 ; opened under another sometimes; coming back from a tab-out re-showed them in list order)
@@ -634,7 +641,7 @@ RLTPosNames() {
     if !IsObject(m) {
         m := Map()
         for p in [[MOPanel, "ManaCustomize"], [BOPanel, "GeneralOverlay"], [SWPicker, "Picker"], [TRPanel, "Training"]
-                , [KCPanel, "KillCounter"], [OBEd, "Builder"], [OBPx, "PixelEditor"], [IHPanel, "InvHighlight"], [GRWin, "Gradient"], [SDWin, "ScreenDraw"]]
+                , [KCPanel, "KillCounter"], [OBEd, "Builder"], [OBPx, "PixelEditor"], [IHPanel, "InvHighlight"], [GRWin, "Gradient"], [SDWin, "ScreenDraw"], [HLWin, "Tutorial"]]
             if IsObject(p[1])
                 m[p[1].Hwnd] := p[2]
     }
@@ -708,6 +715,8 @@ RLTEscClose(*) {
         return GRClose("cancel")
     else if p = SDWin
         return SDClose(false)
+    else if p = HLWin
+        HLClose()
     else
         p.Hide()
     try WinActivate "ahk_group Roblox"
@@ -850,6 +859,8 @@ RLTDoZone(z) {
         return UPDiscord()
     } else if z = "backup" {
         return UPBackupAsk()
+    } else if z = "help" {
+        return HLAsk()
     } else if SubStr(z, 1, 3) = "pr:" {
         return PRZone(SubStr(z, 4))
     } else if SubStr(z, 1, 3) = "ex:" {
@@ -955,7 +966,7 @@ RLTRenderMenu() {
     bmp := RLTCanvas(RLTW, RLTH, &g)
     RLFrame(g, 0, 0, RLTW, RLTH)
     RLText(g, "RLTOOLS", 20, 12, 108, 28, 20, RL.gold, 0)
-    UPHeadIcons(g, 130, 13, RLTHz)                   ; UPDATE, DISCORD, EXPORT ALL (user, 2026-12-04)
+    UPHeadIcons(g, 130, 13, RLTHz)                   ; UPDATE, DISCORD, EXPORT ALL, HELP
     RLTZones["close"] := [RLTW - 40, 12, 26, 26]
     RLText(g, "✕", RLTW - 40, 12, 26, 26, 16, RLTHz = "close" ? 0xFFFFFFFF : RL.gold)
     for i, t in RLTTabs {
@@ -1011,6 +1022,7 @@ RLTRenderTab(bmp, g, y) {
         case "PRESETS":
             RLTContentEnd := PRRender(g, y)
     }
+    HLFind()                                                      ; the tutorial: where its step's button is
     if RLTTab != "EXTERNAL" {
         sc := RLTScroll.Has(RLTTab) ? RLTScroll[RLTTab] : 0
         most := Max(0, RLTContentEnd + sc - (RLTH - 12))       ; how far this tab can scroll
@@ -1031,6 +1043,7 @@ RLTRenderTab(bmp, g, y) {
             RLChamfer(g, RLTW - 12, by, 4, barH, 0, RL.copper)
         }
     }
+    HLMark(g)
     RLTShow(bmp, g, RLTMenuPic)
 }
 

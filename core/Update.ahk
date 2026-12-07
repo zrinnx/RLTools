@@ -26,12 +26,13 @@ if UPAuto && !(A_Args.Length && A_Args[1] = "--preview")
     SetTimer UPAutoCheck, -8000                      ; a little after start, once
 global UPIcons := Map(
     "upd", ["...KK...", "...KK...", "...KK...", ".KKKKKK.", "..KKKK..", "...KK...", "K......K", "KKKKKKKK"],
-    "backup", ["..CCCCCC..", ".CDDDDDDC.", "CDDDDDDDDC", "CCCCGGCCCC", "CDDDGGDDDC", "CDDDDDDDDC", "CDDDDDDDDC", "CCCCCCCCCC"])
-global UPIconTips := Map("hd:upd", "UPDATE RLTOOLS", "hd:discord", "RLTOOLS DISCORD", "hd:backup", "EXPORT EVERYTHING (BACKUP)")
+    "backup", ["..CCCCCC..", ".CDDDDDDC.", "CDDDDDDDDC", "CCCCGGCCCC", "CDDDGGDDDC", "CDDDDDDDDC", "CDDDDDDDDC", "CCCCCCCCCC"],
+    "help", ["..KKKK..", ".KK..KK.", ".....KK.", "....KK..", "...KK...", "...KK...", "........", "...KK..."])
+global UPIconTips := Map("hd:upd", "UPDATE RLTOOLS", "hd:discord", "RLTOOLS DISCORD", "hd:backup", "EXPORT EVERYTHING (BACKUP)", "hd:help", "HELP & TUTORIAL")
 
-; the three small icon buttons next to the menu's title; the hovered one's name is written beside them
+; the small icon buttons next to the menu's title; the hovered one's name is written beside them
 UPHeadIcons(g, x, y, hz) {
-    for z in ["upd", "discord", "backup"] {          ; zones "hd:..." (the menu keeps them: above the scrolled part)
+    for z in ["upd", "discord", "backup", "help"] {          ; zones "hd:..." (the menu keeps them: above the scrolled part)
         RLTZones["hd:" z] := [x, y, 28, 26]
         RLBox(g, x, y, 28, 26, hz = "hd:" z ? "hover" : "normal")
         UPIcon(g, z, x, y, 28, 26)
