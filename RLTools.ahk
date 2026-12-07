@@ -14,7 +14,7 @@ SendMode "Event"
 SetKeyDelay 40, 40
 SetMouseDelay 15
 
-global RLTVersion := "0.2.3"
+global RLTVersion := "0.2.4"
 ; --preview never shows an error box (it runs while the user plays): the error goes to a file and stdout, then it quits
 if A_Args.Length && A_Args[1] = "--preview"
     OnError((e, *) => (FileAppend("PREVIEW ERROR " e.Message " " e.Extra " (" e.What ", line " e.Line " in " e.File ")`n"
@@ -30,7 +30,7 @@ global RLFontName := RLFontInit(A_ScriptDir "\core\fonts")      ; bundled Source
 
 ; ------------------------------ Features ------------------------------------
 global RLTShownNow := true                            ; false while Roblox isn't the active window
-global RLTFrameTints := []                          ; General Overlay recoloured frames: [[rgb, opacity 0-1], ...]
+global RLTFrameCovered := false                     ; a General Overlay picture is over the health frame's middle
 global RLTOverlayNow := true                          ; in-game overlays: RLTShownNow and the game's Menu button shows
 global RLTHideOutOfGame := IniRead(RLTINI, "RLTools", "HideOutOfGame", 1) = 1
 global RLTInGameMiss := 0
@@ -42,6 +42,8 @@ global RLTInGameMiss := 0
 #Include %A_LineFile%\..\features\GateAutofill\GateAutofill.ahk
 #Include %A_LineFile%\..\core\Overlay.ahk
 #Include %A_LineFile%\..\core\AskBox.ahk
+#Include %A_LineFile%\..\core\Gradient.ahk
+#Include %A_LineFile%\..\core\PixelFrames.ahk
 #Include %A_LineFile%\..\core\Screen.ahk
 #Include %A_LineFile%\..\core\HealthBar.ahk
 #Include %A_LineFile%\..\core\SpellIcons.ahk
@@ -51,6 +53,7 @@ global RLTInGameMiss := 0
 #Include %A_LineFile%\..\features\Cooldowns\Cooldowns.ahk
 #Include %A_LineFile%\..\features\External\External.ahk
 #Include %A_LineFile%\..\features\BarOverlay\BarOverlay.ahk
+#Include %A_LineFile%\..\features\BarOverlay\ScreenDraw.ahk
 #Include %A_LineFile%\..\features\SubclassTraining\SubclassTraining.ahk
 #Include %A_LineFile%\..\features\KillCounter\KillCounter.ahk
 #Include %A_LineFile%\..\features\EdictChecklist\EdictChecklist.ahk
@@ -294,6 +297,7 @@ RLTPreview(dir) {
     RLTPreviewFile := dir "\training-blacksmith.png"
     TRRender()
     TRClass := keepC, TRSkill := keepK, TRPlan := ""
+    RLTPreviewNewArt(dir)
     RLTPreviewFile := dir "\killcounter.png"
     KCRender()
     RLTPreviewFile := dir "\killcounter-icons.png"      ; the ICONS look's three pictures, big
@@ -389,6 +393,60 @@ RLTPreview(dir) {
     bmp := RLTCanvas(30, 10, &g, 0), MMDrawDots(g, 3), RLTShow(bmp, g, RLTBtnPic)
 }
 
+; --preview: the gradient editor, DEF. FRAME with gradients in both overlays, both drawing editors (2026-12-06)
+RLTPreviewNewArt(dir) {
+    global RLTPreviewFile, GRNow, GRSel, GRTitle, SDcw, SDch, SDBuf, SDBmp, SDShot, SDShotBmp, SDFr, SDZoom, SDPanX, SDPanY, SDCell, SDTool, SDLayer
+    keep := [GRNow, GRSel, GRTitle]
+    GRNow := GRParse(GRReady[2][2]), GRSel := 3, GRTitle := "Def. Frame"
+    RLTPreviewFile := dir "\gradient-editor.png"
+    GRRender()
+    GRNow := keep[1], GRSel := keep[2], GRTitle := keep[3]
+    RLTPreviewFile := dir "\frame-gradients.png"
+    bmp := RLTCanvas(900, GRReady.Length // 2 * 70 + 380, &g, 0xFF38424E)
+    DllCall("gdiplus\GdipSetInterpolationMode", "ptr", g, "int", 5), DllCall("gdiplus\GdipSetPixelOffsetMode", "ptr", g, "int", 4)
+    for i, r in GRReady {
+        if tb := BOTinted(BODefFrame, r[2])
+            DllCall("gdiplus\GdipDrawImageRectI", "ptr", g, "ptr", tb, "int", 14 + Mod(i - 1, 2) * 440, "int", 8 + (i - 1) // 2 * 70, "int", 416, "int", 56)
+        OBDrawBarImage(g, 40 + (i - 1) * 105, GRReady.Length // 2 * 70 + 25, 36, 330, 100, 0, true, r[2])
+    }
+    RLTShow(bmp, g, RLTBtnPic)
+    ; DRAW ON SCREEN over a made-up screen with the health frame in it
+    SDcw := 600, SDch := 300, SDLayer := "", SDBuf := Buffer(SDcw * SDch * 4, 0), SDBmp := 0
+    DllCall("gdiplus\GdipCreateBitmapFromScan0", "int", SDcw, "int", SDch, "int", SDcw * 4, "int", 0x26200A, "ptr", SDBuf.Ptr, "ptr*", &SDBmp)
+    sb := RLTCanvas(SDcw, SDch, &g, 0xFF26323E)
+    RLChamfer(g, 95, 106, 410, 24, 0, 0xFFC8382C), BODrawPic(g, BODefFrame, 92, 94, 416, 56)
+    DllCall("gdiplus\GdipDeleteGraphics", "ptr", g)
+    SDShot := RLTBitmapPixels(sb), SDShotBmp := sb
+    SDFr := PFNew([{d: SDBlank(), ms: 100}]), SDTool := "pencil"
+    global SDStroke := Map(), SDSize := 1
+    loop 14
+        SDDab(96 + A_Index, 90 - Abs(7 - A_Index) // 2)
+    PFAct(SDFr, "copy", SDTake, SDPut, SDBlank, SDCopyPiece, SDRender), SDFr.onion := true
+    SDPut(SDBlank())
+    global SDStroke := Map()
+    loop 14
+        SDDab(96 + A_Index, 87 - Abs(7 - A_Index) // 2)
+    global SDStroke := ""
+    SDZoom := 1200, SDPanX := 86, SDPanY := 78, SDCell := [112, 88]
+    RLTPreviewFile := dir "\draw-on-screen.png"
+    SDRender()
+    SDFree(), SDcw := 0, SDch := 0, SDZoom := 400
+    ; the grid editor with frames
+    f := A_Temp "\rlt-preview-art", list := []
+    loop 3 {
+        b := Buffer(16 * 16 * 4, 0), k := A_Index
+        loop 8
+            NumPut("uint", 0xFFE6AB71, b, ((12 - A_Index) * 16 + 3 + k + A_Index // 2) * 4)
+        list.Push({d: b, ms: 120})
+    }
+    f := PFWrite(f, list, 16, 16)
+    global OBPxLayer := {file: f, name: "Pixel Art"}
+    OBPxLoad(f), OBPxFit(), PFAct(OBPxFr, "next", OBPxTake, OBPxPut, OBPxBlank, OBPxCopy, OBPxRender), OBPxFr.onion := true
+    RLTPreviewFile := dir "\pixel-editor-frames.png"
+    OBPxRender()
+    try FileDelete f
+}
+
 ; ------------------------------ only while Roblox is the active window ------
 RLTOursActive() {
     try return WinGetPID("A") = DllCall("GetCurrentProcessId")
@@ -466,8 +524,15 @@ RLTHealthBarSeen() {
         return false
     if ww < 100 || wh < 100
         return false
-    b := RLTHealthLookBox(wx, wy, ww, wh)
-    try return RLTHealthFrameIn(RLTGrab(b.x, b.y, b.w, b.h), 1, RLTFrameTints)
+    try {                                            ; the white lives / days counters (user, 2026-12-06)
+        b := RLTCountersBox(wx, wy, ww, wh)
+        if RLTCountersIn(RLTGrab(b.x, b.y, b.w, b.h))
+            return true
+        if RLTFrameCovered                           ; a screen copy shows our own frame picture: it proves nothing
+            return false
+        b := RLTHealthLookBox(wx, wy, ww, wh)
+        return RLTHealthFrameIn(RLTGrab(b.x, b.y, b.w, b.h), 1)
+    }
     return false
 }
 
@@ -499,7 +564,7 @@ RLTResetPositions() {
 
 ; the tray item activates the menu, so it stays visible even if Roblox isn't open
 ; ------------------------------ panels: kept open while tabbed out; Esc closes the active one -----------
-RLTPanels() => [RLTMenu, MOPanel, BOPanel, BOTkPanel, SWPicker, OBEd, OBPx, TRPanel, KCPanel, ECWin, ACPanel, IHPanel]
+RLTPanels() => [RLTMenu, MOPanel, BOPanel, BOTkPanel, SWPicker, OBEd, OBPx, TRPanel, KCPanel, ECWin, ACPanel, IHPanel, GRWin, SDWin]
 
 ; the visible panels (plus the ask box / dropdown when withAsk), front one first (test run 12: a panel still
 ; opened under another sometimes; coming back from a tab-out re-showed them in list order)
@@ -556,7 +621,7 @@ RLTPosNames() {
     if !IsObject(m) {
         m := Map()
         for p in [[MOPanel, "ManaCustomize"], [BOPanel, "GeneralOverlay"], [SWPicker, "Picker"], [TRPanel, "Training"]
-                , [KCPanel, "KillCounter"], [OBEd, "Builder"], [OBPx, "PixelEditor"], [IHPanel, "InvHighlight"]]
+                , [KCPanel, "KillCounter"], [OBEd, "Builder"], [OBPx, "PixelEditor"], [IHPanel, "InvHighlight"], [GRWin, "Gradient"], [SDWin, "ScreenDraw"]]
             if IsObject(p[1])
                 m[p[1].Hwnd] := p[2]
     }
@@ -626,6 +691,10 @@ RLTEscClose(*) {
         OBCloseEditor()
     else if p = OBPx
         OBPixelClose(false)
+    else if p = GRWin
+        return GRClose("cancel")
+    else if p = SDWin
+        return SDClose(false)
     else
         p.Hide()
     try WinActivate "ahk_group Roblox"

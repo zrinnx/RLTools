@@ -11,6 +11,7 @@
 ; ============================================================================
 #Include %A_LineFile%\..\BarLogic.ahk
 
+global BODefFrame := RegExReplace(A_LineFile, "\\[^\\]+$") "\health-frame.png"   ; cut from the user's screenshot
 global BOEnabled := IniRead(RLTINI, "Features", "BarOverlay", 0) = 1
 global BOLayers := BOLoad(), BOWins := [], BOEditing := false, BOLast := "", BOSel := 1
 ; BOAnims (file -> {img, dim, delays}, pictures kept loaded) and BOAnimT0 are made in core/Overlay.ahk: the mana
@@ -27,8 +28,12 @@ SetTimer BOWatch, 1000
 SetTimer BOAnimTick, 50
 
 BOLoad() {
-    try return BOParse(IniRead(RLTINI, "BarOverlay"))
-    return []
+    try layers := BOParse(IniRead(RLTINI, "BarOverlay"))
+    catch
+        return []
+    for l in layers
+        BOWholeFrame(l, BODefFrame)
+    return layers
 }
 
 BOSave() {
@@ -64,7 +69,7 @@ BOView(show) {
 }
 
 BOHideAll() {
-    global BOLast := ""
+    global BOLast := "", RLTFrameCovered := false
     for w in BOWins
         if w.shown
             RLTOverlayHide(w)
@@ -153,21 +158,39 @@ BOPicSize(file, &w, &h) {
     }
 }
 
-; a picture recoloured to one solid colour (its dark outline stays dark), made once and kept (user, 2026-12-01: the
-; DEF. FRAME's colour should be solid)
-global BOTintCache := Map()
+; how a picture layer is recoloured: a gradient's text, a solid colour, or "" (as it is)
+BOHow(l) => l.kind != "image" ? "" : l.HasProp("grad") && l.grad != "" && IsObject(GRParse(l.grad)) ? l.grad : l.HasProp("tint") && l.tint ? l.tint : ""
+
+; a picture recoloured to one solid colour or a gradient (its dark outline stays dark), made once and kept (user,
+; 2026-12-01: the DEF. FRAME's colour should be solid; 2026-12-06: gradients). An animated one: its frame for now.
+global BOTintCache := Map(), BOTintSize := 0
 BOTinted(file, tint) {
-    key := file "|" tint
+    a := BOAnim(file), fr := a.delays.Length > 1 ? BOGifFrame(a.delays, A_TickCount - BOAnimT0) : 0
+    key := file "|" tint "|" fr, grad := IsNumber(tint) ? "" : GRParse(tint)
     if BOTintCache.Has(key)
         return BOTintCache[key]
-    if BOTintCache.Count > 16 {
+    BOPicSize(file, &pw, &ph)                        ; kept up to ~8 million pixels (32 MB) or 120 pictures
+    global BOTintSize
+    if BOTintCache.Count >= 120 || BOTintCache.Count && BOTintSize + pw * ph > 8000000 {
+        BOTintSize := 0
         for k, b in BOTintCache
             DllCall("gdiplus\GdipDisposeImage", "ptr", b)
         BOTintCache.Clear()
     }
-    bmp := RLTLoadImage(file)
+    BOTintSize += pw * ph
+    if fr {                                          ; this frame on its own
+        BOPicSize(file, &w, &h)
+        bmp := RLTCanvas(Max(1, w), Max(1, h), &g, 0)
+        BODrawPic(g, file, 0, 0, w, h), DllCall("gdiplus\GdipDeleteGraphics", "ptr", g)
+    } else
+        bmp := RLTLoadImage(file)
     if !bmp
         return 0
+    if !IsNumber(tint) {
+        if IsObject(grad)
+            GRPaintBitmap(bmp, grad)
+        return BOTintCache[key] := bmp
+    }
     w := 0, h := 0
     DllCall("gdiplus\GdipGetImageWidth", "ptr", bmp, "uint*", &w)
     DllCall("gdiplus\GdipGetImageHeight", "ptr", bmp, "uint*", &h)
@@ -189,6 +212,63 @@ BOTinted(file, tint) {
     }
     DllCall("gdiplus\GdipBitmapUnlockBits", "ptr", bmp, "ptr", bd)
     return BOTintCache[key] := bmp
+}
+
+BOIsArt(file) => InStr(file, MODir "\art\") = 1      ; drawn in RLTools
+BOSharp(l) {
+    if l.kind != "image"
+        return false
+    BOPicSize(l.file, &iw, &ih)
+    return iw && l.w >= iw && l.h >= ih && (BOIsArt(l.file) || !Mod(l.w, iw) && !Mod(l.h, ih))
+}
+
+; a picture made in RLTools into the list: a new layer (l = ""), or l's new picture; place {dx, yb, w, h}
+BOPutPicture(l, file, place, name) {
+    global BOSel
+    at := 0
+    for i, x in BOLayers
+        if x = l
+            at := i
+    if !at {
+        base := name, n := 2
+        while BOHasName(name)
+            name := base " " n++
+        l := {kind: "image", file: "", div: 0, name: name, alpha: 100, hidden: false, tint: 0, keep: false, grad: "", ticks: []}
+        BOLayers.Push(l), at := BOLayers.Length
+    }
+    l.file := file, l.dx := place.dx, l.yb := place.yb, l.w := place.w, l.h := place.h, BOSel := at
+    BOAdded(), BOResizePanel()
+    if DllCall("IsWindowVisible", "ptr", BOPanel.Hwnd)
+        BORenderPanel()
+}
+BOHasName(name) {
+    for l in BOLayers
+        if l.HasProp("name") && l.name = name
+            return true
+    return false
+}
+
+; PIXEL ART (the builder's grid editor) for this overlay: l = a picture layer, "" = a new one
+BOPixelEdit(l := "") => OBPixelOpen({file: IsObject(l) ? l.file : "", name: IsObject(l) ? BOLayerName(l) : "Pixel Art"}, BOPixelDone.Bind(l), BOPanel)
+BOPixelDone(l, file, cols, rows) {
+    if IsObject(l) {                                 ; as big a pixel as before, from the same top-left
+        BOPicSize(l.file, &iw, &ih)
+        place := {dx: l.dx, yb: l.yb, w: iw ? Max(1, Round(cols * l.w / iw)) : cols, h: ih ? Max(1, Round(rows * l.h / ih)) : rows}
+    } else {                                         ; over the health bar's middle
+        k := cols <= 64 && rows <= 64 ? 2 : 1
+        place := {dx: -cols * k // 2, yb: 118 + rows * k // 2, w: cols * k, h: rows * k}
+    }
+    BOPutPicture(l, file, place, "Pixel Art")
+}
+
+; a layer's gradient: shown live, saved when it's done
+BOGradient(l) {
+    Live(text) => (l.grad := text, BODraw())
+    Ended(text) {
+        l.grad := text
+        BOSave(), BODraw(), BORenderPanel()
+    }
+    GREdit(BOLayerName(l), l.HasProp("grad") ? l.grad : "", Live, Ended)
 }
 
 ; redraw while an animated GIF is showing, when its frame changes
@@ -218,12 +298,10 @@ BODraw() {
     if !BOEnabled || !(RLTOverlayNow || (BOEditing || BOKeepAny()) && RLTShownNow)
         return BOHideAll()
     BOClient(&cx, &cy, &cw, &ch)
-    tints := []                                      ; recoloured frames: the in-game check knows their colour
-    for l in BOLayers
-        if l.kind = "image" && l.HasProp("tint") && l.tint && !(l.HasProp("hidden") && l.hidden)
-            && !(l.HasProp("keep") && l.keep)       ; (a kept one shows out of game: it mustn't count as the HUD)
-            tints.Push([l.tint & 0xFFFFFF, BOLayerAlpha(l) / 100])
-    global RLTFrameTints := tints
+    global RLTFrameCovered := false                  ; a picture over the health frame's middle: the in-game check then
+    for l in BOLayers                                ; only trusts the lives / days counters (core/HealthBar.ahk)
+        if l.kind = "image" && !(l.HasProp("hidden") && l.hidden) && l.dx < 30 && l.dx + l.w > -30 && l.yb > 104 && l.yb - l.h < 132
+            RLTFrameCovered := true
     while BOWins.Length < BOLayers.Length
         BOWins.Push(RLTOverlayNew(true))
     for i, l in BOLayers {
@@ -239,7 +317,9 @@ BODraw() {
                 RLTOverlayHide(BOWins[i])
             continue
         }
-        if l.kind = "image" && l.HasProp("tint") && l.tint && (tb := BOTinted(l.file, l.tint))   ; recoloured (DEF. FRAME)
+        if BOSharp(l)                                             ; pixel art made bigger stays sharp
+            DllCall("gdiplus\GdipSetInterpolationMode", "ptr", g, "int", 5)
+        if (how := BOHow(l)) != "" && (tb := BOTinted(l.file, how))   ; recoloured (DEF. FRAME)
             DllCall("gdiplus\GdipDrawImageRectI", "ptr", g, "ptr", tb, "int", 0, "int", 0, "int", r.w, "int", r.h)
         else if l.kind = "image"
             BODrawPic(g, l.file, 0, 0, r.w, r.h)
@@ -445,12 +525,14 @@ BORenderPanel() {
         }
         ; image: ASSET swaps its picture; bar ticks: EDIT opens the tick editor (user, 2026-11-30)
         BOPZones["pic:" i] := [x, y + 3, 66, 26], RLBox(g, x, y + 3, 66, 26, "normal")
-        RLText(g, l.kind = "ticks" ? "EDIT" : "ASSET", x, y + 3, 66, 26, 11, RL.ink), x += 70
+        RLText(g, l.kind = "ticks" ? "EDIT" : BOIsArt(l.file) ? "DRAW ▾" : "ASSET", x, y + 3, 66, 26, 11, RL.ink), x += 70
         BOPZones["op:" i] := [x, y + 3, 16, 26], RLBox(g, x, y + 3, 16, 26, "normal"), RLTOpacityIcon(g, x + 4, y + 12)
         if l.kind = "image" {                                        ; recolour the picture (ORIGINAL = as it is)
             x += 20, tn := l.HasProp("tint") ? l.tint : 0
             BOPZones["col:" i] := [x, y + 3, 26, 26], RLBox(g, x, y + 3, 26, 26, "normal")
-            if tn
+            if l.HasProp("grad") && IsObject(gr := GRParse(l.grad))
+                GRDrawStrip(g, gr, x + 6, y + 9, 14, 14)
+            else if tn
                 RLChamfer(g, x + 6, y + 9, 14, 14, 0, tn)
             else
                 RLText(g, "C", x, y + 3, 26, 26, 11, RL.ink)
@@ -556,9 +638,13 @@ BODoZone(z) {
             BOSel := BOLayers.Length, BOAdded()
         }
     } else if z = "newframe" {                       ; the game's own frame round the health bar group (user, 2026-12-01)
-        BOLayers.Push({kind: "image", file: BODefFrame, div: 0, dx: -208, yb: 136, w: 416, h: 53, name: "Def. Frame"
-            , alpha: 100, hidden: false, tint: 0})
+        BOLayers.Push({kind: "image", file: BODefFrame, div: 0, dx: -208, yb: 139, w: 416, h: 56, name: "Def. Frame"
+            , alpha: 100, hidden: false, tint: 0, grad: ""})
         BOSel := BOLayers.Length, BOAdded()
+    } else if z = "newpixel" {
+        return BOPixelEdit()
+    } else if z = "newdraw" {
+        return SDOpen()
     } else if RegExMatch(z, "^(row|div|pic|up|dn|rm|op|vis|col|more):(\d+)$", &m) && m[2] <= BOLayers.Length {
         i := Integer(m[2]), l := BOLayers[i]
         switch m[1] {
@@ -569,10 +655,12 @@ BODoZone(z) {
             case "more":
                 kp := l.HasProp("keep") && l.keep
                 MouseGetPos &mx, &my
-                return RLTDropdown([(kp ? "✓ " : "") "KEEP ON SCREEN", "(always shows, never fades)"], mx, my, 240
-                    , (it) => InStr(it, "KEEP") ? (l.keep := !kp, BOSave(), BODraw(), BORenderPanel()) : 0)
+                items := [(kp ? "✓ " : "") "KEEP ON SCREEN", "(always shows, never fades)"]
+                if l.kind = "image"
+                    items.Push("EDIT ITS PIXELS", "DRAW ON SCREEN")
+                return RLTDropdown(items, mx, my, 240, BOMore.Bind(l))
             case "col":
-                names := ["ORIGINAL"]
+                names := ["ORIGINAL", "GRADIENT…"]
                 for p in OBPalette
                     names.Push(p[1])
                 names.Push("PICK FROM SCREEN", "CUSTOM…")
@@ -602,6 +690,10 @@ BODoZone(z) {
             case "pic":
                 if l.kind = "ticks"
                     return BOTicksOpen(i)            ; the tick editor
+                if BOIsArt(l.file) {                 ; drawn here: draw on, or swap it for another picture
+                    MouseGetPos &mx, &my
+                    return RLTDropdown(["EDIT ITS PIXELS", "DRAW ON SCREEN", "CHOOSE A PICTURE"], mx, my, 200, BOMore.Bind(l))
+                }
                 if (f := BOPickImage()) != ""
                     l.file := f
         }
@@ -612,12 +704,29 @@ BODoZone(z) {
     BORenderPanel()
 }
 
+; a picture layer's ⋮ / DRAW ▾ choices
+BOMore(l, item) {
+    if InStr(item, "KEEP")
+        l.keep := !(l.HasProp("keep") && l.keep)
+    else if item = "EDIT ITS PIXELS"
+        return BOPixelEdit(l)
+    else if item = "DRAW ON SCREEN"
+        return SDOpen(l)
+    else if item = "CHOOSE A PICTURE" && (f := BOPickImage()) != ""
+        l.file := f
+    else
+        return
+    BOSave(), BODraw(), BORenderPanel()
+}
+
 BOTintPick(l, item) {
     c := -1
+    if item = "GRADIENT…"
+        return BOGradient(l)
     if item = "ORIGINAL"
         c := 0
     else if item = "PICK FROM SCREEN"
-        return OBScreenPick((v) => (l.tint := v, BOSave(), BODraw(), BORenderPanel()))
+        return OBScreenPick((v) => (l.tint := v, l.grad := "", BOSave(), BODraw(), BORenderPanel()))
     else if item = "CUSTOM…" {
         BOPanel.Opt("+OwnDialogs")
         c := OBAskColor(l.HasProp("tint") && l.tint ? l.tint : 0xFFE6AB71)
@@ -628,7 +737,7 @@ BOTintPick(l, item) {
             if p[1] = item
                 c := p[2]
     if c >= 0
-        l.tint := c, BOSave(), BODraw(), BORenderPanel()
+        l.tint := c, l.grad := "", BOSave(), BODraw(), BORenderPanel()     ; a plain colour replaces a gradient
 }
 
 BORename(l, text) {
@@ -682,8 +791,7 @@ global BOAddMenu := Gui("+AlwaysOnTop -Caption +ToolWindow -DPIScale +Owner" BOP
 BOAddMenu.BackColor := "2A1F14"
 BOAddMenu.MarginX := 0, BOAddMenu.MarginY := 0
 global BOAddMenuPic := BOAddMenu.AddPicture("x0 y0 w140 h240 +0xE")
-global BOAddMenuItems := [["newimg", "IMAGE"], ["newticks", "BAR TICKS"], ["newframe", "DEF. FRAME"]]
-global BODefFrame := RegExReplace(A_LineFile, "\\[^\\]+$") "\def-frame.png"   ; cut from the user's screenshot
+global BOAddMenuItems := [["newimg", "IMAGE"], ["newticks", "BAR TICKS"], ["newframe", "DEF. FRAME"], ["newpixel", "PIXEL ART"], ["newdraw", "DRAW ON SCREEN"]]
 
 BOAddMenuShow() {
     WinGetPos &px, &py, , , BOPanel
@@ -694,7 +802,7 @@ BOAddMenuShow() {
     RLFrame(g, 0, 0, 140, mh)
     for i, it in BOAddMenuItems {
         RLBox(g, 6, 6 + (i - 1) * 34, 128, 30, "normal")
-        RLText(g, it[2], 6, 6 + (i - 1) * 34, 128, 30, 12, RL.ink)
+        RLTextFit(g, it[2], 6, 6 + (i - 1) * 34, 128, 30, 12, RL.ink)
     }
     RLTShow(bmp, g, BOAddMenuPic)
     SetTimer BOAddMenuWatch, 100

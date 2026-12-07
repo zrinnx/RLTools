@@ -35,7 +35,7 @@ OBDrawLayer(g, l, bar, client, ox, oy) {
             case "shape":
                 OBDrawShape(g, l.shape, x, y, pt.w, pt.h, l.color, l.thick, a)
             case "deframe":                            ; the game's own frame, inside cut out, maybe recoloured
-                OBDrawBarImage(g, bar.x - ox + l.dx, bar.y - oy + l.dy, bar.w, bar.h, a, l.color, true)
+                OBDrawBarImage(g, bar.x - ox + l.dx, bar.y - oy + l.dy, bar.w, bar.h, a, l.color, true, l.HasOwnProp("grad") ? l.grad : "")
             case "numbers":
                 if pt.file != ""
                     BODrawPic(g, pt.file, x, y, pt.w, pt.h, a)
@@ -174,8 +174,12 @@ OBDrawGuide(g, bx, by, bw, bh, alpha, mana := 55) {
 }
 
 ; the default bar picture with its inside on (bx, by, bw, bh); tint = a colour to recolour it to (0 = as it is);
-; frameOnly = the inside cut out (DEF. FRAME)
-OBDrawBarImage(g, bx, by, bw, bh, alpha, tint := 0, frameOnly := false) {
+; frameOnly = the inside cut out (DEF. FRAME); grad = a gradient to recolour it to (its text, "" = none)
+OBDrawBarImage(g, bx, by, bw, bh, alpha, tint := 0, frameOnly := false, grad := "") {
+    if grad != "" && IsObject(o := GRParse(grad)) {
+        p := OBGradFrame(bx, by, bw, bh, grad, o, frameOnly)
+        return OBDrawSlice(g, p.bmp, p.x, p.y, p.w, p.h, 0, 0, p.w, p.h, alpha)
+    }
     a := BOAnim(frameOnly ? OBGuideFrameFile : OBGuideFile)
     if !a.img
         return
@@ -192,6 +196,28 @@ OBDrawBarImage(g, bx, by, bw, bh, alpha, tint := 0, frameOnly := false) {
         OBDrawSlice(g, a.img, dx, topY + topH, dw, botY - topY - topH, 0, cap, iw, ih - 2 * cap, alpha, tint)
     OBDrawSlice(g, a.img, dx, botY, dw, botH, 0, ih - cap, iw, cap, alpha, tint)
     DllCall("gdiplus\GdipSetInterpolationMode", "ptr", g, "int", 5)
+}
+
+; the bar picture at its size on screen, recoloured by a gradient pixel by pixel; kept until it changes
+OBGradFrame(bx, by, bw, bh, grad, o, frameOnly) {
+    static cache := Map()
+    s := bw / OBDefIn.w, x := bx - OBDefIn.x * s, y := by - OBDefIn.y * s
+    ix := Floor(x), iy := Floor(y), w := Ceil(x + OBDefImg.w * s) - ix, h := Ceil(y + bh + (OBDefImg.h - OBDefIn.h) * s) - iy
+    k := Round(x - ix, 3) "," Round(y - iy, 3) "," bw "," bh "," frameOnly "," grad
+    if !cache.Has(k) {
+        if cache.Count >= 24 {
+            for kk, b in cache
+                DllCall("gdiplus\GdipDisposeImage", "ptr", b)
+            cache.Clear()
+        }
+        bmp := RLTCanvas(Max(1, w), Max(1, h), &g, 0)
+        DllCall("gdiplus\GdipSetPixelOffsetMode", "ptr", g, "int", 4)
+        OBDrawBarImage(g, bx - ix, by - iy, bw, bh, 100, 0, frameOnly)
+        DllCall("gdiplus\GdipDeleteGraphics", "ptr", g)
+        GRPaintBitmap(bmp, o)
+        cache[k] := bmp
+    }
+    return {bmp: cache[k], x: ix, y: iy, w: w, h: h}
 }
 
 ; part of a picture (sx, sy, sw, sh) drawn into dx, dy, dw, dh at an opacity %; tint: recolour it to that colour,

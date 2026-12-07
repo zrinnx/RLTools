@@ -426,7 +426,7 @@ OBPropValue(l, r) {
             return f = "" ? "NONE" : RegExReplace(f, "^.*\\")
         case "color": return OBColorName(l.%r[1]%)
         case "outline": return l.%r[1]% ? OBColorName(l.%r[1]%) : "NONE"
-        case "tint": return l.%r[1]% ? OBColorName(l.%r[1]%) : "ORIGINAL"
+        case "tint": return l.HasOwnProp("grad") && l.grad != "" ? "GRADIENT" : l.%r[1]% ? OBColorName(l.%r[1]%) : "ORIGINAL"
         case "frac": return Round(l.%r[1]% * 100, 1)
         case "choice":
             v := l.%r[1]%
@@ -498,7 +498,9 @@ OBEdDrawProps(g) {
                 OBEdZones[z] := [bx, y, bw, 28]
                 RLBox(g, bx, y, bw, 28, OBEdHz = z ? "hover" : "input")
                 v := dyn ? OBPropValue({}, r) : OBPropValue(l, r)
-                if r[3] = "color" || (r[3] = "outline" || r[3] = "tint") && l.%r[1]% || r[3] = "dynfill" && SubStr(OBFill[r[1]], 1, 6) = "color:"
+                if r[3] = "tint" && v = "GRADIENT"
+                    GRDrawStrip(g, GRParse(l.grad), bx + bw - 44, y + 7, 36, 14)
+                else if r[3] = "color" || (r[3] = "outline" || r[3] = "tint") && l.%r[1]% || r[3] = "dynfill" && SubStr(OBFill[r[1]], 1, 6) = "color:"
                     RLChamfer(g, bx + bw - 24, y + 6, 16, 16, 0, r[3] = "dynfill" ? Integer(SubStr(OBFill[r[1]], 7)) : l.%r[1]%)
                 RLText(g, v, bx + 8, y, bw - 36, 28, 12, RL.ink, 0)
         }
@@ -572,6 +574,8 @@ OBPropClick(i, sx, sy) {
             if r[3] != "color"
                 names.InsertAt(1, r[3] = "tint" ? "ORIGINAL" : "NONE")
             names.Push("PICK FROM SCREEN", "CUSTOM…")
+            if r[3] = "tint"
+                names.InsertAt(2, "GRADIENT…")
             RLTDropdown(names, sx, sy, 180, OBColorPick.Bind(l, key), OBPropValue(l, r))
         case "file": OBChooseFile(l, key)
         case "font":
@@ -665,19 +669,53 @@ OBTickAll(l) {
 }
 
 OBColorPick(l, key, item) {
+    Put(c) => OBChange(OBPutColor.Bind(l, key, c))
+    if item = "GRADIENT…"
+        return OBGradient(l)
     if item = "NONE" || item = "ORIGINAL"
-        return OBChange(() => l.%key% := 0)
+        return Put(0)
     if item = "PICK FROM SCREEN"
-        return OBScreenPick((c) => OBChange(() => l.%key% := c))
+        return OBScreenPick(Put)
     if item = "CUSTOM…" {
         c := OBAskColor(l.%key% ? l.%key% : 0xFFE6AB71)
-        return c ? OBChange(() => l.%key% := c) : 0
+        return c ? Put(c) : 0
     }
     for p in OBPalette
-        if p[1] = item {
-            c := p[2]                                ; (a loop variable can't be used inside the closure)
-            return OBChange(() => l.%key% := c)
-        }
+        if p[1] = item
+            return Put(p[2])
+}
+OBPutColor(l, key, c) {                              ; a plain colour replaces a gradient
+    l.%key% := c
+    if l.kind = "deframe"
+        l.grad := ""
+}
+
+; DEF. FRAME's gradient: shown live on the canvas and the overlay; one undo step when it's done
+OBGradient(l) {
+    Live(text) {
+        global OBLiveKey := ""
+        x := OBSameLayer(l), x.grad := text
+        MODraw(), OBEdRender()
+    }
+    old := l.grad
+    Ended(text) {
+        x := OBSameLayer(l), x.grad := old
+        if text != old
+            OBChange(() => x.grad := text)
+        else
+            MODraw(), OBEdRender()
+    }
+    GREdit(l.name, old, Live, Ended)
+}
+; the layer as it is in the list now (an undo rebuilds the list's objects)
+OBSameLayer(l) {
+    for x in OBLayers
+        if x = l
+            return x
+    for x in OBLayers
+        if x.kind = l.kind && x.name = l.name
+            return x
+    return l
 }
 
 OBDynFillPick(which, item) {
@@ -715,12 +753,12 @@ OBDynFillColor(which, item) {
     OBEdRender()
 }
 
-; Windows' colour box; returns an ARGB colour (opaque) or 0
-OBAskColor(cur) {
+; Windows' colour box over a window (the builder's by default); returns an ARGB colour (opaque) or 0
+OBAskColor(cur, owner := 0) {
     static cust := Buffer(64, 0)
     cc := Buffer(9 * A_PtrSize, 0)
     NumPut("uint", cc.Size, cc, 0)
-    NumPut("ptr", OBEd.Hwnd, cc, A_PtrSize)
+    NumPut("ptr", owner ? owner : OBEd.Hwnd, cc, A_PtrSize)
     NumPut("uint", ((cur & 0xFF) << 16) | (cur & 0xFF00) | ((cur >> 16) & 0xFF), cc, 3 * A_PtrSize)
     NumPut("ptr", cust.Ptr, cc, 4 * A_PtrSize)
     NumPut("uint", 0x3, cc, 5 * A_PtrSize)          ; CC_RGBINIT | CC_FULLOPEN

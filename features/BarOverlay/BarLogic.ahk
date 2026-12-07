@@ -23,9 +23,9 @@ global BOMax := 0                                    ; no limit on layers (user,
 BOParse(body) {
     layers := []
     for line in StrSplit(body, "`n", "`r") {
-        ; ... |ticks|name|opacity %|hidden|colour|keep on screen (all optional; 2026-12-04: KEEP ON SCREEN; user, 2026-11-30: rename and opacity; 2026-12-01: an
+        ; ... |ticks|name|opacity %|hidden|colour|keep on screen|gradient (all optional; 2026-12-06: a gradient, core/GradientLogic.ahk; 2026-12-04: KEEP ON SCREEN; user, 2026-11-30: rename and opacity; 2026-12-01: an
         ; eye per layer and a colour to recolour a picture to, e.g. the DEF. FRAME)
-        if !RegExMatch(line, "^L\d+=(image|ticks)\|([^|]*)\|(\d+)\|(-?\d+)\|(-?\d+)\|(\d+)\|(\d+)(?:\|([^|]*))?(?:\|([^|]*))?(?:\|([^|]*))?(?:\|([^|]*))?(?:\|([^|]*))?(?:\|([^|]*))?$", &m)
+        if !RegExMatch(line, "^L\d+=(image|ticks)\|([^|]*)\|(\d+)\|(-?\d+)\|(-?\d+)\|(\d+)\|(\d+)(?:\|([^|]*))?(?:\|([^|]*))?(?:\|([^|]*))?(?:\|([^|]*))?(?:\|([^|]*))?(?:\|([^|]*))?(?:\|([^|]*))?$", &m)
             continue
         ticks := []
         if m[8] != ""
@@ -37,7 +37,7 @@ BOParse(body) {
             }
         layers.Push({kind: m[1], file: m[2], div: Integer(m[3]), dx: Integer(m[4]), yb: Integer(m[5])
             , w: Integer(m[6]), h: Integer(m[7]), ticks: ticks, name: m[9], alpha: m[10] = "" ? 100 : BOAlphaPct(m[10])
-            , hidden: m[11] = "1", tint: IsNumber(m[12]) ? Integer(m[12]) : 0, keep: m[13] = "1"})
+            , hidden: m[11] = "1", tint: IsNumber(m[12]) ? Integer(m[12]) : 0, keep: m[13] = "1", grad: m[14]})
     }
     return layers
 }
@@ -56,9 +56,9 @@ BOIniText(layers) {
         nm := l.HasProp("name") ? StrReplace(StrReplace(l.name, "|"), ";") : ""
         al := l.HasProp("alpha") ? l.alpha : 100
         hd := l.HasProp("hidden") && l.hidden, tn := l.HasProp("tint") ? l.tint : 0
-        kp := l.HasProp("keep") && l.keep
-        if hd || tn || kp
-            s .= "|" t "|" nm "|" Round(al) "|" (hd ? 1 : 0) "|" tn (kp ? "|1" : "")
+        kp := l.HasProp("keep") && l.keep, gr := l.HasProp("grad") ? l.grad : ""
+        if hd || tn || kp || gr != ""
+            s .= "|" t "|" nm "|" Round(al) "|" (hd ? 1 : 0) "|" tn (gr != "" ? "|" (kp ? 1 : 0) "|" gr : kp ? "|1" : "")
         else if nm != "" || al < 100
             s .= "|" t "|" nm (al < 100 ? "|" Round(al) : "")
         else if t != ""
@@ -71,6 +71,15 @@ BOIniText(layers) {
 BOAlphaPct(v) {
     v := Trim(v)
     return IsNumber(v) ? Max(0, Min(100, Round(Number(v)))) : 100
+}
+
+; a layer with the DEF. FRAME picture from before 2026-12-06 (416 x 53, its top corners cut off: user): the whole one
+; (file, 416 x 56, 3 rows more on top) in exactly the same place. Also one from an imported preset (a copy, "1_def-frame.png").
+BOWholeFrame(l, file) {
+    if l.kind != "image" || !RegExMatch(l.file, "i)(^|\\|\\\d+_)def-frame\.png$")
+        return
+    up := Round(l.h * 3 / 53)
+    l.file := file, l.yb += up, l.h += up
 }
 
 BOPlace(l, cx, cy, cw, ch) => {x: cx + cw // 2 + l.dx, y: cy + ch - l.yb, w: l.w, h: l.h}

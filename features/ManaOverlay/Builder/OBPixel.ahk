@@ -2,13 +2,14 @@
 ;  OBPixel - the pixel-art editor for a PIXEL ART layer (Mana Overlay Builder). Draw on a grid (up to 512 x 512,
 ;  user 2026-11-30) with PENCIL, ERASER, FILL and PICK, in the RL colours, any colour, or a colour picked from
 ;  anywhere on the screen (OBScreenPick.ahk); SAVE writes a PNG to features\ManaOverlay\art\ and the layer shows
-;  it (pixel-sharp). Opening it again loads the PNG back.
+;  it (pixel-sharp). Opening it again loads the PNG back. Several FRAMES (2026-12-06) are saved as an animated GIF
+;  (core/PixelFrames.ahk). Also used by the General Overlay (OBPixelOpen's done: gets the file instead of a builder layer).
 ;  The picture is one 32-bit buffer (OBPxBuf) drawn as one scaled image, so big grids stay quick.
 ;  Mouse: left paints (the pencil draws a line between moves), the wheel zooms around the mouse, right-drag pans.
 ;  Painting and panning use SetCapture + mouse messages, like the builder's canvas (no LButton hotkey).
 ; ============================================================================
 
-global OBPxW := 700, OBPxH := 620, OBPxGrid := {x: 16, y: 56, w: 528, h: 528}, OBPxMax := 512
+global OBPxW := 700, OBPxH := 690, OBPxGrid := {x: 16, y: 56, w: 528, h: 528}, OBPxMax := 512
 global OBPx := Gui("+AlwaysOnTop -Caption +ToolWindow -DPIScale +E0x02000000", "Pixel art")
 OBPx.BackColor := "2A1F14", OBPx.MarginX := 0, OBPx.MarginY := 0
 global OBPxSink := OBPx.AddButton("x-300 y-300 w10 h10")
@@ -18,6 +19,7 @@ global OBPxCols := 16, OBPxRows := 16, OBPxBuf := Buffer(16 * 16 * 4, 0), OBPxTo
 global OBPxLayer := "", OBPxZones := Map(), OBPxPainting := false, OBPxDirty := false, OBPxLast := ""
 global OBPxZoom := 32, OBPxPanX := 0, OBPxPanY := 0, OBPxPanning := "", OBPxNext := 0
 global OBPxZooms := [1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48]
+global OBPxFr := PFNew([{d: OBPxBuf, ms: 100}]), OBPxDone := ""
 OnMessage(0x201, OBPxDown)
 OnMessage(0x200, OBPxMove)
 OnMessage(0x202, OBPxUp)
@@ -28,11 +30,12 @@ OnMessage(0x20A, OBPxWheel)
 OBPxGet(x, y) => NumGet(OBPxBuf, (y * OBPxCols + x) * 4, "uint")
 OBPxSet(x, y, c) => NumPut("uint", c, OBPxBuf, (y * OBPxCols + x) * 4)
 
-OBPixelOpen(l) {
-    global OBPxLayer := l, OBPxDirty := false
+; done: "" = a builder layer; else done.Call(file, cols, rows) gets the saved picture (l then only needs file and name)
+OBPixelOpen(l, done := "", owner := "") {
+    global OBPxLayer := l, OBPxDirty := false, OBPxDone := done
     OBPxLoad(l.file)
     OBPxFit()
-    WinGetPos &ex, &ey, , , OBEd
+    WinGetPos &ex, &ey, , , IsObject(owner) ? owner : OBEd
     OBPx.Show("x" (ex + 220) " y" (ey + 40) " w" OBPxW " h" OBPxH)
     DllCall("SetWindowRgn", "ptr", OBPx.Hwnd, "ptr", RLRgn(0, 0, OBPxW, OBPxH), "int", 1)
     RLTFront(OBPx, true)
@@ -53,14 +56,19 @@ OBPxFit() {
 OBPixelClose(save) {
     global OBPxPainting := false, OBPxPanning := ""
     DllCall("ReleaseCapture")
+    PFStop(OBPxFr, OBPxPut), PFKeep(OBPxFr, OBPxTake)
+    SetTimer OBPxPlay, 0
     if save && IsObject(OBPxLayer) {
-        l := OBPxFindLayer(OBPxLayer)
-        f := OBPxNewFile(l.name)                     ; a new file each SAVE: undo keeps the old picture, and a
-        if OBPxSave(f) {                             ; duplicated layer never shares one
+        l := IsObject(OBPxDone) ? OBPxLayer : OBPxFindLayer(OBPxLayer)
+        base := OBPxNewBase(l.name)                  ; a new file each SAVE: undo keeps the old picture, and a
+        f := PFWrite(base, OBPxFr.list, OBPxCols, OBPxRows)      ; duplicated layer never shares one
+        if f != "" && IsObject(OBPxDone)
+            OBPxDone.Call(f, OBPxCols, OBPxRows)
+        else if f != "" {
             first := l.file = "", k := OBPxCols <= 64 && OBPxRows <= 64 ? 2 : 1
             OBChange(() => (l.file := f, first ? (l.w := OBPxCols * k, l.h := OBPxRows * k) : 0))
         } else
-            MsgBox "The picture couldn't be saved to " f ".", "Pixel art", "Owner" OBPx.Hwnd
+            MsgBox "The picture couldn't be saved to " base ".", "Pixel art", "Owner" OBPx.Hwnd
     }
     OBPx.Hide()
     if OBEdOpen()
@@ -78,41 +86,54 @@ OBPxFindLayer(l) {
     return l
 }
 
-OBPxNewFile(name) {
+; a free file name in the art folder, without its .png / .gif
+OBPxNewBase(name) {
     DirCreate MODir "\art"
-    base := RegExReplace(name, "[^\w -]", "")
-    base := base = "" ? "pixel" : base, f := MODir "\art\" base ".png", n := 2
-    while FileExist(f)
-        f := MODir "\art\" base " " n++ ".png"
+    base := Trim(RegExReplace(name, "[^\w -]", ""))
+    base := base = "" ? "pixel" : base, f := MODir "\art\" base, n := 2
+    while FileExist(f ".png") || FileExist(f ".gif")
+        f := MODir "\art\" base " " n++
     return f
 }
 
-; the grid from a PNG (up to 512 x 512: a bigger picture keeps its top-left part), or an empty 16 x 16
+; the frame being drawn, for PixelFrames
+OBPxTake() => OBPxBuf
+OBPxPut(d) {
+    global OBPxBuf := d
+}
+OBPxBlank() => Buffer(OBPxCols * OBPxRows * 4, 0)
+OBPxCopy(d) {
+    b := Buffer(d.Size)
+    DllCall("RtlMoveMemory", "ptr", b, "ptr", d, "uptr", d.Size)
+    return b
+}
+OBPxPlay() {
+    if !OBPxFr.play
+        return SetTimer(OBPxPlay, 0)
+    if !DllCall("IsWindowVisible", "ptr", OBPx.Hwnd)           ; tabbed out: goes on when you're back
+        return
+    if PFStep(OBPxFr, OBPxPut)
+        OBPxRender()
+}
+
+; the grid from a picture (up to 512 x 512: a bigger one keeps its top-left part; a GIF's frames too), or an empty 16 x 16
 OBPxLoad(file) {
-    global OBPxCols, OBPxRows, OBPxBuf
-    if file != "" && FileExist(file) {
-        b := 0
-        DllCall("gdiplus\GdipCreateBitmapFromFile", "wstr", file, "ptr*", &b)
-        if b {
-            w := 0, h := 0
-            DllCall("gdiplus\GdipGetImageWidth", "ptr", b, "uint*", &w)
-            DllCall("gdiplus\GdipGetImageHeight", "ptr", b, "uint*", &h)
-            OBPxCols := Max(1, Min(OBPxMax, w)), OBPxRows := Max(1, Min(OBPxMax, h))
-            OBPxBuf := Buffer(OBPxCols * OBPxRows * 4, 0)
-            rc := Buffer(16, 0), bd := Buffer(16 + 2 * A_PtrSize, 0)
-            NumPut("int", 0, "int", 0, "int", OBPxCols, "int", OBPxRows, rc)
-            if !DllCall("gdiplus\GdipBitmapLockBits", "ptr", b, "ptr", rc, "uint", 1, "int", 0x26200A, "ptr", bd) {
-                stride := NumGet(bd, 8, "int"), scan := NumGet(bd, 16, "ptr")
-                loop OBPxRows
-                    DllCall("RtlMoveMemory", "ptr", OBPxBuf.Ptr + (A_Index - 1) * OBPxCols * 4
-                        , "ptr", scan + (A_Index - 1) * stride, "uptr", OBPxCols * 4)
-                DllCall("gdiplus\GdipBitmapUnlockBits", "ptr", b, "ptr", bd)
-            }
-            DllCall("gdiplus\GdipDisposeImage", "ptr", b)
-            return
-        }
+    global OBPxCols := 16, OBPxRows := 16, OBPxBuf := Buffer(16 * 16 * 4, 0), OBPxFr
+    list := [{d: OBPxBuf, ms: 100}]
+    if IsObject(r := PFRead(file)) {
+        OBPxCols := Min(OBPxMax, r.w), OBPxRows := Min(OBPxMax, r.h), list := []
+        for f in r.list
+            list.Push({d: OBPxCrop(f.d, r.w, r.h, OBPxCols, OBPxRows), ms: f.ms})
     }
-    OBPxCols := 16, OBPxRows := 16, OBPxBuf := Buffer(16 * 16 * 4, 0)
+    OBPxFr := PFNew(list), OBPxBuf := list[1].d
+}
+
+; w x h cells out of a w0 x h0 buffer, from the top-left (new room is empty)
+OBPxCrop(d, w0, h0, w, h) {
+    nb := Buffer(w * h * 4, 0)
+    loop Min(h0, h)
+        DllCall("RtlMoveMemory", "ptr", nb.Ptr + (A_Index - 1) * w * 4, "ptr", d.Ptr + (A_Index - 1) * w0 * 4, "uptr", Min(w0, w) * 4)
+    return nb
 }
 
 ; a GDI+ bitmap over the buffer (dispose it before the buffer changes)
@@ -121,20 +142,6 @@ OBPxBitmap() {
     DllCall("gdiplus\GdipCreateBitmapFromScan0", "int", OBPxCols, "int", OBPxRows, "int", OBPxCols * 4, "int", 0x26200A
         , "ptr", OBPxBuf.Ptr, "ptr*", &b)
     return b
-}
-
-OBPxSave(file) {
-    Critical                                         ; no redraw may load the file half-way
-    if BOAnims.Has(file) {                           ; the overlay holds the old one open: let it go first
-        try DllCall("gdiplus\GdipDisposeImage", "ptr", BOAnims[file].img)
-        BOAnims.Delete(file)
-    }
-    b := OBPxBitmap()
-    clsid := Buffer(16)
-    DllCall("ole32\CLSIDFromString", "wstr", "{557CF406-1A04-11D3-9A73-0000F81EF32E}", "ptr", clsid)   ; PNG
-    r := DllCall("gdiplus\GdipSaveImageToFile", "ptr", b, "wstr", file, "ptr", clsid, "ptr", 0)
-    DllCall("gdiplus\GdipDisposeImage", "ptr", b)
-    return r = 0
 }
 
 OBPxRender() {
@@ -154,9 +161,16 @@ OBPxRender() {
     DllCall("gdiplus\GdipCreateHatchBrush", "int", 50, "uint", 0xFF4A3B2C, "uint", 0xFF3A2D20, "ptr*", &hb)
     DllCall("gdiplus\GdipFillRectangleI", "ptr", g, "ptr", hb, "int", px, "int", py, "int", OBPxCols * cs, "int", OBPxRows * cs)
     DllCall("gdiplus\GdipDeleteBrush", "ptr", hb)
-    b := OBPxBitmap()
     DllCall("gdiplus\GdipSetInterpolationMode", "ptr", g, "int", 5)
     DllCall("gdiplus\GdipSetPixelOffsetMode", "ptr", g, "int", 4)
+    if OBPxFr.onion && !OBPxFr.play && OBPxFr.cur > 1 {        ; GHOST: the frame before, faint
+        gb := 0
+        DllCall("gdiplus\GdipCreateBitmapFromScan0", "int", OBPxCols, "int", OBPxRows, "int", OBPxCols * 4, "int", 0x26200A
+            , "ptr", OBPxFr.list[OBPxFr.cur - 1].d.Ptr, "ptr*", &gb)
+        OBDrawSlice(g, gb, px, py, OBPxCols * cs, OBPxRows * cs, 0, 0, OBPxCols, OBPxRows, 35)
+        DllCall("gdiplus\GdipDisposeImage", "ptr", gb)
+    }
+    b := OBPxBitmap()
     DllCall("gdiplus\GdipDrawImageRectI", "ptr", g, "ptr", b, "int", px, "int", py, "int", OBPxCols * cs, "int", OBPxRows * cs)
     DllCall("gdiplus\GdipDisposeImage", "ptr", b)
     if cs >= 8 {                                     ; grid lines, only the ones in view
@@ -168,6 +182,7 @@ OBPxRender() {
             RLChamfer(g, px + x0 * cs, py + (y0 + A_Index - 1) * cs, (x1 - x0) * cs, 1, 0, 0x30FFFFFF)
     }
     DllCall("gdiplus\GdipResetClip", "ptr", g)
+    PFBar(g, 16, 590, OBPxFr, OBPxZones)
     ; tools, colour, palette, size, buttons
     x := 560, w := 124, y := 56
     for t in [["pencil", "PENCIL"], ["eraser", "ERASER"], ["fill", "FILL"], ["pick", "PICK (GRID)"]] {
@@ -219,6 +234,7 @@ OBPxDown(wParam, lParam, msg, hwnd) {
     x := lParam << 48 >> 48, y := lParam << 32 >> 48
     OBPxSink.Focus()
     if OBPxInGrid(x, y) {
+        PFStop(OBPxFr, OBPxPut)
         if OBPxCellAt(x, y, &cx, &cy) {
             OBPxLast := [cx, cy]
             OBPxPaint(cx, cy)
@@ -242,6 +258,10 @@ OBPxMove(wParam, lParam, msg, hwnd) {
     if hwnd != OBPx.Hwnd && hwnd != OBPxPic.Hwnd
         return
     x := lParam << 48 >> 48, y := lParam << 32 >> 48
+    if IsObject(OBPxPanning) && !(wParam & 2)        ; let go while the window was hidden (tabbed out)
+        return OBPxRUp(wParam, lParam, msg, hwnd)
+    if OBPxPainting && !(wParam & 1)
+        return OBPxUp(wParam, lParam, msg, hwnd)
     if IsObject(OBPxPanning) {                       ; right-drag: move the view
         OBPxPanX := OBPxPanning.px - (x - OBPxPanning.sx) / OBPxZoom
         OBPxPanY := OBPxPanning.py - (y - OBPxPanning.sy) / OBPxZoom
@@ -369,17 +389,22 @@ OBPxZone(z) {
     global OBPxTool, OBPxColor, OBPxBuf
     p := StrSplit(z, ":")
     switch p[1] {
+        case "pf":
+            PFAct(OBPxFr, p[2], OBPxTake, OBPxPut, OBPxBlank, OBPxCopy, OBPxRender)
+            SetTimer OBPxPlay, OBPxFr.play ? 15 : 0
         case "tool": OBPxTool := p[2]
         case "pal": return OBPxSetColor(OBPalette[Integer(p[2])][2])
         case "screen": return OBScreenPick(OBPxSetColor)
         case "custom":
             OBPx.Opt("+OwnDialogs")
-            c := OBAskColor(OBPxColor)                ; (owned by the builder: both stay on top)
+            c := OBAskColor(OBPxColor, OBPx.Hwnd)
             if c
                 OBPxColor := c
         case "size": return RLTAsk("Grid size, e.g. 32x32 (up to " OBPxMax "x" OBPxMax ")", OBPxCols "x" OBPxRows, OBPxResize)
         case "fit": OBPxFit()
-        case "clear": OBPxBuf := Buffer(OBPxCols * OBPxRows * 4, 0)
+        case "clear":
+            PFStop(OBPxFr, OBPxPut)
+            OBPxBuf := OBPxBlank()
         case "save": return OBPixelClose(true)
         case "cancel": return OBPixelClose(false)
     }
@@ -392,10 +417,10 @@ OBPxResize(text) {
     if !RegExMatch(text, "^\s*(\d+)\s*[x×*, ]\s*(\d+)\s*$", &m)
         return
     w := Max(1, Min(OBPxMax, Integer(m[1]))), h := Max(1, Min(OBPxMax, Integer(m[2])))
-    nb := Buffer(w * h * 4, 0), cw := Min(w, OBPxCols)
-    loop Min(h, OBPxRows)
-        DllCall("RtlMoveMemory", "ptr", nb.Ptr + (A_Index - 1) * w * 4, "ptr", OBPxBuf.Ptr + (A_Index - 1) * OBPxCols * 4, "uptr", cw * 4)
-    OBPxCols := w, OBPxRows := h, OBPxBuf := nb
+    PFStop(OBPxFr, OBPxPut), PFKeep(OBPxFr, OBPxTake)
+    for f in OBPxFr.list
+        f.d := OBPxCrop(f.d, OBPxCols, OBPxRows, w, h)
+    OBPxCols := w, OBPxRows := h, OBPxBuf := OBPxFr.list[OBPxFr.cur].d
     OBPxFit()
     OBPxRender()
 }

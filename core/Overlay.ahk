@@ -11,6 +11,11 @@
 ; dim := true: drawn at 20 % while RLTOverlayDim is on (the Menu button shows but the health bar doesn't, user
 ; 2026-11-30: General Overlay and Cd indicators); RLTOverlaySetDim switches every dimmable one
 global RLTOverlayDim := false, RLTDimmable := []
+; every overlay made, for RLTOverlaysAway (a function: some are made before this file's own lines run)
+RLTOverlays() {
+    static list := []
+    return list
+}
 ; every loaded picture (and GIF frames), shared by all overlays: BOAnim / BODrawPic in BarOverlay.ahk use it
 global BOAnims := Map(), BOAnimT0 := A_TickCount
 
@@ -19,7 +24,21 @@ RLTOverlayNew(dim := false) {
     o := {gui: g, hwnd: g.Hwnd, w: 0, h: 0, x: 0, y: 0, shown: false, dim: dim}
     if dim
         RLTDimmable.Push(o)
+    RLTOverlays().Push(o)
     return o
+}
+
+; hide every overlay window that shows; returns them for RLTOverlaysBack (their own state doesn't change)
+RLTOverlaysAway() {
+    away := []
+    for o in RLTOverlays()
+        if DllCall("IsWindowVisible", "ptr", o.hwnd)
+            away.Push(o.hwnd), DllCall("ShowWindow", "ptr", o.hwnd, "int", 0)
+    return away
+}
+RLTOverlaysBack(away) {
+    for h in away
+        DllCall("ShowWindow", "ptr", h, "int", 8)    ; SW_SHOWNA: no focus change
 }
 ; o.alpha (0..255, optional) = its own opacity; dimmed = 20 % of that (user, test run 10)
 RLTOverlayAlphaOf(o) => Round((o.HasOwnProp("alpha") ? o.alpha : 255) * (o.dim && RLTOverlayDim ? 0.2 : 1))

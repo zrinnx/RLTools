@@ -104,7 +104,8 @@ OBNew(kind) {
         case "range":
             l.from := 40, l.to := 60, l.fill := "color", l.color := 0xFF9370DB, l.file := "", l.alpha := 40   ; user: 40 %
         case "deframe":
-            l.color := 0                             ; 0 = its own colours, else recoloured to this
+            l.color := 0, l.grad := ""               ; 0 = its own colours, else recoloured to this; grad: a gradient
+                                                     ; (core/GradientLogic.ahk text, user 2026-12-06), before the colour
     }
     return l
 }

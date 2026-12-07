@@ -2,6 +2,7 @@
 ;  HealthBar - is the game's health bar on screen? (part of the "in game" check, RLTools.ahk)
 ;    RLTHealthFrameIn(gr, sc)   true if a copy of the area around the bar's centre shows its copper frame
 ;    RLTHealthLookBox(cx, cy, cw, ch) / RLTMenuLookBox(...)   where to look on screen, from the client rect
+;    RLTCountersIn(gr)          true if a copy of RLTCountersBox shows the lives / days counters' white tiles
 ;  Pure: reads a {w, h, buf} pixel copy (core/Screen.ahk), never the screen.
 ; ============================================================================
 ; The frame, measured from the user's 1920x1080 screenshot (2026-11-29): two copper lines (about #E0AD7A,
@@ -10,19 +11,15 @@
 ; is always 410 px wide with its lines 28 px apart, 132 and 104 px above the client's bottom, at its centre.
 ; So sc is 1 in game; the parameter stays for the tests.
 ; Five columns are checked; three that show "copper line, no copper, copper line 28 px lower" = seen.
-; tints: the General Overlay's recoloured frames over it ([[rgb, opacity 0-1], ...]): a pixel of that colour,
-; blended over the copper at that opacity (or at the 20 % dim), counts as copper too. Else a recoloured DEF.
-; FRAME hid the frame from this check and every overlay dimmed (user, 2026-12-04).
-RLTHealthFrameIn(gr, sc := 1, tints := "") {
+RLTHealthFrameIn(gr, sc := 1) {
     gap := 28 * sc, tol := Max(3, 4 * sc), maxRun := Max(3, 6 * sc)
-    want := IsObject(tints) ? RLTFrameLooks(tints) : []
     good := 0
     loop 5 {
         x := Round(gr.w * A_Index / 6)
         runs := [], start := -1
         loop gr.h + 1 {
             y := A_Index - 1
-            cu := y < gr.h && RLTFrameish(RLTGrabPix(gr, x, y), want)
+            cu := y < gr.h && RLTCopperish(RLTGrabPix(gr, x, y))
             if cu && start < 0
                 start := y
             else if !cu && start >= 0
@@ -38,30 +35,39 @@ RLTHealthFrameIn(gr, sc := 1, tints := "") {
     return good >= 3
 }
 
-RLTFrameish(c, want) {
-    if RLTCopperish(c)
-        return true
-    for w in want
-        if Abs((c >> 16 & 0xFF) - (w >> 16 & 0xFF)) <= 24 && Abs((c >> 8 & 0xFF) - (w >> 8 & 0xFF)) <= 24
-            && Abs((c & 0xFF) - (w & 0xFF)) <= 24
-            return true
+RLTCopperish(c) => Abs((c >> 16 & 0xFF) - 0xE0) <= 24 && Abs((c >> 8 & 0xFF) - 0xAD) <= 24 && Abs((c & 0xFF) - 0x7A) <= 24
+
+; The lives and days counters under the bar's right end (user's idea, 2026-12-06: the overlay's frame never covers
+; their inside, so any recolour or gradient is fine; the open inventory covers them). Measured from two of the user's
+; screenshots: tiles 12 px wide, solid #FFF3E2 on their 2nd row and the one before last (the digit is between), at
+; x 118 (lives), 137, 150, 163 (days) from the window's centre, those rows 100 and 89 px above its bottom, a dark edge
+; on both sides. A selected inventory card is #FFF8EE: not this white. Two tiles are enough; 1 px off is fine.
+RLTCountersBox(cx, cy, cw, ch) => {x: cx + cw // 2 + 115, y: cy + ch - 102, w: 64, h: 16}
+RLTCountersIn(gr) {
+    White(x, y) {
+        c := RLTGrabPix(gr, x, y)
+        return Abs((c >> 16) - 0xFF) <= 5 && Abs((c >> 8 & 255) - 0xF3) <= 4 && Abs((c & 255) - 0xE2) <= 5
+    }
+    Tile(x, y) {                                     ; its left edge, its upper solid row
+        for yy in [y, y + 11] {
+            hits := 0                                ; (its own name: n is the outer count)
+            loop 8
+                hits += White(x + 1 + A_Index, yy)
+            if hits < 7
+                return false
+        }
+        return !White(x - 1, y + 11) && !White(x + 12, y + 11)
+    }
+    for oy in [0, -1, 1]
+        for ox in [0, -1, 1] {
+            n := 0
+            for x in [3, 22, 35, 48]
+                n += Tile(x + ox, 2 + oy)
+            if n >= 2
+                return true
+        }
     return false
 }
-
-; the colours a recoloured frame shows over the copper (E0AD7A): at its opacity, and at 20 % of it (dimmed)
-RLTFrameLooks(tints) {
-    out := []
-    for t in tints
-        for a in [t[2], t[2] * 0.2] {
-            px := 0
-            for sh in [16, 8, 0]
-                px |= Round((t[1] >> sh & 0xFF) * a + (0xE0AD7A >> sh & 0xFF) * (1 - a)) << sh
-            out.Push(px)
-        }
-    return out
-}
-
-RLTCopperish(c) => Abs((c >> 16 & 0xFF) - 0xE0) <= 24 && Abs((c >> 8 & 0xFF) - 0xAD) <= 24 && Abs((c & 0xFF) - 0x7A) <= 24
 
 ; the health frame's lines sit 132 and 104 px above the client's bottom, at its centre (fixed size)
 RLTHealthLookBox(cx, cy, cw, ch) => {x: cx + cw // 2 - 30, y: cy + ch - 150, w: 60, h: 90}
