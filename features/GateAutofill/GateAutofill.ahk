@@ -3,6 +3,7 @@
 ;  With the Gate box open, press "/" and type an abbreviation (sk, d1, df2 ...): as soon as it matches one
 ;  destination for sure, RLTools erases it and pastes the full name (gates.ini).
 ;  It never blocks the keyboard. Optional: press Enter by itself.
+;  Optional (Settings, 2026-12-06): press "/" by itself when the Gate box opens; also works with the autofill off.
 ;  Setup (SET UP on its row): open the Gate box and drag a box around its white "Gate" title.
 ;  Facts: docs/FEATURES.md §8, docs/GAME-HUD.md.
 ; ============================================================================
@@ -16,6 +17,11 @@ global GAAutoEnter := IniRead(RLTINI, "GateAutofill", "AutoEnter", 0) = 1
 global GATypeIt := IniRead(RLTINI, "GateAutofill", "TypeIt", 0) = 1      ; type instead of paste
 global GAAfter := Trim(IniRead(RLTINI, "GateAutofill", "AfterText", ""))   ; added after every fill (user, 2026-11-30)
 global GAHook := ""
+global GASlash := IniRead(RLTINI, "GateAutofill", "AutoSlash", 0) = 1
+global GASlashSt := {seen: 0, gone: 8, done: false}, GATitle := "", GANextLook := 0
+; where the title was last time, from the window's middle (kept between sessions: the first Gate is as quick)
+global GAAt := RegExMatch(IniRead(RLTINI, "GateAutofill", "TitleAt", ""), "^(-?\d+),(-?\d+)$", &gaM) ? [Integer(gaM[1]), Integer(gaM[2])] : ""
+SetTimer GASlashTick, GASlash ? 40 : 0               ; (100 was too slow; user, 2026-12-06)
 RLTSlashFns.Push(GAOnSlash)
 RLTSuspendFns.Push((on) => on ? GAStopHooks() : 0)
 
@@ -38,6 +44,60 @@ GAGetAutoEnter() => GAAutoEnter
 GASetAutoEnter(on) {
     global GAAutoEnter := on
     IniWrite on ? 1 : 0, RLTINI, "GateAutofill", "AutoEnter"
+}
+
+GAGetSlash() => GASlash
+GASetSlash(on) {
+    global GASlash := on
+    IniWrite on ? 1 : 0, RLTINI, "GateAutofill", "AutoSlash"
+    SetTimer GASlashTick, on ? 40 : 0
+    if on && !FileExist(GATitlePng) {
+        ToolTip "First teach it the Gate box: FEATURES > Gate Autofill > SET UP."
+        SetTimer () => ToolTip(), -4000
+    }
+}
+; the Gate box just opened: press "/" for the user, then listen like after their own
+GASlashTick() {
+    if RLTSuspended || !RLTRobloxActive() || RLTPickPrompt != ""
+        return
+    open := GABoxSeen(), held := false
+    if open && !GASlashSt.done
+        for k in ["w", "a", "s", "d", "q", "e", "f", "g", "Space", "LButton", "RButton"]
+            held := held || GetKeyState(k, "P")
+    if !GASlashStep(GASlashSt, open, RLTTyping, held)
+        return
+    SetKeyDelay 0, 20
+    SendEvent "/"
+    RLTSlash()                                       ; (our own key press doesn't fire the "/" hotkey)
+}
+; is the Gate box on screen? Looks where it was last time (quick); now and then in the middle of the window
+GABoxSeen() {
+    global GATitle, GAAt, GANextLook
+    if !IsObject(GATitle) {
+        if !FileExist(GATitlePng) || !(b := RLTLoadImage(GATitlePng))
+            return false
+        GATitle := GATitleCells(RLTBitmapPixels(b))
+        DllCall("gdiplus\GdipDisposeImage", "ptr", b)
+    }
+    try WinGetClientPos &wx, &wy, &ww, &wh, "ahk_group Roblox"
+    catch
+        return false
+    t := GATitle, mx := wx + ww // 2, my := wy + wh // 2
+    if IsObject(GAAt) && GATitleHere(t, RLTGrab(mx + GAAt[1], my + GAAt[2], t.w, t.h))
+        return true
+    if A_TickCount < GANextLook
+        return false
+    GANextLook := A_TickCount + (IsObject(GAAt) ? 1000 : 600)
+    half := t.w // 2 + 80                            ; its text is centred
+    try if !ImageSearch(&fx, &fy, Max(wx, mx - half), wy + wh // 8, Min(wx + ww, mx + half), wy + wh * 5 // 8, "*60 *TransFF00FF " GATitlePng)
+        return false
+    catch
+        return false
+    if !GATitleHere(t, RLTGrab(fx, fy, t.w, t.h))
+        return false
+    GAAt := [fx - mx, fy - my]
+    IniWrite GAAt[1] "," GAAt[2], RLTINI, "GateAutofill", "TitleAt"
+    return true
 }
 
 ; After-Text: any text or emojis added after the name. Gate reads only the first keyword, so "Skycastle :)" still
@@ -183,6 +243,7 @@ GASetup() {
 }
 
 GASetTitle(x, y, w, h) {
+    global GATitle := "", GAAt := ""                 ; (read again)
     ok := RLTSaveMask(x, y, w, h, GATitlePng, GAIsWhite)
     ToolTip ok ? "Gate Autofill is set up." : "No white text in that box. Try again from SET UP.", x, y + h + 8
     SetTimer () => ToolTip(), -2500

@@ -2,6 +2,7 @@
 ;  Screen - fast screen copies for readers (mana bar, hotbar).
 ;    gr := RLTGrab(x, y, w, h)      copy a screen area (BitBlt SRCCOPY, no CAPTUREBLT) into memory
 ;    RLTGrabPix(gr, x, y)           0xRRGGBB at (x, y) inside the copy
+;    RLTGrabWithout(hwnds, x, y, w, h)   a copy without those windows of ours, which stay on screen
 ;    RLTGrabSeesOverlays()          does a copy include RLTools' own layered overlays? Checked once, cached.
 ;  Needs GDI+ started and core/Overlay.ahk (for the check).
 ; ============================================================================
@@ -24,6 +25,34 @@ RLTGrab(x, y, w, h) {
     DllCall("DeleteDC", "ptr", mdc)
     DllCall("ReleaseDC", "ptr", 0, "ptr", hdc)
     return {w: w, h: h, buf: buf}
+}
+
+; a copy of the screen as if these windows of ours weren't there. They are NOT hidden: with none of our windows left over
+; it, a fullscreen Roblox seems to draw straight to the screen, and a copy then still held the drawing panel (user, 2026-12-06).
+; They're marked "left out of captures" for a moment instead (Windows 10 2004+; a window that can't be is hidden).
+RLTGrabWithout(hwnds, x, y, w, h) {
+    marked := [], hid := []
+    try {
+        for hw in hwnds {
+            if !DllCall("IsWindowVisible", "ptr", hw)
+                continue
+            was := 0
+            DllCall("GetWindowDisplayAffinity", "ptr", hw, "uint*", &was)
+            if was = 0x11                            ; already left out (Inventory Highlighting)
+                continue
+            if DllCall("SetWindowDisplayAffinity", "ptr", hw, "uint", 0x11)
+                marked.Push([hw, was])
+            else
+                hid.Push(hw), DllCall("ShowWindow", "ptr", hw, "int", 0)
+        }
+        Sleep 120                                    ; a few screen frames later
+        return RLTGrab(x, y, w, h)
+    } finally {
+        for m in marked
+            DllCall("SetWindowDisplayAffinity", "ptr", m[1], "uint", m[2])
+        for hw in hid
+            DllCall("ShowWindow", "ptr", hw, "int", 8)           ; SW_SHOWNA: no focus change
+    }
 }
 
 RLTGrabPix(gr, x, y) => NumGet(gr.buf, (y * gr.w + x) * 4, "uint") & 0xFFFFFF

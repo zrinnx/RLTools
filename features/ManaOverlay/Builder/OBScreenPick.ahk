@@ -37,6 +37,8 @@ OBEyeColor(&rgb) {
 }
 
 OBEyeTick() {
+    Critical                                         ; a click can't end the picking halfway through this: the text
+                                                     ; would come back after it (user, 2026-12-06)
     if !OBEyeOn
         return SetTimer(OBEyeTick, 0)
     if GetKeyState("Esc", "P")
@@ -50,6 +52,7 @@ OBEyeTick() {
 OBEyeClick(wParam, lParam, msg, hwnd) {
     if !OBEyeOn || hwnd != OBEyeCover.Hwnd
         return
+    SetTimer OBEyeTick, 0
     OBEyeCover.Hide(), OBEyeSwatch.Hide()            ; read the screen itself, not through the cover
     Sleep 30
     OBEyeColor(&rgb)

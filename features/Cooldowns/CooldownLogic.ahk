@@ -62,3 +62,13 @@ CDPressEdge(cs, down) {
     was := cs.down, cs.down := down ? true : false
     return cs.down && !was
 }
+
+; a medallion cell in the General Overlay frame's colour (ARGB): C = the ring, P = the lighter ring, B = the centre.
+; Cooling dims them all; the dark rim and the icon keep their own colours.
+CDShade(c, part, cool) {
+    Ch(v) {
+        v := part = "P" ? v + (255 - v) * 0.45 : part = "B" ? v * 0.3 : v
+        return Round(v * (cool ? part = "B" ? 0.7 : 0.5 : 1))
+    }
+    return 0xFF000000 | Ch(c >> 16 & 255) << 16 | Ch(c >> 8 & 255) << 8 | Ch(c & 255)
+}

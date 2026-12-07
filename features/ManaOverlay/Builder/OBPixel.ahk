@@ -1,11 +1,12 @@
 ; ============================================================================
 ;  OBPixel - the pixel-art editor for a PIXEL ART layer (Mana Overlay Builder). Draw on a grid (up to 512 x 512,
-;  user 2026-11-30) with PENCIL, ERASER, FILL and PICK, in the RL colours, any colour, or a colour picked from
+;  user 2026-11-30) with PENCIL, ERASER, FILL, PICK, BRIGHTEN and DARKEN, in the RL colours, any colour, or a colour picked from
 ;  anywhere on the screen (OBScreenPick.ahk); SAVE writes a PNG to features\ManaOverlay\art\ and the layer shows
 ;  it (pixel-sharp). Opening it again loads the PNG back. Several FRAMES (2026-12-06) are saved as an animated GIF
 ;  (core/PixelFrames.ahk). Also used by the General Overlay (OBPixelOpen's done: gets the file instead of a builder layer).
 ;  The picture is one 32-bit buffer (OBPxBuf) drawn as one scaled image, so big grids stay quick.
 ;  Mouse: left paints (the pencil draws a line between moves), the wheel zooms around the mouse, right-drag pans.
+;  UNDO / Ctrl+Z (2026-12-06): each frame keeps how it was before each stroke, fill and CLEAR (not a new grid size).
 ;  Painting and panning use SetCapture + mouse messages, like the builder's canvas (no LButton hotkey).
 ; ============================================================================
 
@@ -16,7 +17,7 @@ global OBPxSink := OBPx.AddButton("x-300 y-300 w10 h10")
 global OBPxPic := OBPx.AddPicture("x0 y0 w" OBPxW " h" OBPxH " +0xE")
 DllCall("SetWindowPos", "ptr", OBPxPic.Hwnd, "ptr", 1, "int", 0, "int", 0, "int", 0, "int", 0, "uint", 0x13)
 global OBPxCols := 16, OBPxRows := 16, OBPxBuf := Buffer(16 * 16 * 4, 0), OBPxTool := "pencil", OBPxColor := 0xFFE6AB71
-global OBPxLayer := "", OBPxZones := Map(), OBPxPainting := false, OBPxDirty := false, OBPxLast := ""
+global OBPxLayer := "", OBPxZones := Map(), OBPxPainting := false, OBPxDirty := false, OBPxLast := "", OBPxShaded := Map()
 global OBPxZoom := 32, OBPxPanX := 0, OBPxPanY := 0, OBPxPanning := "", OBPxNext := 0
 global OBPxZooms := [1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48]
 global OBPxFr := PFNew([{d: OBPxBuf, ms: 100}]), OBPxDone := ""
@@ -26,6 +27,7 @@ OnMessage(0x202, OBPxUp)
 OnMessage(0x204, OBPxRDown)
 OnMessage(0x205, OBPxRUp)
 OnMessage(0x20A, OBPxWheel)
+OnMessage(0x100, OBPxKey)
 
 OBPxGet(x, y) => NumGet(OBPxBuf, (y * OBPxCols + x) * 4, "uint")
 OBPxSet(x, y, c) => NumPut("uint", c, OBPxBuf, (y * OBPxCols + x) * 4)
@@ -70,6 +72,8 @@ OBPixelClose(save) {
         } else
             MsgBox "The picture couldn't be saved to " base ".", "Pixel art", "Owner" OBPx.Hwnd
     }
+    for x in OBPxFr.list                             ; the undo steps aren't needed any more
+        x.d.DeleteProp("undo")
     OBPx.Hide()
     if OBEdOpen()
         RLTFront(OBEd, true), OBEdRender()
@@ -100,6 +104,42 @@ OBPxNewBase(name) {
 OBPxTake() => OBPxBuf
 OBPxPut(d) {
     global OBPxBuf := d
+}
+; is anything drawn in any frame?
+OBPxAny() {
+    PFStop(OBPxFr, OBPxPut), PFKeep(OBPxFr, OBPxTake)
+    for f in OBPxFr.list
+        loop f.d.Size // 4
+            if NumGet(f.d, (A_Index - 1) * 4 + 3, "uchar")
+                return true
+    return false
+}
+; undo: a frame's earlier pictures stay with its buffer (up to 100, about 60 MB over all frames)
+OBPxKeep() {
+    b := OBPxBuf
+    if !b.HasOwnProp("undo")
+        b.undo := []
+    b.undo.Push(OBPxCopy(b))
+    while b.undo.Length > 1 && (b.undo.Length > 100 || b.undo.Length * b.Size * OBPxFr.list.Length > 60000000)
+        b.undo.RemoveAt(1)
+}
+OBPxUndo() {
+    b := OBPxBuf
+    if OBPxPainting || !b.HasOwnProp("undo")
+        return
+    while b.undo.Length {
+        old := b.undo.Pop()
+        if DllCall("ntdll\RtlCompareMemory", "ptr", b, "ptr", old, "uptr", b.Size, "uptr") != b.Size {   ; (a stroke that changed nothing is skipped)
+            DllCall("RtlMoveMemory", "ptr", b, "ptr", old, "uptr", b.Size)
+            return
+        }
+    }
+}
+OBPxKey(wParam, lParam, msg, hwnd) {
+    if hwnd != OBPx.Hwnd && hwnd != OBPxSink.Hwnd || wParam != 0x5A || !GetKeyState("Ctrl")
+        return
+    OBPxZone("undo")
+    return 0
 }
 OBPxBlank() => Buffer(OBPxCols * OBPxRows * 4, 0)
 OBPxCopy(d) {
@@ -185,15 +225,18 @@ OBPxRender() {
     PFBar(g, 16, 590, OBPxFr, OBPxZones)
     ; tools, colour, palette, size, buttons
     x := 560, w := 124, y := 56
-    for t in [["pencil", "PENCIL"], ["eraser", "ERASER"], ["fill", "FILL"], ["pick", "PICK (GRID)"]] {
-        OBPxZones["tool:" t[1]] := [x, y, w, 28]
-        RLBox(g, x, y, w, 28, OBPxTool = t[1] ? "selected" : "normal")
-        RLText(g, t[2], x, y, w, 28, 12, RL.ink)
-        y += 32
+    for i, t in [["pencil", "PENCIL"], ["eraser", "ERASER"], ["fill", "FILL"], ["pick", "PICK"], ["brighten", "BRIGHTEN"], ["darken", "DARKEN"]] {
+        bx := x + Mod(i - 1, 2) * 63, by := y + (i - 1) // 2 * 32
+        OBPxZones["tool:" t[1]] := [bx, by, 61, 28]
+        RLBox(g, bx, by, 61, 28, OBPxTool = t[1] ? "selected" : "normal")
+        RLTextFit(g, t[2], bx, by, 61, 28, 11, RL.ink)
     }
-    y += 4
-    RLText(g, "COLOUR", x, y, w, 20, 12, RL.gold, 0)
-    RLChamfer(g, x, y + 22, w, 26, 0, RL.dark), RLChamfer(g, x + 2, y + 24, w - 4, 22, 0, OBPxColor)
+    y += 100
+    if PFShades(OBPxTool)
+        PFStrengthBar(g, x, y + 4, w, OBPxZones)
+    else
+        RLText(g, "COLOUR", x, y, w, 20, 12, RL.gold, 0)
+            , RLChamfer(g, x, y + 22, w, 26, 0, RL.dark), RLChamfer(g, x + 2, y + 24, w - 4, 22, 0, OBPxColor)
     y += 54
     for i, p in OBPalette {
         bx := x + Mod(i - 1, 4) * 31, by := y + (i - 1) // 4 * 31
@@ -202,7 +245,9 @@ OBPxRender() {
         RLChamfer(g, bx + 3, by + 3, 22, 22, 0, p[2])
     }
     y += Ceil(OBPalette.Length / 4) * 31 + 4
-    for b in [["screen", "PICK FROM SCREEN"], ["custom", "ANY COLOUR"], ["size", "GRID SIZE"], ["fit", "FIT IN VIEW"], ["clear", "CLEAR"]] {
+    for b in [["screen", "PICK FROM SCREEN"], ["custom", "ANY COLOUR"], ["size", "GRID SIZE"], ["fit", "FIT IN VIEW"], ["undo", "UNDO"], ["clear", "CLEAR"], ["onscreen", "DRAW ON SCREEN"]] {
+        if b[1] = "onscreen" && !IsObject(OBPxDone)  ; (the General Overlay's only)
+            continue
         OBPxZones[b[1]] := [x, y, w, 28]
         RLBox(g, x, y, w, 28, "normal")
         RLText(g, b[2], x, y, w, 28, 11, RL.ink)
@@ -214,8 +259,8 @@ OBPxRender() {
         RLBox(g, bx, b[3], w, 36, b[1] = "save" ? "selected" : "normal")
         RLText(g, b[2], bx, b[3], w, 36, 13, RL.ink)
     }
-    OBWrapText(g, "Left-drag paints · wheel zooms · right-drag moves the view. Up to " OBPxMax " × " OBPxMax ". Saved pictures stay "
-        . "pixel-sharp at any size.", 18, OBPxH - 50, 390, 44, 11, 0xFFC9B79C)
+    OBWrapText(g, "Left-drag paints · wheel zooms · right-drag moves the view · Ctrl+Z undoes. Up to " OBPxMax " × " OBPxMax ". BRIGHTEN / DARKEN change "
+        . "what you've drawn.", 18, OBPxH - 50, 390, 44, 11, 0xFFC9B79C)
     RLTShow(bmp, g, OBPxPic)
 }
 
@@ -228,18 +273,22 @@ OBPxCellAt(x, y, &cx, &cy) {
 OBPxInGrid(x, y) => x >= OBPxGrid.x && y >= OBPxGrid.y && x < OBPxGrid.x + OBPxGrid.w && y < OBPxGrid.y + OBPxGrid.h
 
 OBPxDown(wParam, lParam, msg, hwnd) {
-    global OBPxPainting, OBPxLast
+    global OBPxPainting, OBPxLast, OBPxShaded
     if hwnd != OBPx.Hwnd && hwnd != OBPxPic.Hwnd
         return
     x := lParam << 48 >> 48, y := lParam << 32 >> 48
     OBPxSink.Focus()
     if OBPxInGrid(x, y) {
-        PFStop(OBPxFr, OBPxPut)
+        PFStop(OBPxFr, OBPxPut), OBPxShaded := Map()
         if OBPxCellAt(x, y, &cx, &cy) {
             OBPxLast := [cx, cy]
+            if OBPxTool != "pick"
+                OBPxKeep()
             OBPxPaint(cx, cy)
         }
-        if OBPxTool = "pencil" || OBPxTool = "eraser"
+        else if OBPxTool != "pick" && OBPxTool != "fill"       ; a stroke that starts beside the picture
+            OBPxKeep()
+        if OBPxTool = "pencil" || OBPxTool = "eraser" || PFShades(OBPxTool)
             OBPxPainting := true, DllCall("SetCapture", "ptr", OBPx.Hwnd)
         return 0
     }
@@ -350,6 +399,9 @@ OBPxPaint(cx, cy, render := true) {
     switch OBPxTool {
         case "pencil": OBPxSet(cx, cy, OBPxColor)
         case "eraser": OBPxSet(cx, cy, 0)
+        case "brighten", "darken":                   ; a drawn pixel, once a stroke
+            if !OBPxShaded.Has(j := cy * OBPxCols + cx)
+                OBPxShaded[j] := 1, OBPxSet(cx, cy, PFShade(OBPxGet(cx, cy), PFShadeBy(OBPxTool)))
         case "pick":
             if (c := OBPxGet(cx, cy)) >> 24
                 OBPxColor := c, OBPxTool := "pencil"
@@ -380,7 +432,7 @@ OBPxPaint(cx, cy, render := true) {
 
 OBPxSetColor(c) {
     global OBPxColor := c, OBPxTool
-    if OBPxTool = "eraser" || OBPxTool = "pick"
+    if OBPxTool = "eraser" || OBPxTool = "pick" || PFShades(OBPxTool)
         OBPxTool := "pencil"
     OBPxRender()
 }
@@ -393,6 +445,7 @@ OBPxZone(z) {
             PFAct(OBPxFr, p[2], OBPxTake, OBPxPut, OBPxBlank, OBPxCopy, OBPxRender)
             SetTimer OBPxPlay, OBPxFr.play ? 15 : 0
         case "tool": OBPxTool := p[2]
+        case "str-", "str", "str+": return PFStrengthAct(p[1], OBPxRender)
         case "pal": return OBPxSetColor(OBPalette[Integer(p[2])][2])
         case "screen": return OBScreenPick(OBPxSetColor)
         case "custom":
@@ -402,9 +455,15 @@ OBPxZone(z) {
                 OBPxColor := c
         case "size": return RLTAsk("Grid size, e.g. 32x32 (up to " OBPxMax "x" OBPxMax ")", OBPxCols "x" OBPxRows, OBPxResize)
         case "fit": OBPxFit()
-        case "clear":
+        case "undo":
             PFStop(OBPxFr, OBPxPut)
-            OBPxBuf := OBPxBlank()
+            OBPxUndo()
+        case "clear":
+            if OBPxPainting
+                return
+            PFStop(OBPxFr, OBPxPut), OBPxKeep()
+            DllCall("RtlZeroMemory", "ptr", OBPxBuf, "uptr", OBPxBuf.Size)
+        case "onscreen": return BOPixelToScreen()
         case "save": return OBPixelClose(true)
         case "cancel": return OBPixelClose(false)
     }

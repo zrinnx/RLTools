@@ -38,3 +38,47 @@ GAMatch(m, typed) {
                 return ""
     return dest
 }
+
+; ---- pressing "/" when the Gate box opens (2026-12-06)
+; the taught title's pixels ({w, h, buf}; 0xFF00FF = not text) as lists: its white cells, and the gaps between
+GATitleCells(px) {
+    on := [], off := []
+    loop px.w * px.h
+        (NumGet(px.buf, (A_Index - 1) * 4, "uint") & 0xFFFFFF) = 0xFF00FF ? off.Push(A_Index - 1) : on.Push(A_Index - 1)
+    return {w: px.w, h: px.h, on: on, off: off}
+}
+; is the title exactly here (gr: a screen copy as big as it)? Its letters are white AND the gaps aren't: white
+; snow or sky alone never counts
+GATitleHere(t, gr) {
+    White(i, least) {
+        c := NumGet(gr.buf, i * 4, "uint")
+        return (c >> 16 & 255) > least && (c >> 8 & 255) > least && (c & 255) > least
+    }
+    miss := 0, most := t.on.Length * 0.2
+    for i in t.on
+        if !White(i, 190) && ++miss > most
+            return false
+    lit := 0, most := t.off.Length * 0.15
+    for i in t.off
+        if White(i, 215) && ++lit > most
+            return false
+    return t.on.Length > 0
+}
+; press "/" now? Once each time the box opens, when it has been there for two looks, you aren't typing already, and
+; no key that would type into it (or mouse button) is held. st: {seen, gone, done}
+GASlashStep(st, open, typing, held) {
+    if !open {
+        st.seen := 0
+        if ++st.gone >= 8                             ; (a third of a second)
+            st.done := false
+        return false
+    }
+    st.gone := 0
+    if st.done || ++st.seen < 2
+        return false
+    if typing {                                      ; you pressed it yourself
+        st.done := true
+        return false
+    }
+    return held ? false : st.done := true
+}

@@ -16,6 +16,8 @@
 ;    IHCardParts(px)                   a boxed card (a {w, h, buf} pixel copy): {inner, frame, text} rects, or ""
 ;                                      (user, 2026-12-04: the box held the scene round the card, and the highlight
 ;                                      must go round the card's frame, not on it)
+;    IHOtherInk(px, inner, text)       how many pixels of writing a card has besides its taught name: "Armis" is also a
+;                                      line of "Scroll of Armis", which is another item (user, 2026-12-06)
 ;    IHSafeName(s)                     a name usable as a picture's file name ("" = not usable)
 ;    IHRest(area, hit, iw, ih)         after a hit, the two areas still to search: the rest of its row (right of
 ;                                      it) and everything below its top. ImageSearch finds the topmost-leftmost
@@ -165,6 +167,36 @@ IHShape(px, sx := -1, sy := -1, add := "") {
             && IHCardBg(NumGet(px.buf, (y * px.w + x) * 4, "uint") & 0xFFFFFF) ? 5 : 0
     }
     return {w: W, h: H, x: -p, y: -p, cells: cells}
+}
+
+; writing = clearly darker than the card's own (most common) brightness, so a dimmed card counts the same; 4 px in from
+; the inside's edge (its corner knots)
+IHOtherInk(px, inner, text) {
+    Lum(x, y) {
+        c := NumGet(px.buf, (y * px.w + x) * 4, "uint")
+        return ((c >> 16 & 255) * 3 + (c >> 8 & 255) * 6 + (c & 255)) // 10
+    }
+    bins := [], seen := []
+    loop 32
+        bins.Push(0)
+    loop inner.h - 8 {
+        y := inner.y + 3 + A_Index
+        loop inner.w - 8 {
+            x := inner.x + 3 + A_Index
+            if x < 0 || y < 0 || x >= px.w || y >= px.h
+                continue
+            v := Lum(x, y), bins[v // 8 + 1]++
+            if x < text.x - 1 || y < text.y - 1 || x > text.x + text.w || y > text.y + text.h
+                seen.Push(v)
+        }
+    }
+    top := 1, n := 0
+    for i, v in bins
+        if v > bins[top]
+            top := i
+    for v in seen
+        n += v < top * 8 - 50
+    return n
 }
 
 IHSafeName(s) => Trim(RegExReplace(s, '[\/:*?"<>|\r\n\t]'), " .")

@@ -149,6 +149,8 @@ IHTick() {
     for it in IHItems
         if it.on && (IsObject(tp := IHTemplate(it)) || IsObject(it.frame))
             for h in IHFindAll(IHFile(it.name), a) {
+                if IsObject(tp) && !IHSameCard(tp, h.x, h.y)
+                    continue
                 bd := IsObject(tp) ? IHBadgeAt(tp, h.x, h.y) : ""
                 if IsObject(bd)                      ; with a count tab: the outline that goes round it
                     tp := IHTemplate(it, bd)
@@ -216,10 +218,17 @@ IHTemplate(it, badge := "") {
             sh.cells[y * sh.w + inr.x + A_Index - 1 - sh.x + 1] := 5
     }
     return cache[k] := {bmp: IHShapeBitmap(sh, it.color, it.fill), x: sh.x + dx - cp.text.x, y: sh.y + dy - cp.text.y
+        , inner: cp.inner, text: cp.text, ink: IHOtherInk(px, cp.inner, cp.text)
         , card: {x: -cp.text.x, y: -cp.text.y, w: px.w, h: px.h, sx: cp.inner.x + 3 - cp.text.x, sy: cp.inner.y + 3 - cp.text.y}}
 }
 
 ; an IHShape as a picture: dark / colour / lighter colour / dark rings, the fill inside
+IHSameCard(tp, hx, hy) {                             ; the name found at hx, hy: is it all the card says?
+    n := tp.inner, t := tp.text
+    gr := RLTGrab(hx - t.x + n.x, hy - t.y + n.y, n.w, n.h)
+    return IHOtherInk(gr, {x: 0, y: 0, w: n.w, h: n.h}, {x: t.x - n.x, y: t.y - n.y, w: t.w, h: t.h}) <= tp.ink + 12
+}
+
 IHShapeBitmap(sh, color, fill) {
     c := color | 0xFF000000, light := 0xFF000000
     for s in [16, 8, 0]

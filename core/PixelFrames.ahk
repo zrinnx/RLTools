@@ -7,10 +7,40 @@
 ;    PFRead(file)                     any picture -> {w, h, list: [{d: Buffer, ms}]}, or ""
 ;    PFWrite(base, list, w, h)        base + ".png" / ".gif"; returns the file, "" if it failed
 ;    an editor's frames: fr := PFNew(list), drawn with PFBar, changed with PFAct (take / put = the frame being edited)
+;    PFShade(argb, pct)               BRIGHTEN (pct > 0) / DARKEN (pct < 0): a drawn pixel that much nearer white / black
 ;  Tested by tests\test_pixelframes.ahk.
 ; ============================================================================
 
 global PFMax := 60                                   ; frames at most
+global PFStrength := 15                              ; BRIGHTEN / DARKEN, % a stroke (both editors)
+
+; see-through pixels stay as they are, and so does a pixel's opacity
+PFShade(c, pct) {
+    if !(c >> 24)
+        return c
+    Ch(v) => pct > 0 ? Min(255, Ceil(v + (255 - v) * pct / 100)) : Max(0, Floor(v * (100 + pct) / 100))
+    return (c & 0xFF000000) | Ch(c >> 16 & 255) << 16 | Ch(c >> 8 & 255) << 8 | Ch(c & 255)
+}
+PFShades(tool) => tool = "brighten" || tool = "darken"
+PFShadeBy(tool) => tool = "brighten" ? PFStrength : -PFStrength
+; the STRENGTH buttons, where the colour is for the other tools
+PFStrengthBar(g, x, y, w, zones) {
+    RLText(g, "STRENGTH (A STROKE)", x, y, w, 16, 11, RL.gold, 0)
+    for b in [["str-", "−", 0, 30], ["str", PFStrength " %", 34, w - 68], ["str+", "+", w - 30, 30]] {
+        zones[b[1]] := [x + b[3], y + 18, b[4], 26]
+        RLBox(g, x + b[3], y + 18, b[4], 26, "normal")
+        RLText(g, b[2], x + b[3], y + 18, b[4], 26, 11, RL.ink)
+    }
+}
+PFStrengthAct(z, render) {
+    Put(v) {
+        global PFStrength := Max(1, Min(100, Round(v)))
+        render.Call()
+    }
+    if z = "str"
+        return RLTAsk("Strength % a stroke (1-100)", PFStrength, (t) => IsNumber(Trim(t)) ? Put(Trim(t)) : 0)
+    Put(z = "str+" ? (PFStrength // 5 + 1) * 5 : Max(5, (Ceil(PFStrength / 5) - 1) * 5))
+}
 
 GIFWrite(file, frames, w, h) {
     n := w * h

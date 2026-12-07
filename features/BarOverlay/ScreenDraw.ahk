@@ -1,7 +1,8 @@
 ; ============================================================================
 ;  ScreenDraw - DRAW ON SCREEN (General Overlay; user, 2026-12-06): a close-up of the game's screen with a pixel grid.
 ;  Zoom in (25 % at a time) and draw right on the game's own pixels; SAVE turns the drawing into a layer that sits
-;  exactly there. The screen is a still picture (NEW SHOT takes another). Opened from ADD ASSETS, or on a picture layer
+;  exactly there, a PIXEL ART layer. The screen is a still picture (NEW SHOT takes another). Opened from ADD ASSETS > PIXEL
+;  ART, from the grid editor (DRAW ON SCREEN), or on a picture layer
 ;  to change it where it is.
 ;  Mouse: left draws, the wheel zooms round the mouse (Shift: 100 % at a time), right-drag moves the view. Ctrl+Z undoes.
 ;  SetCapture + mouse messages, no LButton hotkey. The drawing is one ARGB buffer as big as the Roblox window; undo
@@ -69,25 +70,21 @@ SDShow() {
 SDTakeShot() {
     global SDShot, SDShotBmp
     BOClient(&cx, &cy, &cw, &ch)
-    lay := SDLayer, shown := IsObject(lay) && !(lay.HasProp("hidden") && lay.hidden), away := []
+    lay := SDLayer, shown := IsObject(lay) && !(lay.HasProp("hidden") && lay.hidden), without := []
+    for p in RLTPanelsZ(true)
+        without.Push(p.Hwnd)
+    if SDNoOv {                                      ; HIDE OVERLAYS: only the game (also without the RL and Autoclicker buttons)
+        for o in RLTOverlays()
+            without.Push(o.hwnd)
+        without.Push(RLTBtn.Hwnd, ACInd.Hwnd)
+    }
     try {
         if shown
             lay.hidden := true, BODraw()
-        RLTParkPanels()
-        if SDNoOv {                                  ; HIDE OVERLAYS: only the game (also the RL and Autoclicker buttons)
-            away := RLTOverlaysAway()
-            for w in [RLTBtn, ACInd]
-                if DllCall("IsWindowVisible", "ptr", w.Hwnd)
-                    away.Push(w.Hwnd), DllCall("ShowWindow", "ptr", w.Hwnd, "int", 0)
-        }
-        Sleep 150
-        shot := RLTGrab(cx, cy, SDcw, SDch)
-    } finally {
-        RLTOverlaysBack(away)
+        shot := RLTGrabWithout(without, cx, cy, SDcw, SDch)
+    } finally
         if shown
             lay.hidden := false, BODraw()
-        RLTUnparkPanels()
-    }
     if SDShotBmp
         DllCall("gdiplus\GdipDisposeImage", "ptr", SDShotBmp)
     SDShot := shot, SDShotBmp := 0                   ; (0x22009: the copy has no alpha)
@@ -184,10 +181,10 @@ SDClose(save) {
                         , "ptr", f.d.buf.Ptr + (A_Index - 1) * r.w * 4, "uptr", r.w * 4)
             list.Push({d: b, ms: f.ms})
         }
-        base := OBPxNewBase(IsObject(SDLayer) ? BOLayerName(SDLayer) : "Drawing")
+        base := OBPxNewBase(IsObject(SDLayer) ? BOLayerName(SDLayer) : "Pixel Art")
         if (file := PFWrite(base, list, w, h)) = ""
             return MsgBox("The drawing couldn't be saved to " base ".", "Draw on screen", "Owner" SDWin.Hwnd)
-        BOPutPicture(SDLayer, file, {dx: box.x0 - SDcw // 2, yb: SDch - box.y0, w: w, h: h}, "Drawing")
+        BOPutPicture(SDLayer, file, {dx: box.x0 - SDcw // 2, yb: SDch - box.y0, w: w, h: h}, "Pixel Art")
     }
     SDWin.Hide()
     SDFree()
@@ -198,8 +195,8 @@ SDClose(save) {
 
 SDRender() {
     global SDZones := Map(), SDNext := A_TickCount + 15
-    if !DllCall("IsWindowVisible", "ptr", SDWin.Hwnd) && RLTPreviewFile = ""
-        return
+    if !IsObject(SDFr) || !DllCall("IsWindowVisible", "ptr", SDWin.Hwnd) && RLTPreviewFile = ""
+        return                                       ; (closed: e.g. a colour picked after it)
     bmp := RLTCanvas(SDW, SDH, &g)
     RLFrame(g, 0, 0, SDW, SDH)
     RLTextFit(g, "DRAW ON SCREEN" (IsObject(SDLayer) ? ": " BOLayerName(SDLayer) : ""), 18, 10, 600, 28, 18, RL.gold, 0)
@@ -231,7 +228,7 @@ SDRender() {
             loop y1 - y0 + 1
                 RLChamfer(g, Round(vx), Round(vy + (A_Index - 1) * z), Round((x1 - x0) * z), 1, 0, 0x38FFFFFF)
         }
-        if IsObject(SDCell) && (SDTool = "pencil" || SDTool = "eraser") {       ; what the brush covers
+        if IsObject(SDCell) && (SDTool = "pencil" || SDTool = "eraser" || PFShades(SDTool)) {       ; what the brush covers
             b := SDBrush(SDCell[1], SDCell[2], SDSize), bw := Max(2, Round(SDSize * z))
             bx := Round(VA.x + (b[1] - SDPanX) * z), by := Round(VA.y + (b[2] - SDPanY) * z)
             for r in [[bx - 1, by - 1, bw + 2, 1], [bx - 1, by + bw, bw + 2, 1], [bx - 1, by, 1, bw], [bx + bw, by, 1, bw]]
@@ -246,17 +243,20 @@ SDRender() {
         RLTextFit(g, label, x, y, w, h, size, RL.ink)
     }
     x := 886, w := 158, y := 52
-    for i, t in [["pencil", "PENCIL"], ["eraser", "ERASER"], ["fill", "FILL"], ["pick", "PICK"]]
+    for i, t in [["pencil", "PENCIL"], ["eraser", "ERASER"], ["fill", "FILL"], ["pick", "PICK"], ["brighten", "BRIGHTEN"], ["darken", "DARKEN"]]
         Btn("tool:" t[1], t[2], x + Mod(i - 1, 2) * 80, y + (i - 1) // 2 * 32, 78, , SDTool = t[1])
-    y += 70
+    y += 102
     RLText(g, "BRUSH SIZE", x, y, w, 16, 11, RL.gold, 0), y += 18
     Btn("size-", "−", x, y, 30), Btn("size", SDSize " px", x + 34, y, 90), Btn("size+", "+", x + 128, y, 30)
     y += 36
     RLText(g, "ZOOM (25 % AT A TIME)", x, y, w, 16, 11, RL.gold, 0), y += 18
     Btn("zoom-", "−", x, y, 30), Btn("zoom", SDZoom " %", x + 34, y, 90), Btn("zoom+", "+", x + 128, y, 30)
     y += 36
-    RLText(g, "COLOUR", x, y, w, 16, 11, RL.gold, 0)
-    RLChamfer(g, x, y + 18, w, 24, 0, RL.dark), RLChamfer(g, x + 2, y + 20, w - 4, 20, 0, SDColor)
+    if PFShades(SDTool)
+        PFStrengthBar(g, x, y, w, SDZones)
+    else
+        RLText(g, "COLOUR", x, y, w, 16, 11, RL.gold, 0)
+            , RLChamfer(g, x, y + 18, w, 24, 0, RL.dark), RLChamfer(g, x + 2, y + 20, w - 4, 20, 0, SDColor)
     y += 48
     for i, p in OBPalette {
         bx := x + Mod(i - 1, 5) * 32, by := y + (i - 1) // 5 * 30
@@ -264,14 +264,14 @@ SDRender() {
         RLChamfer(g, bx, by, 28, 27, 0, SDColor = p[2] ? RL.gold : RL.dark), RLChamfer(g, bx + 3, by + 3, 22, 21, 0, p[2])
     }
     y += Ceil(OBPalette.Length / 5) * 30 + 4
+    Btn("screen", "PICK FROM SCREEN", x, y, w), y += 34
     Btn("custom", "ANY COLOUR", x, y, w), y += 34
     Btn("undo", "UNDO", x, y, 78), Btn("clear", "CLEAR", x + 80, y, 78), y += 34
-    Btn("dim", "DIM THE SCREEN: " (SDDim ? "ON" : "OFF"), x, y, w, , SDDim, 10), y += 34
     Btn("noov", "HIDE OVERLAYS: " (SDNoOv ? "ON" : "OFF"), x, y, w, , SDNoOv, 10), y += 34
-    Btn("shot", "NEW SHOT", x, y, w)
+    Btn("dim", "DIM: " (SDDim ? "ON" : "OFF"), x, y, 78, , SDDim, 10), Btn("shot", "NEW SHOT", x + 80, y, 78, , , 10)
     Btn("cancel", "CANCEL", x, SDH - 92, w, 34, , 12), Btn("save", "SAVE AS LAYER", x, SDH - 52, w, 36, true, 12)
     RLText(g, "Left-drag draws  ·  the wheel zooms by 25 % (Shift: 100 %)  ·  right-drag moves the view  ·  Ctrl+Z undoes.", 18, SDH - 56, 860, 18, 11, 0xFFC9B79C, 0)
-    RLText(g, "The grid shows from 600 %. Your drawing stays on exactly these pixels of the game.", 18, SDH - 38, 860, 18, 11, 0xFFC9B79C, 0)
+    RLText(g, "The grid shows from 600 %. Your drawing stays on exactly these pixels of the game. BRIGHTEN / DARKEN change what you've drawn.", 18, SDH - 38, 860, 18, 11, 0xFFC9B79C, 0)
     RLTShow(bmp, g, SDPic)
 }
 
@@ -325,7 +325,7 @@ SDDown(wParam, lParam, msg, hwnd) {
 
 ; one brush mark; the cells' old colours go into the stroke (for undo)
 SDDab(cx, cy) {
-    b := SDBrush(cx, cy, SDSize), c := SDTool = "eraser" ? 0 : SDColor
+    b := SDBrush(cx, cy, SDSize), c := SDTool = "eraser" ? 0 : SDColor, shade := PFShades(SDTool) ? PFShadeBy(SDTool) : 0
     loop SDSize {
         y := b[2] + A_Index - 1
         if y < 0 || y >= SDch
@@ -335,12 +335,18 @@ SDDab(cx, cy) {
             if x < 0 || x >= SDcw
                 continue
             i := y * SDcw + x
+            if shade {                               ; a drawn pixel, once a stroke
+                if !SDStroke.Has(i) && (old := NumGet(SDBuf, i * 4, "uint")) >> 24
+                    SDStroke[i] := old, NumPut("uint", PFShade(old, shade), SDBuf, i * 4)
+                continue
+            }
             if !SDStroke.Has(i)
                 SDStroke[i] := NumGet(SDBuf, i * 4, "uint")
             NumPut("uint", c, SDBuf, i * 4)
         }
     }
-    SDGrow(b[1], b[2]), SDGrow(b[1] + SDSize - 1, b[2] + SDSize - 1)
+    if !shade
+        SDGrow(b[1], b[2]), SDGrow(b[1] + SDSize - 1, b[2] + SDSize - 1)
 }
 
 SDMove(wParam, lParam, msg, hwnd) {
@@ -455,6 +461,11 @@ SDSetSize(n) {
     SDRender()
 }
 
+SDSetColor(c) {
+    global SDColor := c, SDTool := SDTool = "fill" ? "fill" : "pencil"
+    SDRender()
+}
+
 SDZone(z) {
     global SDTool, SDColor, SDDim, SDDirty, SDNoOv
     p := StrSplit(z, ":")
@@ -468,12 +479,14 @@ SDZone(z) {
                 SDDirty := true
             SetTimer SDPlay, SDFr.play ? 15 : 0
         case "tool": SDTool := p[2]
+        case "str-", "str", "str+": return PFStrengthAct(p[1], SDRender)
         case "size-": SDSetSize(SDSize - 1)
         case "size+": SDSetSize(SDSize + 1)
         case "size": return RLTAsk("Brush size (1-40 pixels)", SDSize, (t) => IsNumber(Trim(t)) ? SDSetSize(Trim(t)) : 0)
         case "zoom-", "zoom+": return SDSetZoom(SDZoomStep(SDZoom, p[1] = "zoom+" ? 1 : -1))
         case "zoom": return RLTAsk("Zoom % (100-3200)", SDZoom, (t) => IsNumber(Trim(t)) ? SDSetZoom(Max(100, Min(3200, Round(Trim(t) / 25) * 25))) : 0)
-        case "pal": SDColor := OBPalette[Integer(p[2])][2], SDTool := SDTool = "fill" ? "fill" : "pencil"
+        case "pal": return SDSetColor(OBPalette[Integer(p[2])][2])
+        case "screen": return OBScreenPick(SDSetColor)         ; from anywhere: the game, another window, RLTools
         case "custom":
             if c := OBAskColor(SDColor, SDWin.Hwnd)
                 SDColor := c

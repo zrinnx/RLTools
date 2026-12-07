@@ -4,7 +4,7 @@
 ;  IMAGE (any picture, animated GIFs play) or BAR TICKS (short marks from a bar's top and bottom edges that leave
 ;  the middle clear, dividing it into 2, 4, 5 or 10; drawn, or your own picture). Nothing is read from the game.
 ;  CUSTOMIZE: ADD ASSETS (image or bar ticks), a layer list (click one to select it; drag a name or use the
-;  arrows to reorder; the last is drawn on top), EDIT ON SCREEN (the selected layer only: drag to move, corners
+;  arrows to reorder; layer 1 is drawn on top, a new layer becomes layer 1), EDIT ON SCREEN (the selected layer only: drag to move, corners
 ;  resize, edges stretch). No limit on layers. The HUD keeps its size at every window size, so each layer is
 ;  saved as a distance from the window's bottom centre and fits every size ([BarOverlay] L1=...).
 ;  Logic: BarLogic.ahk.
@@ -234,12 +234,19 @@ BOPutPicture(l, file, place, name) {
         while BOHasName(name)
             name := base " " n++
         l := {kind: "image", file: "", div: 0, name: name, alpha: 100, hidden: false, tint: 0, keep: false, grad: "", ticks: []}
-        BOLayers.Push(l), at := BOLayers.Length
+        BOPutOnTop(l), at := 1
     }
     l.file := file, l.dx := place.dx, l.yb := place.yb, l.w := place.w, l.h := place.h, BOSel := at
     BOAdded(), BOResizePanel()
     if DllCall("IsWindowVisible", "ptr", BOPanel.Hwnd)
         BORenderPanel()
+}
+; a new layer: layer 1, over the others, and selected
+BOPutOnTop(l) {
+    global BOSel := 1, BOScroll := 0, BOTkLayer
+    BOLayers.InsertAt(1, l)
+    if BOTkLayer                                     ; the ticks being edited moved down one
+        BOTkLayer++
 }
 BOHasName(name) {
     for l in BOLayers
@@ -249,7 +256,19 @@ BOHasName(name) {
 }
 
 ; PIXEL ART (the builder's grid editor) for this overlay: l = a picture layer, "" = a new one
-BOPixelEdit(l := "") => OBPixelOpen({file: IsObject(l) ? l.file : "", name: IsObject(l) ? BOLayerName(l) : "Pixel Art"}, BOPixelDone.Bind(l), BOPanel)
+global BOPxLayer := ""                               ; the layer open in the grid editor ("" = a new one)
+BOPixelEdit(l := "") {
+    global BOPxLayer := l
+    OBPixelOpen({file: IsObject(l) ? l.file : "", name: IsObject(l) ? BOLayerName(l) : "Pixel Art"}, BOPixelDone.Bind(l), BOPanel)
+}
+; the grid editor's DRAW ON SCREEN: what's drawn becomes / changes its layer, and goes on there
+BOPixelToScreen() {
+    l := BOPxLayer, n := BOLayers.Length
+    OBPixelClose(OBPxAny())
+    if BOLayers.Length > n
+        l := BOLayers[1]
+    SDOpen(l)
+}
 BOPixelDone(l, file, cols, rows) {
     if IsObject(l) {                                 ; as big a pixel as before, from the same top-left
         BOPicSize(l.file, &iw, &ih)
@@ -629,22 +648,21 @@ BODoZone(z) {
     else if z = "sbar"
         return BOScrollDrag()
     else if z = "newticks"
-        BOLayers.Push(BONewTicks()), BOSel := BOLayers.Length, BOAdded()
+        BOPutOnTop(BONewTicks()), BOAdded()
     else if z = "newimg" {
         if (f := BOPickImage()) != "" {
             BOPicSize(f, &iw, &ih)
             iw := Max(8, iw), ih := Max(6, ih)                      ; actual size, centred on the health bar
-            BOLayers.Push({kind: "image", file: f, div: 0, dx: -iw // 2, yb: 118 + ih // 2, w: iw, h: ih})
-            BOSel := BOLayers.Length, BOAdded()
+            BOPutOnTop({kind: "image", file: f, div: 0, dx: -iw // 2, yb: 118 + ih // 2, w: iw, h: ih})
+            BOAdded()
         }
     } else if z = "newframe" {                       ; the game's own frame round the health bar group (user, 2026-12-01)
-        BOLayers.Push({kind: "image", file: BODefFrame, div: 0, dx: -208, yb: 139, w: 416, h: 56, name: "Def. Frame"
+        BOPutOnTop({kind: "image", file: BODefFrame, div: 0, dx: -208, yb: 139, w: 416, h: 56, name: "Def. Frame"
             , alpha: 100, hidden: false, tint: 0, grad: ""})
-        BOSel := BOLayers.Length, BOAdded()
+        BOAdded()
     } else if z = "newpixel" {
-        return BOPixelEdit()
-    } else if z = "newdraw" {
-        return SDOpen()
+        WinGetPos &wx, &wy, , , BOPanel              ; on a grid, or right on the screen (user, 2026-12-06: both are pixel art)
+        return RLTDropdown(["DRAW ON A GRID", "DRAW ON SCREEN"], wx + 20, wy + 82, 180, (it) => it = "DRAW ON SCREEN" ? SDOpen() : BOPixelEdit())
     } else if RegExMatch(z, "^(row|div|pic|up|dn|rm|op|vis|col|more):(\d+)$", &m) && m[2] <= BOLayers.Length {
         i := Integer(m[2]), l := BOLayers[i]
         switch m[1] {
@@ -791,7 +809,7 @@ global BOAddMenu := Gui("+AlwaysOnTop -Caption +ToolWindow -DPIScale +Owner" BOP
 BOAddMenu.BackColor := "2A1F14"
 BOAddMenu.MarginX := 0, BOAddMenu.MarginY := 0
 global BOAddMenuPic := BOAddMenu.AddPicture("x0 y0 w140 h240 +0xE")
-global BOAddMenuItems := [["newimg", "IMAGE"], ["newticks", "BAR TICKS"], ["newframe", "DEF. FRAME"], ["newpixel", "PIXEL ART"], ["newdraw", "DRAW ON SCREEN"]]
+global BOAddMenuItems := [["newimg", "IMAGE"], ["newticks", "BAR TICKS"], ["newframe", "DEF. FRAME"], ["newpixel", "PIXEL ART"]]
 
 BOAddMenuShow() {
     WinGetPos &px, &py, , , BOPanel

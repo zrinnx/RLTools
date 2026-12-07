@@ -9,6 +9,7 @@
 ;    a 1.5 s drink (inventory open or closed). A hotbar key or a change of the selected item during it cancels it,
 ;    with nothing left pending; only a finished drink starts the cooldown. Logic: CooldownLogic.ahk.
 ;    Potions are taught from this row's POTIONS button (the Alchemist's potions, recipes.ini).
+;  MATCH FRAME (Settings, 2026-12-06): the rings take the General Overlay DEF. FRAME's colour or gradient.
 ;  Durations: settings.ini [Cooldowns] Dash=1.4, Snap=3, Potion=6 (seconds). MOVE (FEATURES row) drags them.
 ; ============================================================================
 #Include %A_LineFile%\..\CooldownLogic.ahk
@@ -22,6 +23,7 @@ global CDBaseX := 205 - 30 * 2 / 3, CDBaseY := 1080 - 941 + 50 * 2 / 3
 ; offset of the right-most indicator from the default spot, in 1080p pixels (MOVE changes it)
 global CDDX := Number(IniRead(RLTINI, "Cooldowns", "DX", 0)), CDDY := Number(IniRead(RLTINI, "Cooldowns", "DY", 0))
 global CDMoving := false
+global CDMatch := IniRead(RLTINI, "Cooldowns", "MatchFrame", 1) = 1        ; in the DEF. FRAME's colour (user, 2026-12-06)
 global CDCircle := CDMedallionRows(15)          ; drawn at 2 px per pixel (30 px at 1080p)
 ; the icon: a small arrow going round in a circle (11 x 11)
 ; (Deepwoken's dash/roll icon is a curling arrow on a dark centre; this is the same idea, 7 x 7)
@@ -199,7 +201,11 @@ CDDraw(g, c, secsLeft) {
     cool := secsLeft > 0
     pal := cool ? Map("D", 0xFF2A1F14, "C", 0xFF8D7A63, "P", 0xFF6B5A47, "B", 0xFF3A2D22)
                 : Map("D", RL.dark, "C", RL.copper, "P", RL.fill, "B", 0xFF564236)
-    RLPixelArt(g, CDCircle, 0, 20, 2, pal)
+    if (how := CDFrameColor()) != "" {               ; the General Overlay frame's colour or gradient
+        for p in CDCells(how, cool)
+            RLChamfer(g, p[1] * 2, 20 + p[2] * 2, 2, 2, 0, p[3])
+    } else
+        RLPixelArt(g, CDCircle, 0, 20, 2, pal)
     RLPixelArt(g, c.icon, 8, 28, 2, Map("X", cool ? 0xFF9A8B78 : 0xFFFFF8EE))      ; cells 4-10: centred in 15 x 15
     if cool {
         t := Format("{:.1f}", secsLeft)
@@ -207,6 +213,40 @@ CDDraw(g, c, secsLeft) {
             RLText(g, t, d[1], 1 + d[2], CDW, 19, 16, RL.dark)          ; outline so it reads over the game (16 px x 2/3)
         RLText(g, t, 0, 1, CDW, 19, 16, 0xFFFFF8EE)
     }
+}
+
+CDGetMatch() => CDMatch
+CDSetMatch(on) {
+    global CDMatch := on
+    IniWrite on ? 1 : 0, RLTINI, "Cooldowns", "MatchFrame"
+    CDRefresh()
+}
+; how the General Overlay's frame is recoloured (BOHow), "" = the indicators' own colours
+CDFrameColor() {
+    if !CDMatch || !IsSet(BOLayers) || !BOEnabled
+        return ""
+    for l in BOLayers
+        if l.file = BODefFrame && !(l.HasProp("hidden") && l.hidden)
+            return BOHow(l)
+    return ""
+}
+; the medallion's cells [x, y, ARGB] in a colour or a gradient, kept (it's drawn 30 times a second)
+CDCells(how, cool) {
+    static kept := Map()
+    key := how "|" cool
+    if kept.Has(key)
+        return kept[key]
+    if kept.Count > 20                               ; a gradient being edited makes many
+        kept.Clear()
+    o := IsNumber(how) ? "" : GRParse(how), geo := IsObject(o) ? GRGeo(o, 15, 15) : "", cells := []
+    for ri, row in CDCircle
+        loop parse row {
+            if A_LoopField = "."
+                continue
+            c := IsObject(o) ? GRAt(o, GRSpot(geo, A_Index - 1, ri - 1)) : how
+            cells.Push([A_Index - 1, ri - 1, A_LoopField = "D" ? (cool ? 0xFF2A1F14 : RL.dark) : CDShade(c, A_LoopField, cool)])
+        }
+    return kept[key] := cells
 }
 
 ; an n x n medallion (n = 15): D notched dark rim, C copper ring, P peach ring, B brown centre (about 9 wide,

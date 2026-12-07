@@ -14,7 +14,7 @@ SendMode "Event"
 SetKeyDelay 40, 40
 SetMouseDelay 15
 
-global RLTVersion := "0.2.4"
+global RLTVersion := "0.2.5"
 ; --preview never shows an error box (it runs while the user plays): the error goes to a file and stdout, then it quits
 if A_Args.Length && A_Args[1] = "--preview"
     OnError((e, *) => (FileAppend("PREVIEW ERROR " e.Message " " e.Extra " (" e.What ", line " e.Line " in " e.File ")`n"
@@ -75,7 +75,10 @@ for name, h in RLTHotkeyFns
 global RLTCapturing := ""                                  ; hotkey row waiting for a key press
 ; Settings > Options rows: on/off settings that belong to a feature
 global RLTOptions := Map("GAAutoEnter", {label: "Gate Autofill: press Enter after filling", get: GAGetAutoEnter, set: GASetAutoEnter}
+    , "GASlash", {label: "Gate: press / by itself when the Gate box opens", get: GAGetSlash, set: GASetSlash
+        , note: ["Needs Gate Autofill's SET UP once (Gate Autofill itself can be off).", "It waits until you let go of the movement keys and the mouse."]}
     , "GATypeIt", {label: "Gate Autofill: type the name (not paste)", get: GAGetTypeIt, set: GASetTypeIt}
+    , "CDMatchFrame", {label: "Cd indicators: same colour as the General Overlay's DEF. FRAME", get: CDGetMatch, set: CDSetMatch}
     , "ExternalOnlyRoblox", {label: "EXTERNAL macros only work while Roblox is active", get: EXGetOnlyRoblox, set: EXSetOnlyRoblox}
     , "HideOutOfGame", {label: "Hide overlays out of game (no Menu or health bar)", get: RLTGetHideOutOfGame, set: RLTSetHideOutOfGame}
     , "SelectionWatching", {label: "Selection Watching", get: SWGetOn, set: SWSetOn, mode: {get: SWGetSpeed, set: SWSetSpeed}
@@ -232,6 +235,13 @@ RLTPreview(dir) {
         RLTPreviewFile := dir "\cooldown-potion-" i ".png"
         bmp := RLTCanvas(CDW, CDH, &g, 0), CDDraw(g, CDFind("Potion"), secs), RLTShow(bmp, g, RLTBtnPic)
     }
+    global BOEnabled, CDMatch
+    cdWas := [BOLayers, BOEnabled, CDMatch], CDMatch := true, BOEnabled := true       ; in the frame's colour / gradient
+    for i, t in [[0xFF2E6FD0, "", 0], [0xFF2E6FD0, "", 1.6], [0, GRReady[1][2], 0], [0, GRReady[1][2], 1.6]] {
+        BOLayers := [{kind: "image", file: BODefFrame, tint: t[1], grad: t[2]}], RLTPreviewFile := dir "\cooldown-match-" i ".png"
+        bmp := RLTCanvas(CDW, CDH, &g, 0), CDDraw(g, CDList[1], t[3]), RLTShow(bmp, g, RLTBtnPic)
+    }
+    BOLayers := cdWas[1], BOEnabled := cdWas[2], CDMatch := cdWas[3]
     RLTPreviewFile := dir "\manaoverlay-panel.png"
     MORenderPanel()
     for i, shot in [[55, {name: "Ignis", reg: [85, 100], snap: [50, 60]}, false], [65, {name: "Sagitta Sol", reg: [50, 60], snap: [40, 70]}, true]] {
@@ -314,7 +324,7 @@ RLTPreview(dir) {
     RLTPreviewFile := dir "\autoclicker.png"
     ACRender()
     keepIH := IHItems
-    global IHItems := [{name: "Lava Bracelet", color: 0xFFFF6A2A, fill: true, on: true}, {name: "Gem", color: 0xFF4FA3FF, fill: false, on: false}]
+    global IHItems := [{name: "Lava Bracelet", color: 0xFFFF6A2A, fill: true, on: true, frame: ""}, {name: "Gem", color: 0xFF4FA3FF, fill: false, on: false, frame: ""}]
     global IHH := 150 + IHItems.Length * 40
     RLTPreviewFile := dir "\invhighlight.png"
     IHRender()
@@ -440,10 +450,12 @@ RLTPreviewNewArt(dir) {
         list.Push({d: b, ms: 120})
     }
     f := PFWrite(f, list, 16, 16)
-    global OBPxLayer := {file: f, name: "Pixel Art"}
+    global OBPxLayer := {file: f, name: "Pixel Art"}, OBPxDone := BOPixelDone.Bind("")
     OBPxLoad(f), OBPxFit(), PFAct(OBPxFr, "next", OBPxTake, OBPxPut, OBPxBlank, OBPxCopy, OBPxRender), OBPxFr.onion := true
+    global OBPxTool := "brighten"
     RLTPreviewFile := dir "\pixel-editor-frames.png"
     OBPxRender()
+    OBPxDone := ""
     try FileDelete f
 }
 
@@ -604,8 +616,8 @@ RLTKeepPanelsOnTop() {
         try if (WinGetExStyle(h) & 0x80000) && WinGetClass(h) != "tooltips_class32"   ; WS_EX_LAYERED: an overlay
             above.Push(h)
     }
-    for h in above
-        DllCall("SetWindowPos", "ptr", h, "ptr", low, "int", 0, "int", 0, "int", 0, "int", 0, "uint", 0x13)
+    loop above.Length                                 ; each goes right under the panel: the lowest first keeps their order
+        DllCall("SetWindowPos", "ptr", above[above.Length + 1 - A_Index], "ptr", low, "int", 0, "int", 0, "int", 0, "int", 0, "uint", 0x13)
 }
 
 RLTStaysOnTop(h) {
