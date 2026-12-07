@@ -62,11 +62,7 @@ PanelRender(p) {
     p.zones := Map()
     RLFrame(g, 0, 0, p.w, p.h)
     p.draw.Call(g, p)
-    hbm := 0
-    DllCall("gdiplus\GdipCreateHBITMAPFromBitmap", "ptr", pBmp, "ptr*", &hbm, "uint", K.win)
-    old := SendMessage(0x172, 0, hbm, p.pic)
-    if old
-        DllCall("DeleteObject", "ptr", old)
+    RLPicSet(p.pic, pBmp, K.win)
     DllCall("gdiplus\GdipDeleteGraphics", "ptr", g)
     DllCall("gdiplus\GdipDisposeImage", "ptr", pBmp)
     if p.HasProp("edit")

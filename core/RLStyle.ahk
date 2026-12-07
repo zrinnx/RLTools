@@ -54,6 +54,17 @@ RLHeader(g, s, x, y, w, size := 13) {
 global RLFont := {name: "", fam: 0, coll: 0, path: ""}
 
 ; start GDI+ once for the whole program; returns the token for GdiplusShutdown
+; show a GDI+ bitmap in a picture control. Windows may keep its own COPY of it: ours must then be deleted here (until
+; 2026-12-06 it wasn't: each redraw of a panel lost over 1 MB, 560 MB after a few minutes)
+RLPicSet(pic, bmp, back) {
+    hbm := 0
+    DllCall("gdiplus\GdipCreateHBITMAPFromBitmap", "ptr", bmp, "ptr*", &hbm, "uint", back)
+    if old := SendMessage(0x172, 0, hbm, pic)        ; STM_SETIMAGE
+        DllCall("DeleteObject", "ptr", old)
+    if SendMessage(0x173, 0, 0, pic) != hbm          ; STM_GETIMAGE
+        DllCall("DeleteObject", "ptr", hbm)
+}
+
 RLGdipStart() {
     DllCall("LoadLibrary", "str", "gdiplus")
     si := Buffer(24, 0), NumPut("uint", 1, si), t := 0

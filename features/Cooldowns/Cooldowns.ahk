@@ -198,21 +198,36 @@ CDDrawAt(c, slot, secsLeft) {
 ; Deepwoken-style medallion in Rogue Lineage colours: notched dark rim, copper ring, peach ring, brown centre
 ; with a cream icon. Cooling: everything dims and the seconds left float above it (no background).
 CDDraw(g, c, secsLeft) {
-    cool := secsLeft > 0
-    pal := cool ? Map("D", 0xFF2A1F14, "C", 0xFF8D7A63, "P", 0xFF6B5A47, "B", 0xFF3A2D22)
-                : Map("D", RL.dark, "C", RL.copper, "P", RL.fill, "B", 0xFF564236)
-    if (how := CDFrameColor()) != "" {               ; the General Overlay frame's colour or gradient
-        for p in CDCells(how, cool)
-            RLChamfer(g, p[1] * 2, 20 + p[2] * 2, 2, 2, 0, p[3])
-    } else
-        RLPixelArt(g, CDCircle, 0, 20, 2, pal)
-    RLPixelArt(g, c.icon, 8, 28, 2, Map("X", cool ? 0xFF9A8B78 : 0xFFFFF8EE))      ; cells 4-10: centred in 15 x 15
+    static kept := Map()
+    cool := secsLeft > 0, how := CDFrameColor(), key := c.key "|" cool "|" how
+    if !kept.Has(key) {
+        if kept.Count > 20 {                         ; a gradient being edited makes many
+            for k, b in kept
+                DllCall("gdiplus\GdipDisposeImage", "ptr", b)
+            kept.Clear()
+        }
+        bmp := RLTCanvas(CDW, CDH, &mg, 0)
+        CDDrawMedal(mg, c, cool, how)
+        DllCall("gdiplus\GdipDeleteGraphics", "ptr", mg)
+        kept[key] := bmp
+    }
+    DllCall("gdiplus\GdipDrawImageRectI", "ptr", g, "ptr", kept[key], "int", 0, "int", 0, "int", CDW, "int", CDH)
     if cool {
         t := Format("{:.1f}", secsLeft)
         for d in [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, 1], [-1, 1], [1, -1]]
             RLText(g, t, d[1], 1 + d[2], CDW, 19, 16, RL.dark)          ; outline so it reads over the game (16 px x 2/3)
         RLText(g, t, 0, 1, CDW, 19, 16, 0xFFFFF8EE)
     }
+}
+CDDrawMedal(g, c, cool, how) {
+    pal := cool ? Map("D", 0xFF2A1F14, "C", 0xFF8D7A63, "P", 0xFF6B5A47, "B", 0xFF3A2D22)
+                : Map("D", RL.dark, "C", RL.copper, "P", RL.fill, "B", 0xFF564236)
+    if how != "" {               ; the General Overlay frame's colour or gradient
+        for p in CDCells(how, cool)
+            RLChamfer(g, p[1] * 2, 20 + p[2] * 2, 2, 2, 0, p[3])
+    } else
+        RLPixelArt(g, CDCircle, 0, 20, 2, pal)
+    RLPixelArt(g, c.icon, 8, 28, 2, Map("X", cool ? 0xFF9A8B78 : 0xFFFFF8EE))      ; cells 4-10: centred in 15 x 15
 }
 
 CDGetMatch() => CDMatch
@@ -230,14 +245,8 @@ CDFrameColor() {
             return BOHow(l)
     return ""
 }
-; the medallion's cells [x, y, ARGB] in a colour or a gradient, kept (it's drawn 30 times a second)
+; the medallion's cells [x, y, ARGB] in a colour or a gradient
 CDCells(how, cool) {
-    static kept := Map()
-    key := how "|" cool
-    if kept.Has(key)
-        return kept[key]
-    if kept.Count > 20                               ; a gradient being edited makes many
-        kept.Clear()
     o := IsNumber(how) ? "" : GRParse(how), geo := IsObject(o) ? GRGeo(o, 15, 15) : "", cells := []
     for ri, row in CDCircle
         loop parse row {
@@ -246,7 +255,7 @@ CDCells(how, cool) {
             c := IsObject(o) ? GRAt(o, GRSpot(geo, A_Index - 1, ri - 1)) : how
             cells.Push([A_Index - 1, ri - 1, A_LoopField = "D" ? (cool ? 0xFF2A1F14 : RL.dark) : CDShade(c, A_LoopField, cool)])
         }
-    return kept[key] := cells
+    return cells
 }
 
 ; an n x n medallion (n = 15): D notched dark rim, C copper ring, P peach ring, B brown centre (about 9 wide,

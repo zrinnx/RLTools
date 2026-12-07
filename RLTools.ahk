@@ -5,6 +5,7 @@
 ; ============================================================================
 #Requires AutoHotkey v2.0
 #SingleInstance Force
+#DllLoad gdiplus.dll                                  ; (its functions are then looked up once, not at every call)
 Persistent
 SetWorkingDir A_ScriptDir
 CoordMode "Mouse", "Screen"
@@ -14,7 +15,7 @@ SendMode "Event"
 SetKeyDelay 40, 40
 SetMouseDelay 15
 
-global RLTVersion := "0.2.5"
+global RLTVersion := "0.2.6"
 ; --preview never shows an error box (it runs while the user plays): the error goes to a file and stdout, then it quits
 if A_Args.Length && A_Args[1] = "--preview"
     OnError((e, *) => (FileAppend("PREVIEW ERROR " e.Message " " e.Extra " (" e.What ", line " e.Line " in " e.File ")`n"
@@ -149,7 +150,7 @@ if RLTBtnHidden
 ; ------------------------------ The menu ------------------------------------
 global RLTW := 560, RLTH := 616
 ; every tab scrolls with the mouse wheel (user, 2026-11-30), except EXTERNAL, which scrolls its own rows
-global RLTScroll := Map(), RLTContentEnd := 0, RLTTop := 90
+global RLTScrolledAt := -1000, RLTScroll := Map(), RLTContentEnd := 0, RLTTop := 90
 OnMessage(0x20A, RLTMenuWheel)
 global RLTTabs := ["GUI", "FEATURES", "SETTINGS", "EXTERNAL", "PRESETS"]
 global RLTTab := IniRead(RLTINI, "RLTools", "Tab", "FEATURES")
@@ -894,10 +895,7 @@ RLTShow(bmp, g, pic) {
         DllCall("gdiplus\GdipDisposeImage", "ptr", bmp)
         return
     }
-    hbm := 0
-    DllCall("gdiplus\GdipCreateHBITMAPFromBitmap", "ptr", bmp, "ptr*", &hbm, "uint", RL.panel)
-    if old := SendMessage(0x172, 0, hbm, pic)
-        DllCall("DeleteObject", "ptr", old)
+    RLPicSet(pic, bmp, RL.panel)
     DllCall("gdiplus\GdipDeleteGraphics", "ptr", g)
     DllCall("gdiplus\GdipDisposeImage", "ptr", bmp)
 }
@@ -1042,7 +1040,8 @@ RLTMenuWheel(wParam, lParam, msg, hwnd) {
         return
     sc := RLTScroll.Has(RLTTab) ? RLTScroll[RLTTab] : 0
     RLTScroll[RLTTab] := Max(0, sc + ((wParam << 32 >> 48) > 0 ? -48 : 48))
-    RLTRenderMenu()
+    global RLTScrolledAt := A_TickCount              ; (Selection Watching waits a moment: smoother)
+    SetTimer RLTRenderMenu, -1                       ; a fast wheel: one redraw for several steps
     return 0
 }
 

@@ -185,7 +185,9 @@ SWTick() {
     global SWCur, SWSlot, SWNextLook
     global SWPotionSel
     global SWSelId, SWKeyCleared, SWInvSeenAt
-    if !RLTOverlayNow || !SWTaught.Count && !SWPotionPics.Count {
+    if IsSet(RLTScrolledAt) && A_TickCount - RLTScrolledAt < 250        ; the menu is being scrolled
+        return
+    if SABusy() || !RLTOverlayNow || !SWTaught.Count && !SWPotionPics.Count {
         SWCur := "", SWSlot := 0, SWPotionSel := "", SWSelId := ""
         return
     }

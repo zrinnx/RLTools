@@ -58,7 +58,7 @@ GASetSlash(on) {
 }
 ; the Gate box just opened: press "/" for the user, then listen like after their own
 GASlashTick() {
-    if RLTSuspended || !RLTRobloxActive() || RLTPickPrompt != ""
+    if SABusy() || RLTSuspended || !RLTRobloxActive() || RLTPickPrompt != ""
         return
     open := GABoxSeen(), held := false
     if open && !GASlashSt.done

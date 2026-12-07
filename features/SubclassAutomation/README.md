@@ -45,7 +45,7 @@ To quit: right-click the AutoHotkey tray icon → **Exit**.
 | **Potion / Weapon dropdown** | Picks what to make. The top rows open **Bulk…** and, for weapons, **Silver…**. |
 | **Amount** | How many to make. |
 | **MAKE** | Starts making. While running it turns into **STOP**. |
-| **Click ms** | Wait after each click. Raise it if the game misses clicks. |
+| **Click ms** | Wait after each click (30 at least). The click itself takes about 65 ms, or 30 for the next copy of the same item. Raise it if the game misses clicks. |
 | **Brew ms / Forge ms** | Wait after pulling the handle / hitting with the hammer, before the next one starts. |
 | **Status** (bottom right) | What the macro is doing. Hover over it to see the whole message. |
 | **Right tab** | Alchemist: the **2×** beaker. Blacksmith: your **smith skill**. |

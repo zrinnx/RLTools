@@ -140,7 +140,7 @@ IHPicSize(file) {
 
 IHTick() {
     global IHLast
-    if !IHEnabled || !RLTOverlayNow || !IHItems.Length || A_TickCount < IHHoldUntil || !IsObject(a := IHArea()) {
+    if SABusy() || !IHEnabled || !RLTOverlayNow || !IHItems.Length || A_TickCount < IHHoldUntil || !IsObject(a := IHArea()) {
         if IHWin.shown
             RLTOverlayHide(IHWin)
         return

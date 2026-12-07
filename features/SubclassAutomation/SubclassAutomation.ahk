@@ -493,6 +493,10 @@ RunJobs(jobs, bulk := false) {
         return Status("Couldn't focus Roblox", K.warn)
 
     Running := true, StopReq := false
+    DllCall("winmm\timeBeginPeriod", "uint", 1)      ; waits to the millisecond (they came out 10-20 ms longer)
+    SetMouseDelay -1                                 ; ClickAt has its own waits; only for this run
+    SetKeyDelay -1, 30
+    ItemAt.Clear()
     ToolTip "Making...  F8 stops.", 0, 0
     SetTimer () => ToolTip(), -4000
     SetState("busy")
@@ -518,6 +522,7 @@ RunJobs(jobs, bulk := false) {
         Status(e.Message = "STOP" ? "Stopped" : e.Message, K.warn)
     }
     Running := false
+    DllCall("winmm\timeEndPeriod", "uint", 1)
     StopReq := false                                 ; (Subclass Training stops a run at its count: don't leave it set)
     if bulk {                                   ; bulk resets to the default potion / weapon
         Recipe := RecipeOrder[1]
@@ -536,10 +541,11 @@ BrewOnce(potion, tag) {
         ; select the item once (searched fresh - items can move), then click
         ; the water once per copy; a held item looks different in the
         ; inventory, so it isn't searched for again while held
-        Status(tag "  adding " ing[2] "× " ing[1], K.text)
         p := FindItem(ing[1])
         ClickAt(p[1], p[2])
-        Wait(StepDelay())
+        t := A_TickCount
+        Status(tag "  adding " ing[2] "× " ing[1], K.text)       ; (drawn during the wait, not on top of it)
+        Wait(StepDelay() - (A_TickCount - t))
         SelectCheck(ing[1], p)
         loop ing[2] {
             ClickAt(Pos[Wd.A][1], Pos[Wd.A][2])         ; cauldron water / anvil surface
@@ -567,9 +573,15 @@ Wait(ms) {
         left := end - A_TickCount
         if left <= 0
             return
-        Sleep Min(left, 20)
+        if left > 20
+            Sleep 10
+        else {                                       ; the last bit exactly: Sleep rounds up to 15.6 ms
+            DllCall("Sleep", "uint", Min(left, 4))
+            Sleep -1
+        }
     }
 }
+SABusy() => IsSet(Running) && Running                ; making: the screen watchers pause (one script = one thing at a time)
 
 Guard() {
     if StopReq
@@ -593,16 +605,22 @@ Guard() {
     Sleep 300
 }
 
+; about 65 ms, 30 ms when the mouse is already there (the next copy of an ingredient). It took over 200 (user,
+; 2026-12-06: "painfully slow"). Nothing else of RLTools runs in between, so a click is never drawn out.
 ClickAt(x, y) {
-    MouseMove x, y, 0
-    Wait(25)
-    MouseMove x + 1, y, 0        ; tiny wiggle so Roblox registers the hover
-    Wait(25)
-    MouseMove x, y, 0
-    Wait(30)
+    Guard()
+    was := Critical("On")
+    MouseGetPos &mx, &my
+    if mx != x || my != y {
+        MouseMove x + 1, y, 0
+        DllCall("Sleep", "uint", 17)                 ; a game frame
+        MouseMove x, y, 0        ; tiny wiggle so Roblox registers the hover
+        DllCall("Sleep", "uint", 17)
+    }
     Click "Down"
-    Wait(45)
+    DllCall("Sleep", "uint", 30)
     Click "Up"
+    Critical was
 }
 
 ; Finds an inventory card by its NAME picture (the count badge isn't part of
@@ -610,14 +628,17 @@ ClickAt(x, y) {
 FindItem(name) {
     file := ITEMDIR "\" name ".png"
     sz := ImgSize(file)
+    Guard()
+    if ItemAt.Has(name) && (p := SearchNear(file, sz, ItemAt[name], sz[1] // 2 + 4, sz[2] // 2 + 4))     ; where it was last time (quick)
+        return p
     ; try as-is; if not seen, press ` (inventory probably closed); if still not
     ; seen, press ` again so we don't leave it in the wrong state
     loop 3 {
         if (p := SearchOnce(file, sz))
-            return p
+            return ItemAt[name] := p
         Wait(150)
         if (p := SearchOnce(file, sz))
-            return p
+            return ItemAt[name] := p
         if A_Index < 3 {
             Send "{vkC0}"
             Wait(600)
@@ -632,12 +653,30 @@ SelectCheck(name, p) {
     file := ITEMDIR "\" name ".png", sz := ImgSize(file)
     loop 3 {
         ; seen where it was just clicked = in hand but still matching, or the click didn't land: leave it
-        if !(q := SearchOnce(file, sz)) || Abs(q[1] - p[1]) <= 6 && Abs(q[2] - p[2]) <= 6
+        ; (it moves one place: the rows round it are enough, not the whole screen)
+        if !(q := SearchNear(file, sz, p, 4000, 180)) || Abs(q[1] - p[1]) <= 6 && Abs(q[2] - p[2]) <= 6
             return
-        ClickAt(q[1], q[2]), p := q
+        ClickAt(q[1], q[2]), p := q, ItemAt[name] := q
         Wait(StepDelay())
     }
 }
+
+; only within rx, ry of the point p (and the window, without the hotbar strip)
+SearchNear(file, sz, p, rx, ry) {
+    Guard()
+    WinGetClientPos &wx, &wy, &ww, &wh, "ahk_group Roblox"
+    x1 := Max(wx, p[1] - rx), y1 := Max(wy, p[2] - ry), x2 := Min(wx + ww - 1, p[1] + rx), y2 := Min(wy + Round(wh * 0.9) - 1, p[2] + ry)
+    try a := SWInvAreaNow()                          ; the inventory's own width when it's known
+    catch
+        a := ""
+    if IsObject(a) && p[1] > a.x && p[1] < a.x + a.w
+        x1 := Max(x1, a.x), x2 := Min(x2, a.x + a.w - 1)
+    try
+        return ImageSearch(&fx, &fy, x1, y1, x2, y2, "*" Variation " " file) ? [fx + sz[1] // 2, fy + sz[2] // 2] : ""
+    return ""
+}
+
+global ItemAt := Map()                               ; name -> where its card was last found in this run
 
 SearchOnce(file, sz) {
     Guard()
@@ -1050,11 +1089,7 @@ Render() {
     RLBox(g, e[1], e[2], e[3], e[4], hz = "Eye" ? "hover" : "normal")
     PixelEye(g, e[1] + (e[3] - 22) // 2, e[2] + (e[4] - 14) // 2, Shown)
 
-    hbm := 0
-    DllCall("gdiplus\GdipCreateHBITMAPFromBitmap", "ptr", pBmp, "ptr*", &hbm, "uint", K.win)
-    old := SendMessage(0x172, 0, hbm, bg)        ; STM_SETIMAGE
-    if old
-        DllCall("DeleteObject", "ptr", old)
+    RLPicSet(bg, pBmp, K.win)
     DllCall("gdiplus\GdipDeleteGraphics", "ptr", g)
     DllCall("gdiplus\GdipDisposeImage", "ptr", pBmp)
     for e in [eAmt, eDelay, eBrew]
