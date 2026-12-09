@@ -3,6 +3,8 @@
 ;  tests\test_gate.ahk.
 ;  GALoad(file) -> Map("abbr", Map(short -> destination), "typo", Map(mistake -> destination)), lower case.
 ;  GAMatch(m, typed) -> the destination to fill, or "" (no match yet, or ambiguous).
+;  GAMatchStart(m, typed) -> the same for the shortest start of it that matches: what came after was typed before RLTools
+;                            got to it (a fast typer's "skyc" is "sk").
 ;  Rules (docs/FEATURES.md §8): exact abbreviation or known typo, and every longer entry that starts with
 ;  the same letters leads to the same destination. Never guesses.
 ; ============================================================================
@@ -21,6 +23,12 @@ GALoad(file) {
     return m
 }
 
+GAMatchStart(m, typed) {
+    loop StrLen(typed)
+        if (d := GAMatch(m, SubStr(typed, 1, A_Index))) != ""
+            return d
+    return ""
+}
 GAMatch(m, typed) {
     t := StrLower(typed)
     if t = ""

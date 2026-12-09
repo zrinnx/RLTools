@@ -15,7 +15,7 @@ SendMode "Event"
 SetKeyDelay 40, 40
 SetMouseDelay 15
 
-global RLTVersion := "0.2.7"
+global RLTVersion := "0.2.8"
 ; --preview never shows an error box (it runs while the user plays): the error goes to a file and stdout, then it quits
 if A_Args.Length && A_Args[1] = "--preview"
     OnError((e, *) => (FileAppend("PREVIEW ERROR " e.Message " " e.Extra " (" e.What ", line " e.Line " in " e.File ")`n"
@@ -58,6 +58,7 @@ global RLTInGameMiss := 0
 #Include %A_LineFile%\..\features\External\External.ahk
 #Include %A_LineFile%\..\features\BarOverlay\BarOverlay.ahk
 #Include %A_LineFile%\..\features\BarOverlay\ScreenDraw.ahk
+#Include %A_LineFile%\..\features\FrostbiteAlert\FrostbiteAlert.ahk
 #Include %A_LineFile%\..\features\SubclassTraining\SubclassTraining.ahk
 #Include %A_LineFile%\..\features\KillCounter\KillCounter.ahk
 #Include %A_LineFile%\..\features\EdictChecklist\EdictChecklist.ahk
@@ -111,6 +112,8 @@ global RLTFeatures := [
         , on: BROn, off: BROff, isOn: BRIsOn},
     {key: "Cooldowns", group: "COMBAT", name: "Cd indicators", blurb: "Dash and potions."
         , on: CDOn, off: CDOff, isOn: CDIsOn, view: CDView, overlay: true, extras: CDExtras, extra: CDExtra},
+    {key: "Frostbite", group: "COMBAT", name: "Frostbite Alert", blurb: "A sign flashes when you're freezing."
+        , on: FBOn, off: FBOff, isOn: FBIsOn, view: FBView, overlay: true, extras: FBExtras, extra: FBExtra},
     {key: "SubclassTraining", group: "CRAFTING", name: "Subclass Training", blurb: "Plans and counts what to make for each skill."
         , on: TROn, off: TROff, isOn: TRIsOn, extras: TRExtras, extra: TRExtra, blurbFn: TRBlurb},
     {key: "KillCounter", group: "TRACKING", name: "Kill Counter", blurb: "Total, session and per-life kills; a hotkey adds one."
@@ -542,7 +545,7 @@ RLTSetFade(n) {
 RLTFadeTick() {
     if !RLTOverlayDim || !RLTFade || !RLTOverlayNow
         return SetTimer(RLTFadeTick, 0)
-    if SABusy() || RLTInventorySeen() || !RLTHealthBarSeen()
+    if SABusy() || !RLTCountersSeen() && RLTInventorySeen()
         return
     RLTOverlaySetDim(false), SetTimer(RLTFadeTick, 0)
     BLSync()                                         ; the live recolours too, at once
@@ -552,10 +555,11 @@ RLTInGame() {
     global RLTInGameMiss
     if !RLTHideOutOfGame
         return true
-    inv := RLTInventorySeen(), menu := RLTMenuButtonSeen(), health := !inv && RLTHealthBarSeen()
-    RLTOverlaySetDim(inv || menu && !health)         ; the inventory is open, or no health bar (a menu over it): 20 % (user, 2026-11-30)
+    ; 20 % only when the lives / days counters are gone AND the inventory's golden frame is there (user, 2026-12-08)
+    count := RLTCountersSeen(), inv := !count && RLTInventorySeen()
+    RLTOverlaySetDim(inv)
     SetTimer RLTFadeTick, RLTOverlayDim && RLTFade ? [50, 15][RLTFade] : 0
-    if inv || menu || health {
+    if count || inv || RLTMenuButtonSeen() || RLTHealthBarSeen() {
         RLTInGameMiss := 0
         return true
     }
@@ -584,6 +588,16 @@ RLTHealthBarSeen() {
 }
 
 ; the open inventory's frame (core/HealthBar.ahk)
+RLTCountersSeen() {                                  ; the white lives / days counters
+    try {
+        WinGetClientPos &wx, &wy, &ww, &wh, "ahk_group Roblox"
+        if ww < 100 || wh < 100
+            return false
+        b := RLTCountersBox(wx, wy, ww, wh)
+        return RLTCountersIn(RLTGrab(b.x, b.y, b.w, b.h))
+    }
+    return false
+}
 RLTInventorySeen() {
     try {
         WinGetClientPos &wx, &wy, &ww, &wh, "ahk_group Roblox"

@@ -596,11 +596,11 @@ BORenderPanel() {
             RLText(g, l.div " PARTS", x, y + 3, 70, 26, 11, RL.ink), x += 74
         }
         ; image: ASSET swaps its picture; bar ticks: EDIT opens the tick editor (user, 2026-11-30); range: its from - to;
-        ; lives / days: the tile's colour
-        if l.kind != "bar" {
+        ; lives / days: the tile's colour; temperature: its tick's
+        if l.kind != "bar" || l.file = "temp" {
             BOPZones["pic:" i] := [x, y + 3, 66, 26], RLBox(g, x, y + 3, 66, 26, "normal")
             rg := l.kind = "range" ? BLRange(l.div) : ""
-            RLText(g, l.kind = "ticks" ? "EDIT" : l.kind = "range" ? rg.a "-" rg.b " %" : l.kind = "count" ? "TILE" : l.kind = "hotbar" ? "EDIT" : l.kind = "name" ? "TEXT" : BOIsArt(l.file) ? "DRAW ▾" : "ASSET"
+            RLText(g, l.kind = "ticks" ? "EDIT" : l.kind = "range" ? rg.a "-" rg.b " %" : l.kind = "count" ? "TILE" : l.kind = "bar" ? "TICK" : l.kind = "hotbar" ? "EDIT" : l.kind = "name" ? "TEXT" : BOIsArt(l.file) ? "DRAW ▾" : "ASSET"
                 , x, y + 3, 66, 26, 11, RL.ink), x += 70
         }
         BOPZones["op:" i] := [x, y + 3, 16, 26], RLBox(g, x, y + 3, 16, 26, "normal"), RLTOpacityIcon(g, x + 4, y + 12)
@@ -781,8 +781,8 @@ BODoZone(z) {
                     return BOTicksOpen(i)            ; the tick editor
                 if l.kind = "hotbar"
                     return HEOpen(l)
-                if l.kind = "count"
-                    return BOColorMenu(l, "div")     ; the tile behind the number
+                if l.kind = "count" || l.kind = "bar"
+                    return BOColorMenu(l, "div")     ; the tile behind the number, the temperature's tick
                 if l.kind = "name"
                     return RLTAsk("The name", l.file, BNSetText.Bind(l), , , 260)
                 if l.kind = "range" {
@@ -844,7 +844,7 @@ BOMore(l, item) {
 
 ; the colour list for a layer: which = "tint" (its colour), "div" (a counter's tile, a name's outline; no gradient there)
 BOColorMenu(l, which) {
-    names := which = "tint" ? ["ORIGINAL", "GRADIENT…"] : ["ORIGINAL"]
+    names := which = "tint" ? ["ORIGINAL", "GRADIENT…"] : l.file = "temp" ? ["LIKE DEF. FRAME", "ORIGINAL"] : ["ORIGINAL"]
     for p in OBPalette
         names.Push(p[1])
     names.Push("PICK FROM SCREEN", "CUSTOM…")
@@ -857,11 +857,13 @@ BOTilePick(l, item) {
         return OBScreenPick(Put)
     if item = "CUSTOM…" {
         BOPanel.Opt("+OwnDialogs")
-        if c := OBAskColor(l.div ? l.div : l.kind = "name" ? 0xFF423529 : 0xFFFFF3E2)
+        if c := OBAskColor(l.div ? l.div : l.kind = "name" ? 0xFF423529 : l.file = "temp" ? 0xFFE5B779 : 0xFFFFF3E2)
             Put(c)
         return
     }
-    if item = "ORIGINAL"
+    if item = "ORIGINAL" && l.file = "temp"          ; the game's own copper (0 = DEF. FRAME's colour)
+        return Put(0xFFE5B779)
+    if item = "ORIGINAL" || item = "LIKE DEF. FRAME"
         return Put(0)
     for p in OBPalette
         if p[1] = item

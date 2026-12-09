@@ -38,10 +38,13 @@ RLTSuspendFns.Push((on) => on ? GAStopHooks() : 0)
 GAIsOn() => GAEnabled
 GAOn() {
     global GAEnabled := true
+    GAHookOn()
 }
 GAOff() {
     global GAEnabled := false
     GAStopHooks()
+    if IsObject(GAHook)
+        GAHook.Stop()
 }
 
 GAGetTypeIt() => GATypeIt
@@ -84,6 +87,7 @@ GASlashTick() {
         SendEvent "{" k " up}"
     SendEvent "/"
     RLTSlash()                                       ; (our own key press doesn't fire the "/" hotkey)
+    global GAGate := true                            ; just seen: no need to look again
     if keys.Length
         GAHoldBack(keys)
 }
@@ -111,7 +115,7 @@ GAHoldBack(keys) {
     }
 }
 ; is the Gate box on screen? Looks where it was last time (quick); now and then in the middle of the window
-GABoxSeen(now := false) {
+GABoxSeen(now := false, quick := false) {
     global GATitle, GAAt, GANextLook
     if !IsObject(GATitle) {
         if !FileExist(GATitlePng) || !(b := RLTLoadImage(GATitlePng))
@@ -125,7 +129,7 @@ GABoxSeen(now := false) {
     t := GATitle, mx := wx + ww // 2, my := wy + wh // 2
     if IsObject(GAAt) && GATitleHere(t, RLTGrab(mx + GAAt[1], my + GAAt[2], t.w, t.h))
         return true
-    if !now && A_TickCount < GANextLook
+    if quick && IsObject(GAAt) || !now && A_TickCount < GANextLook
         return false
     GANextLook := A_TickCount + (IsObject(GAAt) ? [1000, 600, 300][GASpeed + 1] : 600)
     half := t.w // 2 + 80                            ; its text is centred
@@ -162,50 +166,108 @@ GASetAfter(text) {
 GABlurb() => GAAfter = "" ? "" : "After the name: " GAAfter
 GAFillText(dest) => GAAfter = "" ? dest : dest " " GAAfter
 
-; "/" was pressed in Roblox: start listening at once (fast typers' first letters come before any check),
-; then make sure it's the Gate box; if it isn't (chat), stop without touching anything.
-global GAGate := ""                                 ; "" = not checked yet, else true / false
+; Listening (user, 2026-12-08: typing super fast was sometimes missed). One listener runs all the time while the feature is on,
+; and keeps what is typed after a "/" in Roblox. Before, it was started by the "/": with RLTools busy for a moment, the first
+; letters were gone. Windows hands it every key in order, so none is missed, however late RLTools gets to them.
+; Is it the Gate box (or chat)? Quick looks where it was last time until it's there, for 1.5 s. The slow search through the
+; window only once, after 0.4 s: it came right after the first miss, with the box still opening.
+global GAOpen := false, GABuf := "", GAMore := 0, GASlashAt := 0, GASoft := false, GAFilling := false
+global GAGate := false                              ; it's the Gate box
+if GAEnabled && !(A_Args.Length && A_Args[1] = "--preview")
+    GAHookOn()
+
+GAHookOn() {
+    global GAHook
+    if IsObject(GAHook) && GAHook.InProgress
+        return
+    GAHook := InputHook("V L0")                     ; V: keys still reach Roblox; we only watch. L0: no end
+    GAHook.KeyOpt("{Enter}{NumpadEnter}{Escape}{Backspace}", "N")
+    GAHook.OnChar := GAOnChar, GAHook.OnKeyDown := GAOnKey
+    GAHook.Start()
+}
+; "/" as a hotkey, or pressed by GASlashTick: the listener sees it too, usually right after or before this
 GAOnSlash() {
-    global GAHook, GAGate := ""
     if !GAEnabled || RLTSuspended
         return
-    GAStopHooks()
-    GAHook := InputHook("V L40")                    ; V: keys still reach Roblox; we only watch
-    GAHook.KeyOpt("{Enter}{NumpadEnter}{Escape}", "E")
-    GAHook.OnChar := GAOnChar
-    GAHook.Start()
-    SetTimer GACheckGate, -120                      ; the box needs a moment to focus
+    GAHookOn()
+    if A_TickCount - GASlashAt > 250
+        GABegin(true)
 }
-
-GACheckGate() {
-    global GAGate
-    if GAGate != "" || !IsObject(GAHook) || !GAHook.InProgress
-        return
-    GAGate := GAGateOpen()
-    if !GAGate
-        GAHook.Stop()
-    else
-        GAOnChar(GAHook, "")                        ; letters typed before the check may already match
+GABegin(soft) {
+    global GAOpen := true, GABuf := "", GAMore := 0, GASlashAt := A_TickCount, GASoft := soft, GAGate := false
+    SetTimer GACheckGate, -10
 }
-
 GAOnChar(ih, ch) {
-    global GAGate
-    if !ih.InProgress
-        return
-    dest := GAMatch(GADict, ih.Input)
-    if dest = ""
-        return
-    if GAGate = ""                                  ; a match before the timed check: check now
-        GAGate := GAGateOpen()
-    if !GAGate {
-        ih.Stop()
+    Critical
+    global GABuf, GAMore, GASoft, GAOpen
+    if ch = "/" && !GAFilling {
+        if !GAEnabled || RLTSuspended || !RLTRobloxActive()
+            return
+        if GAOpen && GASoft && GABuf = "" {          ; the one GAOnSlash already knows
+            GASoft := false
+            return
+        }
+        more := GAOpen && A_TickCount - GASlashAt < 1500 ? GAMore + StrLen(GABuf) + 1 : 0
+        GABegin(false), GAMore := more               ; (a second "/", yours and RLTools': it's in the box, erased too)
         return
     }
-    n := StrLen(ih.Input)
-    ih.Stop()
-    ; fill from a timer, out of the hook's callback, once the user's last key is released
-    text := GAFillText(dest)
-    SetTimer () => GAFill(n, text), -1
+    if !GAOpen || Ord(ch) < 32
+        return
+    GABuf .= ch
+    if GAFilling                                     ; (only counted: it's erased with the rest)
+        return
+    if StrLen(GABuf) > 40
+        GAOpen := false
+    else if GAMatchStart(GADict, GABuf) != ""
+        GAGate ? GAStartFill() : SetTimer(GACheckGate, -1)
+}
+GAOnKey(ih, vk, sc) {
+    Critical
+    global GAOpen, GABuf
+    if vk = 8
+        GABuf := SubStr(GABuf, 1, -1)
+    else if !GAFilling
+        GAOpen := false
+}
+GACheckGate() {
+    global GAGate, GAOpen
+    static busy := false, searched := 0
+    if busy || !GAOpen || GAGate || GAFilling
+        return
+    busy := true, at := GASlashAt, seen := false
+    try {
+        if slow := searched != at && (!IsObject(GAAt) || A_TickCount - at > 400)
+            searched := at
+        seen := GABoxSeen(slow, !slow)
+    } finally
+        busy := false
+    if !GAOpen || GAFilling
+        return
+    if at != GASlashAt                               ; a new "/" meanwhile
+        return SetTimer(GACheckGate, -30)
+    if seen {
+        GAGate := true
+        if GAMatchStart(GADict, GABuf) != ""
+            GAStartFill()
+    } else if A_TickCount - at > 1500
+        GAOpen := false                              ; chat
+    else
+        SetTimer GACheckGate, -15
+}
+; a match in the Gate box: from here on your keys are held back; the rest from a timer, out of the listener's callback
+GAStartFill() {
+    global GAFilling
+    Critical
+    if GAFilling
+        return
+    GAFilling := true, text := GAFillText(GAMatchStart(GADict, GABuf)), st := {enter: false}
+    guard := InputHook("L0 T3")
+    guard.MinSendLevel := 1                         ; ignore our own SendEvent (level 0)
+    guard.KeyOpt("{All}", "S")
+    guard.KeyOpt("{Enter}{NumpadEnter}", "N")       ; (still held back, but noticed)
+    guard.OnKeyDown := (ih, vk, sc) => (st.enter := true)
+    guard.Start()
+    SetTimer () => GAFill(text, guard, st), -1
 }
 
 ; Fill: erase the abbreviation, then paste the name (instant; your clipboard is put back afterwards).
@@ -214,28 +276,24 @@ GAOnChar(ih, ch) {
 ; is always removed afterwards, and nothing is blocked once the name is in.
 ; An Enter the user presses meanwhile isn't lost: it's sent right after the name (user, 2026-12-04: the guard
 ; swallowed it). Auto Enter goes straight after the paste, before the wait to restore the clipboard (quicker).
-GAFill(n, dest) {
-    userEnter := false
-    guard := InputHook("L0 T3")
-    guard.MinSendLevel := 1                         ; ignore our own SendEvent (level 0)
-    guard.KeyOpt("{All}", "S")
-    guard.KeyOpt("{Enter}{NumpadEnter}", "N")       ; (still held back, but noticed)
-    guard.OnKeyDown := (ih, vk, sc) => (userEnter := true)
-    guard.Start()
+GAFill(dest, guard, st) {
+    Thread "NoTimers"                               ; nothing else of RLTools in between (the typed letters sat there meanwhile)
+    global GAFilling, GAOpen
     try {
         Sleep 25                                    ; let the user's last key-up reach Roblox first
+        n := StrLen(GABuf) + GAMore, GAOpen := false    ; everything typed until your keys were held back
         SetKeyDelay 20, 15
         SendEvent "{Backspace " n "}"
         enter := GAAutoEnter                        ; (the user's Enter so far counts too)
         if GATypeIt {
             SetKeyDelay 30, 20
             SendEvent "{Text}" dest
-            GAEnterNow(enter || userEnter)
+            GAEnterNow(enter || st.enter)
         } else
-            GAPaste(dest, () => GAEnterNow(GAAutoEnter || userEnter))
+            GAPaste(dest, () => GAEnterNow(GAAutoEnter || st.enter))
     } finally
-        guard.Stop()
-    if userEnter && !GAAutoEnter && !GAEntered      ; pressed while the clipboard was being put back
+        guard.Stop(), GAFilling := false, GAOpen := false
+    if st.enter && !GAAutoEnter && !GAEntered      ; pressed while the clipboard was being put back
         GAEnterNow(true)
 }
 
@@ -266,13 +324,9 @@ GAPaste(text, afterPaste := "") {
     A_Clipboard := saved
 }
 
-GAStopHooks() {
-    if IsObject(GAHook) && GAHook.InProgress
-        GAHook.Stop()
+GAStopHooks() {                                     ; (a fill that's running ends by itself)
+    global GAOpen := false
 }
-
-; the same careful look as for the "/" (a plain picture search also found the title in anything white)
-GAGateOpen() => GABoxSeen(true)
 
 GASetup() {
     RLTPickBox("Gate Autofill: cast Gate so its box shows, then box its white 'Gate' title", GASetTitle)

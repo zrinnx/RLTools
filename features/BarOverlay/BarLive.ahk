@@ -4,7 +4,7 @@
 ;    follows the bar. LIVES / DAYS COLOUR (kind "count"): the game's own number, recoloured (tint / grad = the number,
 ;    div = the tile's colour, 0 = as it is), so it is the game's font by itself.
 ;    HOTBAR (kind "hotbar"): the 12 slots' cards, names, borders and keys; its colours are all in grad (HBRead).
-;    TEMPERATURE (kind "bar", file "temp"): the blue-to-red behind its tick. The moving tick itself takes a recoloured
+;    TEMPERATURE (kind "bar", file "temp"): the blue-to-red behind its tick. TICK (div) is its moving tick's colour; 0 = it takes a recoloured
 ;    DEF. FRAME's colour by itself, with or without that layer (BLFrame).
 ;  They sit exactly on the HUD (fixed spots, BarLiveLogic.ahk): no moving or resizing.
 ;  Looking at the game and drawing them is BarLiveRun.ahk, a small program of its own (why: see there), and a second one for
@@ -111,8 +111,11 @@ BLSyncPart(part, run_) {
     if !part && IsObject(l := BLFrame()) {           ; the temperature's tick: on its own layer(s), or one of its own,
         how := BOHow(l), has := false                 ; last, so the layers' windows keep their numbers (BLWinOf)
         for t in live
-            if t.file = "temp"
-                BLTickInk(t, how), has := true
+            if t.file = "temp" {                     ; (its TICK button's colour, div, goes first)
+                has := true
+                if !t.div
+                    BLTickInk(t, how)
+            }
         if !has
             live.Push(BLTickInk({kind: "bar", file: "temp", tint: 0, div: 0, alpha: BOLayerAlpha(l), grad: "", row: 0, cover: ""}, how))
     }

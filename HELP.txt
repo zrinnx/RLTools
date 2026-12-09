@@ -87,6 +87,10 @@ CD INDICATORS
   RESET    puts them back.
   They take the colour of the General Overlay's DEF. FRAME (SETTINGS > OPTIONS can turn that off).
 
+FROSTBITE ALERT
+  A frozen warning sign flashes above the health bar, over the temperature, while the temperature is very low.
+  TEST  shows it for a few seconds (in game).
+
 AUTOCLICKER
   Turning it on shows a small mouse button on screen: bright = clicking, dark = not. Click it, or press the
   toggle key, to switch. Drag it to move it.
@@ -179,6 +183,7 @@ GENERAL OVERLAY
   NAME        any name in the letters the game uses over the health bar. TEXT changes it, the three dots have its
               outline's colour. Save a General Overlay preset per account to switch names.
   DEF. FRAME  the game's own frame, so you can recolour it. The temperature's moving tick takes its colour too.
+              RECOLOUR > TEMPERATURE > TICK gives the tick a colour of its own.
   PIXEL ART   DRAW ON A GRID, or DRAW ON SCREEN: on a close-up picture of your game, and
               it then sits exactly where you drew it. Both have frames for animations, UNDO,
               BRIGHTEN and DARKEN.

@@ -12,6 +12,7 @@
 ;    BLTint(c, num, tile, edge)       a counter pixel recoloured: num = the number's colour, tile = the tile's (0 = as it is)
 ;    BLTempTick(pix, w, h)            the temperature's moving tick: each column's {tick, back}: how much of it (0-1) is the tick's copper
 ;                                     and how much the blue-to-red behind it; "" = not seen
+;    FBCold(at, was)                  is the tick (BLTempTick) at the very cold end? (Frostbite Alert)
 ;    BLTempPaint(pix, w, h, at, tick, back)  the box in other colours: tick(x, y), back(x, y) -> ARGB, "" = as it is
 ;    BLRange(div) / BLRangeDiv(a, b)  a range layer's from / to %, kept in its div as from * 1000 + to
 ;    BLStateText(o) / BLStateRead(t)  what RLTools tells BarLiveRun.ahk to show, as text and back
@@ -136,6 +137,12 @@ BLTempTick(pix, w, h) {
         p := p < 0.08 ? 0 : Min(1, p), q := q < 0.08 ? 0 : q, at.Push({tick: p, back: Max(0, 1 - p - q)}), sum += p, behind += 1 - p - q
     }
     return off / w / 3 < 8 && sum < 2.8 && behind > w - 8 ? at : ""      ; (at either end the tick can be partly outside)
+}
+FBCold(at, was) {
+    sum := 0, mid := 0
+    for i, a in at
+        sum += a.tick, mid += a.tick * (i - 0.5)
+    return sum < 0.3 ? was : mid / sum <= (was ? 6 : 5)      ; (the tick not seen, e.g. past the end: as it was)
 }
 BLTempPaint(pix, w, h, at, tick, back) {
     static cop := [0xE5, 0xB7, 0x79], lo := [0x23, 0x9C, 0xF8], hi := [0xFF, 0x2A, 0x1C]

@@ -12,8 +12,8 @@ Get **RLTools.zip** from the newest **[Release](https://github.com/zrinnx/RLTool
 4. New to it? The tutorial opens by itself the first time. Later, click **?** next to the RLTOOLS title: TUTORIAL or HELP.
 
 ## What's in it
-- **GUI:** mana overlay (your picture, or one made in the Mana Overlay Builder), General Overlay (recolour the health / hunger / toxicity bars, the counters and the hotbar; pictures, ticks, ranges, names, pixel art), Inventory Highlighting.
-- **FEATURES:** Menu Macro, Gate Autofill, Backwards Run, cooldown indicators, Autoclicker, Subclass Automation and Training, Kill Counter, Edict Checklist.
+- **GUI:** mana overlay (your picture, or one made in the Mana Overlay Builder), General Overlay (recolour the health / hunger / toxicity bars, the temperature, the counters and the hotbar; pictures, ticks, ranges, names, pixel art), Inventory Highlighting.
+- **FEATURES:** Menu Macro, Gate Autofill, Backwards Run, cooldown indicators, Frostbite Alert, Autoclicker, Subclass Automation and Training, Kill Counter, Edict Checklist.
 - **SETTINGS:** hotkeys, options, UPDATE, Discord, EXPORT ALL (move everything of yours to another PC).
 - **EXTERNAL:** start your own .ahk macros from RLTools.
 - **PRESETS:** global profiles and mana / general overlay presets.
