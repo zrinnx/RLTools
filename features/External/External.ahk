@@ -21,10 +21,13 @@ SetTimer EXWatch, 2000
 ; suspended are un-suspended, so a macro you suspended yourself stays that way. Timers inside a macro keep
 ; running (only hotkeys / hotstrings stop). Settings > Options can switch this off.
 global EXOnlyRoblox := IniRead(RLTINI, "RLTools", "ExternalOnlyRoblox", 1) = 1
-global EXHeld := Map()                               ; hwnd -> true: macros RLTools suspended
+global EXHeld := Map()                               ; hwnd -> when: macros RLTools suspended
 global EXHoldWant := false, EXHoldNext := 0
 if !(A_Args.Length && A_Args[1] = "--preview")       ; --preview never touches your macros
     SetTimer EXFocusWatch, 200
+; ... and not while you type in chat or the Gate box (user, 2026-12-08), whatever that option says
+if !(A_Args.Length && A_Args[1] = "--preview")
+    RLTTypingFns.Push((on) => SetTimer(EXFocusWatch, -1))
 OnExit((*) => EXRelease())                           ; never leave a macro suspended behind us
 
 EXList() {
@@ -107,20 +110,21 @@ EXSuspended(hwnd) {
 EXToggleSuspend(hwnd) {
     old := A_DetectHiddenWindows
     DetectHiddenWindows true
-    try PostMessage 0x111, 65305, , , hwnd
+    try SendMessage 0x111, 65305, , , hwnd, , , , 200            ; waits for it (typing can start and end quickly)
     DetectHiddenWindows old
 }
 
 EXFocusWatch() {
     global EXHoldWant, EXHoldNext
-    want := EXOnlyRoblox && !RLTRobloxActive()       ; true = macros should be held (suspended)
-    if want = EXHoldWant && (!want || A_TickCount < EXHoldNext)
+    SetTimer EXFocusWatch, 200                       ; (also called at once when typing starts / ends)
+    want := RLTTyping || EXOnlyRoblox && !RLTRobloxActive()       ; true = macros should be held (suspended)
+    if want = EXHoldWant && (want ? A_TickCount < EXHoldNext : !EXHeld.Count)
         return
     EXHoldWant := want, EXHoldNext := A_TickCount + 1000      ; while held, catch macros started meanwhile
     if want {
         for hwnd in EXMacroWindows()
             if !EXHeld.Has(hwnd) && !EXSuspended(hwnd)
-                EXToggleSuspend(hwnd), EXHeld[hwnd] := true
+                EXHeld[hwnd] := A_TickCount, EXToggleSuspend(hwnd)
     } else
         EXRelease()
 }
@@ -128,11 +132,18 @@ EXFocusWatch() {
 EXRelease() {
     old := A_DetectHiddenWindows
     DetectHiddenWindows true
-    for hwnd in EXHeld
-        if WinExist("ahk_id " hwnd) && EXSuspended(hwnd)
-            EXToggleSuspend(hwnd)
+    for hwnd in [EXHeld*] {
+        if WinExist("ahk_id " hwnd) {
+            if EXSuspended(hwnd)
+                EXToggleSuspend(hwnd)
+            else if A_TickCount - EXHeld[hwnd] < 1500   ; a busy macro may only get our suspend now: look again
+                continue
+            if EXSuspended(hwnd)
+                continue
+        }
+        EXHeld.Delete(hwnd)
+    }
     DetectHiddenWindows old
-    EXHeld.Clear()
 }
 
 ; ---- moved into RLTools (user, 2026-12-04): ADD MACRO can move the files into features\External\macros\; such a

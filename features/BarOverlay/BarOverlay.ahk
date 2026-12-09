@@ -21,9 +21,12 @@ OnMessage(0x201, BOClick)
 OnMessage(0x20A, BOWheel)
 OnMessage(0x14, BONoErase)                            ; WM_ERASEBKGND: the picture covers it all (no flicker)
 BONoErase(wParam, lParam, msg, hwnd) {
-    try if hwnd = BOPanel.Hwnd || hwnd = BOPanelPic.Hwnd || hwnd = BOTkPanel.Hwnd || hwnd = BOTkPic.Hwnd
+    try if hwnd = BOPanel.Hwnd || hwnd = BOPanelPic.Hwnd || hwnd = BOTkPanel.Hwnd || hwnd = BOTkPic.Hwnd || hwnd = HEWin.Hwnd || hwnd = HEPic.Hwnd
         return 1
 }
+#Include %A_LineFile%\..\BarLive.ahk
+#Include %A_LineFile%\..\HotbarEditor.ahk
+#Include %A_LineFile%\..\BarName.ahk
 SetTimer BOWatch, 1000
 SetTimer BOAnimTick, 50
 
@@ -73,6 +76,7 @@ BOHideAll() {
     for w in BOWins
         if w.shown
             RLTOverlayHide(w)
+    BLSync()
 }
 
 BOClient(&cx, &cy, &cw, &ch) {
@@ -158,15 +162,15 @@ BOPicSize(file, &w, &h) {
     }
 }
 
-; how a picture layer is recoloured: a gradient's text, a solid colour, or "" (as it is)
-BOHow(l) => l.kind != "image" ? "" : l.HasProp("grad") && l.grad != "" && IsObject(GRParse(l.grad)) ? l.grad : l.HasProp("tint") && l.tint ? l.tint : ""
+; how a picture or ticks layer is recoloured: a gradient's text, a solid colour, or "" (as it is)
+BOHow(l) => l.kind != "image" && l.kind != "ticks" ? "" : l.HasProp("grad") && l.grad != "" && IsObject(GRParse(l.grad)) ? l.grad : l.HasProp("tint") && l.tint ? l.tint : ""
 
 ; a picture recoloured to one solid colour or a gradient (its dark outline stays dark), made once and kept (user,
 ; 2026-12-01: the DEF. FRAME's colour should be solid; 2026-12-06: gradients). An animated one: its frame for now.
 global BOTintCache := Map(), BOTintSize := 0
 BOTinted(file, tint) {
     a := BOAnim(file), fr := a.delays.Length > 1 ? BOGifFrame(a.delays, A_TickCount - BOAnimT0) : 0
-    key := file "|" tint "|" fr, grad := IsNumber(tint) ? "" : GRParse(tint)
+    key := file "|" tint "|" fr
     if BOTintCache.Has(key)
         return BOTintCache[key]
     BOPicSize(file, &pw, &ph)                        ; kept up to ~8 million pixels (32 MB) or 120 pictures
@@ -186,10 +190,15 @@ BOTinted(file, tint) {
         bmp := RLTLoadImage(file)
     if !bmp
         return 0
+    BOPaintHow(bmp, tint)
+    return BOTintCache[key] := bmp
+}
+; recolours a bitmap: a gradient's text or a colour
+BOPaintHow(bmp, tint) {
     if !IsNumber(tint) {
-        if IsObject(grad)
+        if IsObject(grad := GRParse(tint))
             GRPaintBitmap(bmp, grad)
-        return BOTintCache[key] := bmp
+        return
     }
     w := 0, h := 0
     DllCall("gdiplus\GdipGetImageWidth", "ptr", bmp, "uint*", &w)
@@ -197,7 +206,7 @@ BOTinted(file, tint) {
     rc := Buffer(16, 0), NumPut("int", w, rc, 8), NumPut("int", h, rc, 12)
     bd := Buffer(32, 0)
     if DllCall("gdiplus\GdipBitmapLockBits", "ptr", bmp, "ptr", rc, "uint", 3, "int", 0x26200A, "ptr", bd)  ; read + write, ARGB
-        return BOTintCache[key] := bmp               ; (couldn't: as it is)
+        return                                       ; (couldn't: as it is)
     stride := NumGet(bd, 8, "int"), scan := NumGet(bd, 16, "ptr"), rgb := tint & 0xFFFFFF
     loop h {
         row := scan + (A_Index - 1) * stride
@@ -211,7 +220,6 @@ BOTinted(file, tint) {
         }
     }
     DllCall("gdiplus\GdipBitmapUnlockBits", "ptr", bmp, "ptr", bd)
-    return BOTintCache[key] := bmp
 }
 
 BOIsArt(file) => InStr(file, MODir "\art\") = 1      ; drawn in RLTools
@@ -297,7 +305,7 @@ BOAnimTick() {
         return
     key := ""
     for l in BOLayers {                              ; a layer's picture, and each tick's own (user, test run 10)
-        files := l.file != "" ? [l.file] : []
+        files := l.file != "" && !BLIsLive(l) && l.kind != "name" ? [l.file] : []
         if l.HasProp("ticks")
             for tk in l.ticks
                 if tk.file != ""
@@ -312,6 +320,42 @@ BOAnimTick() {
 
 
 ; ------------------------------------------------------------------ drawing
+; a picture, ticks or range layer into g, w x h (not its opacity)
+BOPaintLayer(g, l, w, h) {
+    if l.kind = "range"
+        return BLPaintRange(g, l, w, h)
+    if l.kind = "name"
+        return DllCall("gdiplus\GdipDrawImageRectI", "ptr", g, "ptr", BNArt(l, w, h), "int", 0, "int", 0, "int", w, "int", h)
+    if BOSharp(l)                                                 ; pixel art made bigger stays sharp
+        DllCall("gdiplus\GdipSetInterpolationMode", "ptr", g, "int", 5)
+    how := BOHow(l)
+    if l.kind = "image" {
+        if how != "" && (tb := BOTinted(l.file, how))             ; recoloured (DEF. FRAME)
+            DllCall("gdiplus\GdipDrawImageRectI", "ptr", g, "ptr", tb, "int", 0, "int", 0, "int", w, "int", h)
+        else
+            BODrawPic(g, l.file, 0, 0, w, h)
+        return
+    }
+    ; bar ticks: each its own picture or drawn; in the layer's colour, or where each is along its gradient (2026-12-08)
+    stubs := BOTicks(w, h, l.div), o := how = "" || IsNumber(how) ? "" : GRParse(how), geo := IsObject(o) ? GRGeo(o, w, h) : ""
+    loop l.div - 1 {
+        tk := BOTickOf(l, A_Index)
+        c := IsObject(o) ? GRAt(o, GRSpot(geo, w * A_Index / l.div, h / 2)) : how
+        if tk.file != "" {                                        ; one picture per tick (user, 2026-11-30)
+            BOPicSize(tk.file, &iw, &ih)
+            pr := BOTickPicRect(w, h, l.div, A_Index, tk, iw, ih)
+            if c != "" && (tb := BOTinted(tk.file, c))
+                OBDrawSlice(g, tb, pr.x, pr.y, pr.w, pr.h, 0, 0, iw, ih, BOTickAlpha(tk))
+            else
+                BODrawPic(g, tk.file, pr.x, pr.y, pr.w, pr.h, BOTickAlpha(tk))
+        } else if stubs.Length >= 2 * A_Index
+            for t in [stubs[2 * A_Index - 1], stubs[2 * A_Index]] {   ; a dark tick with a copper line
+                RLChamfer(g, t.x, t.y, t.w, t.h, 0, BOFade(RL.dark, BOTickAlpha(tk)))
+                RLChamfer(g, t.x, t.y, 1, t.h, 0, BOFade(c = "" ? RL.copper : c, BOTickAlpha(tk)))
+            }
+    }
+}
+
 BODraw() {
     global BOLast
     if !BOEnabled || !(RLTOverlayNow || (BOEditing || BOKeepAny()) && RLTShownNow)
@@ -323,8 +367,15 @@ BODraw() {
             RLTFrameCovered := true
     while BOWins.Length < BOLayers.Length
         BOWins.Push(RLTOverlayNew(true))
+    barOn := BLAny("bar"), cover := barOn ? BLCoverStart() : ""
     for i, l in BOLayers {
-        r := BOPlace(l, cx, cy, cw, ch)
+        if BLIsLive(l) {                                          ; a live recolour: BarLiveRun.ahk draws it
+            if BOWins[i].shown
+                RLTOverlayHide(BOWins[i])
+            continue
+        }
+        BLExclude(BOWins[i], l.kind = "range" && barOn)
+        r := BOPlace(l, cx, cy, cw, ch, BLOff)
         bmp := RLTCanvas(Max(4, r.w), Max(4, r.h), &g, 0)
         DllCall("gdiplus\GdipSetInterpolationMode", "ptr", g, "int", 7)
         DllCall("gdiplus\GdipSetPixelOffsetMode", "ptr", g, "int", 4)
@@ -336,27 +387,9 @@ BODraw() {
                 RLTOverlayHide(BOWins[i])
             continue
         }
-        if BOSharp(l)                                             ; pixel art made bigger stays sharp
-            DllCall("gdiplus\GdipSetInterpolationMode", "ptr", g, "int", 5)
-        if (how := BOHow(l)) != "" && (tb := BOTinted(l.file, how))   ; recoloured (DEF. FRAME)
-            DllCall("gdiplus\GdipDrawImageRectI", "ptr", g, "ptr", tb, "int", 0, "int", 0, "int", r.w, "int", r.h)
-        else if l.kind = "image"
-            BODrawPic(g, l.file, 0, 0, r.w, r.h)
-        else {                                                    ; bar ticks: each its own picture or drawn
-            stubs := BOTicks(r.w, r.h, l.div)
-            loop l.div - 1 {
-                tk := BOTickOf(l, A_Index)
-                if tk.file != "" {                                ; one picture per tick (user, 2026-11-30)
-                    BOPicSize(tk.file, &iw, &ih)
-                    pr := BOTickPicRect(r.w, r.h, l.div, A_Index, tk, iw, ih)
-                    BODrawPic(g, tk.file, pr.x, pr.y, pr.w, pr.h, BOTickAlpha(tk))
-                } else if stubs.Length >= 2 * A_Index
-                    for t in [stubs[2 * A_Index - 1], stubs[2 * A_Index]] {   ; a dark tick with a copper line
-                        RLChamfer(g, t.x, t.y, t.w, t.h, 0, BOFade(RL.dark, BOTickAlpha(tk)))
-                        RLChamfer(g, t.x, t.y, 1, t.h, 0, BOFade(RL.copper, BOTickAlpha(tk)))
-                    }
-            }
-        }
+        BOPaintLayer(g, l, r.w, r.h)
+        if IsObject(cover) && l.kind != "range"                   ; what it hides of the bars being recoloured
+            BLCoverAdd(cover, bmp, r, cx, cy, cw, ch)
         editing := BOEditing && i = BOSel                         ; only the selected layer is edited
         if editing {
             RLChamfer(g, 0, 0, r.w, r.h, 0, 0x30E6AB71)
@@ -368,14 +401,9 @@ BODraw() {
         RLTOverlayClickThrough(BOWins[i], !editing)
         DllCall("gdiplus\GdipDisposeImage", "ptr", bmp)
     }
-    ; a layer higher on the list is drawn over the ones below it (user, test run 10): put each on top, the
-    ; last one first
-    loop BOLayers.Length
-        if BOWins[BOLayers.Length + 1 - A_Index].shown
-            DllCall("SetWindowPos", "ptr", BOWins[BOLayers.Length + 1 - A_Index].hwnd, "ptr", -1, "int", 0, "int", 0
-                , "int", 0, "int", 0, "uint", 0x13)
-    if BOEditing && BOSel <= BOWins.Length                        ; the edited layer on top of the others
-        DllCall("SetWindowPos", "ptr", BOWins[BOSel].hwnd, "ptr", -1, "int", 0, "int", 0, "int", 0, "int", 0, "uint", 0x13)
+    if IsObject(cover)
+        BLCoverEnd(cover)
+    BLSync(), BOStack()
     loop BOWins.Length - BOLayers.Length                          ; layers that were removed
         if BOWins[BOLayers.Length + A_Index].shown
             RLTOverlayHide(BOWins[BOLayers.Length + A_Index])
@@ -383,17 +411,38 @@ BODraw() {
     BOLast := cx "," cy "," cw "," ch "," RLTOverlayNow
 }
 
+; a layer higher on the list is drawn over the ones below it (user, test run 10): put each on top, the last one first
+BOStack() {
+    if !BOEnabled
+        return
+    Top(hwnd) => hwnd ? DllCall("SetWindowPos", "ptr", hwnd, "ptr", -1, "int", 0, "int", 0, "int", 0, "int", 0, "uint", 0x13) : 0
+    loop Min(BOLayers.Length, BOWins.Length) {
+        i := BOLayers.Length + 1 - A_Index
+        if i <= BOWins.Length
+            Top(BLIsLive(BOLayers[i]) ? BLWinOf(i) : BOWins[i].shown ? BOWins[i].hwnd : 0)
+    }
+    if BOEditing && BOSel >= 1 && BOSel <= BOWins.Length          ; the edited layer on top of the others
+        Top(BOWins[BOSel].hwnd)
+    RLTKeepPanelsOnTop()
+}
+
 ; keep the layers on the window if it moves or changes size
 BOWatch() {
     if !BOEnabled || !(RLTOverlayNow || BOKeepAny() && RLTShownNow) || BOEditing || !BOLayers.Length
         return
     BOClient(&cx, &cy, &cw, &ch)
+    if RLTOverlayNow && BLLookShift(cx, cy, cw, ch)
+        return BODraw()
     if cx "," cy "," cw "," ch "," RLTOverlayNow != BOLast
         BODraw()
 }
 
 ; ------------------------------------------------------------------ edit on screen (the selected layer)
 BOStartEditing() {
+    if BOSel >= 1 && BOSel <= BOLayers.Length && BLIsLive(BOLayers[BOSel]) {
+        ToolTip "This one sits on the game's own bar by itself. Pick another layer to move."
+        return SetTimer(() => ToolTip(), -3000)
+    }
     global BOEditing := true
     if !BOEnabled
         BOOn(), IniWrite(1, RLTINI, "Features", "BarOverlay")
@@ -409,7 +458,7 @@ BOStopEditing() {
 BOClick(wParam, lParam, msg, hwnd) {
     if hwnd = BOPanel.Hwnd || hwnd = BOPanelPic.Hwnd
         return BOPanelClick()
-    if !BOEditing || BOSel > BOWins.Length || BOSel > BOLayers.Length
+    if !BOEditing || BOSel < 1 || BOSel > BOWins.Length || BOSel > BOLayers.Length || BLIsLive(BOLayers[BOSel])
         return
     if hwnd = BOWins[BOSel].hwnd {
         SetTimer BODragLoop.Bind(BOSel), -1
@@ -421,7 +470,7 @@ BOClick(wParam, lParam, msg, hwnd) {
 BODragLoop(i) {
     l := BOLayers[i], w := BOWins[i]
     MouseGetPos &sx, &sy
-    x0 := w.x, y0 := w.y, w0 := l.w, h0 := l.h
+    x0 := w.x, y0 := w.y, w0 := l.w, h0 := l.h, moved := false
     lx := sx - x0, ly := sy - y0, grab := 0
     for k, p in MOHandlePoints(w0, h0)
         if Abs(lx - p[1]) <= 9 && Abs(ly - p[2]) <= 9
@@ -430,7 +479,11 @@ BODragLoop(i) {
     while GetKeyState("LButton", "P") {
         MouseGetPos &mx, &my
         dx := mx - sx, dy := my - sy
-        nx := x0, ny := y0, nw := w0, nh := h0
+        if !moved && !dx && !dy {                                 ; (only a click: it stays as it is)
+            Sleep 16
+            continue
+        }
+        moved := true, nx := x0, ny := y0, nw := w0, nh := h0
         if grab = 0
             nx += dx, ny += dy
         else if grab <= 4 {
@@ -451,7 +504,7 @@ BODragLoop(i) {
 }
 
 ; ------------------------------------------------------------------ CUSTOMIZE panel
-global BOPW := 488, BOPH := 300, BOPZones := Map(), BOAdding := false, BOScroll := 0
+global BOPW := 520, BOPH := 300, BOPZones := Map(), BOAdding := false, BOScroll := 0
 global BORowsTop := 116, BORowH := 38
 global BOPanel := Gui("+AlwaysOnTop -Caption +ToolWindow -DPIScale +E0x02000000", "General overlay")
 BOPanel.BackColor := "2A1F14"
@@ -542,14 +595,21 @@ BORenderPanel() {
             BOPZones["div:" i] := [x, y + 3, 70, 26], RLBox(g, x, y + 3, 70, 26, "normal")
             RLText(g, l.div " PARTS", x, y + 3, 70, 26, 11, RL.ink), x += 74
         }
-        ; image: ASSET swaps its picture; bar ticks: EDIT opens the tick editor (user, 2026-11-30)
-        BOPZones["pic:" i] := [x, y + 3, 66, 26], RLBox(g, x, y + 3, 66, 26, "normal")
-        RLText(g, l.kind = "ticks" ? "EDIT" : BOIsArt(l.file) ? "DRAW ▾" : "ASSET", x, y + 3, 66, 26, 11, RL.ink), x += 70
+        ; image: ASSET swaps its picture; bar ticks: EDIT opens the tick editor (user, 2026-11-30); range: its from - to;
+        ; lives / days: the tile's colour
+        if l.kind != "bar" {
+            BOPZones["pic:" i] := [x, y + 3, 66, 26], RLBox(g, x, y + 3, 66, 26, "normal")
+            rg := l.kind = "range" ? BLRange(l.div) : ""
+            RLText(g, l.kind = "ticks" ? "EDIT" : l.kind = "range" ? rg.a "-" rg.b " %" : l.kind = "count" ? "TILE" : l.kind = "hotbar" ? "EDIT" : l.kind = "name" ? "TEXT" : BOIsArt(l.file) ? "DRAW ▾" : "ASSET"
+                , x, y + 3, 66, 26, 11, RL.ink), x += 70
+        }
         BOPZones["op:" i] := [x, y + 3, 16, 26], RLBox(g, x, y + 3, 16, 26, "normal"), RLTOpacityIcon(g, x + 4, y + 12)
-        if l.kind = "image" {                                        ; recolour the picture (ORIGINAL = as it is)
-            x += 20, tn := l.HasProp("tint") ? l.tint : 0
+        {                                                            ; its colour (ORIGINAL = as it is)
+            x += 20, tn := l.HasProp("tint") ? l.tint : 0, ca := l.kind = "hotbar" && (hm := HBRead(l.grad)).Has("card") ? hm["card"] : ""
+            if ca is Integer                                         ; the hotbar: its cards' colour
+                tn := ca
             BOPZones["col:" i] := [x, y + 3, 26, 26], RLBox(g, x, y + 3, 26, 26, "normal")
-            if l.HasProp("grad") && IsObject(gr := GRParse(l.grad))
+            if l.HasProp("grad") && IsObject(gr := GRParse(ca is Integer || ca = "" ? l.grad : ca))
                 GRDrawStrip(g, gr, x + 6, y + 9, 14, 14)
             else if tn
                 RLChamfer(g, x + 6, y + 9, 14, 14, 0, tn)
@@ -563,6 +623,8 @@ BORenderPanel() {
         RLPixelArt(g, [".KKKKK.", "..KKK..", "...K..."], ax + 7, y + 21, 1, Map("K", RL.ink))
         BOPZones["rm:" i] := [RW - 32 - 34, y + 3, 28, 26], RLBox(g, RW - 32 - 34, y + 3, 28, 26, "normal")
         RLText(g, "✕", RW - 32 - 34, y + 3, 28, 26, 12, RL.ink)
+        if BLIsLive(l)                                                ; (nothing more for a live recolour)
+            continue
         kp := l.HasProp("keep") && l.keep                             ; ⋮ : more for this layer
         BOPZones["more:" i] := [RW - 32 - 4, y + 3, 16, 26], RLBox(g, RW - 32 - 4, y + 3, 16, 26, kp ? "selected" : "normal")
         RLPixelArt(g, ["KK", "KK", "..", "KK", "KK", "..", "KK", "KK"], RW - 32 + 3, y + 8, 1, Map("K", RL.ink))
@@ -578,9 +640,9 @@ BORenderPanel() {
         RLText(g, "Mouse wheel scrolls the list.", 20, bottom - 2, BOPW - 40, 16, 10, 0xFFC9B79C, 0)
     RLText(g, "Edit on screen: the selected layer. Drag to move, corners resize, edges stretch.", 20, bottom + 14
         , BOPW - 40, 18, 11, 0xFFC9B79C, 0)
-    RLText(g, "Bar ticks: put the box over the health, hunger or tox bar. GIFs play. Same", 20, bottom + 30
+    RLText(g, "Bar ticks and ranges: put the box over the health, hunger or tox bar. GIFs play.", 20, bottom + 30
         , BOPW - 40, 18, 11, 0xFFC9B79C, 0)
-    RLText(g, "spot at every window size.", 20, bottom + 46, BOPW - 40, 18, 11, 0xFFC9B79C, 0)
+    RLText(g, "RECOLOUR follows the game by itself (it isn't in screenshots or recordings).", 20, bottom + 46, BOPW - 40, 18, 11, 0xFFC9B79C, 0)
     RLTShow(bmp, g, BOPanelPic)
 }
 
@@ -649,6 +711,14 @@ BODoZone(z) {
         return BOScrollDrag()
     else if z = "newticks"
         BOPutOnTop(BONewTicks()), BOAdded()
+    else if z = "newrange"
+        BOPutOnTop(BLNewRange()), BOAdded()
+    else if z = "newname"
+        return RLTAsk("The name to write (in the game's letters)", "", BNAdd, , , 260)
+    else if z = "newbar" {
+        WinGetPos &wx, &wy, , , BOPanel
+        return RLTDropdown(["HEALTH BAR", "HUNGER BAR", "TOXICITY BAR", "LIVES NUMBER", "DAYS NUMBER", "HOTBAR"], wx + 20, wy + 82, 180, BOAddLive)
+    }
     else if z = "newimg" {
         if (f := BOPickImage()) != "" {
             BOPicSize(f, &iw, &ih)
@@ -675,15 +745,16 @@ BODoZone(z) {
                 MouseGetPos &mx, &my
                 items := [(kp ? "✓ " : "") "KEEP ON SCREEN", "(always shows, never fades)"]
                 if l.kind = "image"
-                    items.Push("EDIT ITS PIXELS", "DRAW ON SCREEN")
+                    items.Push("EDIT ITS PIXELS")
+                if l.kind = "image" && BOIsArt(l.file)   ; only pixel art (user, 2026-12-08)
+                    items.Push("DRAW ON SCREEN")
+                if l.kind = "name"
+                    items.Push("OUTLINE COLOUR")
                 return RLTDropdown(items, mx, my, 240, BOMore.Bind(l))
             case "col":
-                names := ["ORIGINAL", "GRADIENT…"]
-                for p in OBPalette
-                    names.Push(p[1])
-                names.Push("PICK FROM SCREEN", "CUSTOM…")
-                MouseGetPos &mx, &my
-                return RLTDropdown(names, mx, my, 180, BOTintPick.Bind(l), "")
+                if l.kind = "hotbar"
+                    return HEOpen(l)
+                return BOColorMenu(l, "tint")
             case "row":
                 if lastRow = i && A_TickCount - lastAt < DllCall("GetDoubleClickTime") {   ; double-click: rename
                     lastRow := 0
@@ -696,7 +767,7 @@ BODoZone(z) {
                 return BORowDrag(i)                  ; hold and drag the name to reorder
             case "rm":
                 BOTkPanel.Hide()                         ; the tick editor follows a layer number
-                BOLayers.RemoveAt(i), BOSel := Min(BOSel, BOLayers.Length)
+                BOLayers.RemoveAt(i), BOSel := Min(BOSel, BOLayers.Length), HERender()      ; (its editor closes)
             case "up":
                 BOTkPanel.Hide()                         ; the tick editor follows a layer number
                 BOMove(BOLayers, i, i - 1), BOSel := Max(1, i - 1)
@@ -708,6 +779,16 @@ BODoZone(z) {
             case "pic":
                 if l.kind = "ticks"
                     return BOTicksOpen(i)            ; the tick editor
+                if l.kind = "hotbar"
+                    return HEOpen(l)
+                if l.kind = "count"
+                    return BOColorMenu(l, "div")     ; the tile behind the number
+                if l.kind = "name"
+                    return RLTAsk("The name", l.file, BNSetText.Bind(l), , , 260)
+                if l.kind = "range" {
+                    rg := BLRange(l.div)
+                    return RLTAsk("Range: from - to % (like 30-50)", rg.a "-" rg.b, BLSetRange.Bind(l))
+                }
                 if BOIsArt(l.file) {                 ; drawn here: draw on, or swap it for another picture
                     MouseGetPos &mx, &my
                     return RLTDropdown(["EDIT ITS PIXELS", "DRAW ON SCREEN", "CHOOSE A PICTURE"], mx, my, 200, BOMore.Bind(l))
@@ -722,10 +803,34 @@ BODoZone(z) {
     BORenderPanel()
 }
 
-; a picture layer's ⋮ / DRAW ▾ choices
+BOAddLive(item) {
+    if item = "HOTBAR" {
+        for i, l in BOLayers
+            if l.kind = "hotbar" {                   ; one is enough: it has every slot
+                global BOSel := i
+                BORenderPanel()
+                ToolTip "The hotbar is already in the list."
+                SetTimer(() => ToolTip(), -3000)
+                return HEOpen(l)
+            }
+        if BOEditing
+            BOStopEditing()
+        return (BOPutOnTop(HBNew()), BOAdded(), BOResizePanel(), BORenderPanel(), HEOpen(BOLayers[1]))
+    }
+    for p in [["HEALTH", "bar", "health"], ["HUNGER", "bar", "hunger"], ["TOX", "bar", "tox"], ["LIVES", "count", "lives"], ["DAYS", "count", "days"]]
+        if InStr(item, p[1]) = 1 {
+            if BOEditing
+                BOStopEditing()
+            BOPutOnTop(BLNew(p[2], p[3])), BOAdded(), BOResizePanel(), BORenderPanel()
+        }
+}
+
+; a layer's ⋮ / DRAW ▾ choices
 BOMore(l, item) {
     if InStr(item, "KEEP")
         l.keep := !(l.HasProp("keep") && l.keep)
+    else if item = "OUTLINE COLOUR"
+        return BOColorMenu(l, "div")
     else if item = "EDIT ITS PIXELS"
         return BOPixelEdit(l)
     else if item = "DRAW ON SCREEN"
@@ -735,6 +840,32 @@ BOMore(l, item) {
     else
         return
     BOSave(), BODraw(), BORenderPanel()
+}
+
+; the colour list for a layer: which = "tint" (its colour), "div" (a counter's tile, a name's outline; no gradient there)
+BOColorMenu(l, which) {
+    names := which = "tint" ? ["ORIGINAL", "GRADIENT…"] : ["ORIGINAL"]
+    for p in OBPalette
+        names.Push(p[1])
+    names.Push("PICK FROM SCREEN", "CUSTOM…")
+    MouseGetPos &mx, &my
+    RLTDropdown(names, mx, my, 180, which = "tint" ? BOTintPick.Bind(l) : BOTilePick.Bind(l), "")
+}
+BOTilePick(l, item) {
+    Put(c) => (l.div := c, BOSave(), BODraw(), BORenderPanel())
+    if item = "PICK FROM SCREEN"
+        return OBScreenPick(Put)
+    if item = "CUSTOM…" {
+        BOPanel.Opt("+OwnDialogs")
+        if c := OBAskColor(l.div ? l.div : l.kind = "name" ? 0xFF423529 : 0xFFFFF3E2)
+            Put(c)
+        return
+    }
+    if item = "ORIGINAL"
+        return Put(0)
+    for p in OBPalette
+        if p[1] = item
+            return Put(p[2])
 }
 
 BOTintPick(l, item) {
@@ -808,8 +939,8 @@ BOPickImage() {
 global BOAddMenu := Gui("+AlwaysOnTop -Caption +ToolWindow -DPIScale +Owner" BOPanel.Hwnd, "Add assets")
 BOAddMenu.BackColor := "2A1F14"
 BOAddMenu.MarginX := 0, BOAddMenu.MarginY := 0
-global BOAddMenuPic := BOAddMenu.AddPicture("x0 y0 w140 h240 +0xE")
-global BOAddMenuItems := [["newimg", "IMAGE"], ["newticks", "BAR TICKS"], ["newframe", "DEF. FRAME"], ["newpixel", "PIXEL ART"]]
+global BOAddMenuPic := BOAddMenu.AddPicture("x0 y0 w140 h300 +0xE")
+global BOAddMenuItems := [["newimg", "IMAGE"], ["newticks", "BAR TICKS"], ["newrange", "BAR RANGE"], ["newbar", "RECOLOUR ▾"], ["newname", "NAME"], ["newframe", "DEF. FRAME"], ["newpixel", "PIXEL ART"]]
 
 BOAddMenuShow() {
     WinGetPos &px, &py, , , BOPanel

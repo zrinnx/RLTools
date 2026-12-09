@@ -15,7 +15,7 @@ SendMode "Event"
 SetKeyDelay 40, 40
 SetMouseDelay 15
 
-global RLTVersion := "0.2.6"
+global RLTVersion := "0.2.7"
 ; --preview never shows an error box (it runs while the user plays): the error goes to a file and stdout, then it quits
 if A_Args.Length && A_Args[1] = "--preview"
     OnError((e, *) => (FileAppend("PREVIEW ERROR " e.Message " " e.Extra " (" e.What ", line " e.Line " in " e.File ")`n"
@@ -23,6 +23,7 @@ if A_Args.Length && A_Args[1] = "--preview"
 global RLTStayOnTop := []                           ; windows of ours that overlays never slide over
 global RLTPreviewFile := ""                           ; set only by --preview (see RLTPreview)
 global RLTINI := A_ScriptDir "\settings.ini"          ; RLTools' own settings (features have their own)
+global RLTFresh := !FileExist(RLTINI)                 ; the very first start (an update keeps settings.ini)
 #Include %A_LineFile%\..\core\RLStyle.ahk
 global GdipToken := RLGdipStart()
 #Include %A_LineFile%\..\features\Presets\Presets.ahk
@@ -32,6 +33,8 @@ global RLFontName := RLFontInit(A_ScriptDir "\core\fonts")      ; bundled Source
 ; ------------------------------ Features ------------------------------------
 global RLTShownNow := true                            ; false while Roblox isn't the active window
 global RLTFrameCovered := false                     ; a General Overlay picture is over the health frame's middle
+global RLTFade := IniRead(RLTINI, "RLTools", "FadeSpeed", 0)
+RLTFade := RLTFade = 1 || RLTFade = 2 ? Integer(RLTFade) : 0
 global RLTOverlayNow := true                          ; in-game overlays: RLTShownNow and the game's Menu button shows
 global RLTHideOutOfGame := IniRead(RLTINI, "RLTools", "HideOutOfGame", 1) = 1
 global RLTInGameMiss := 0
@@ -77,12 +80,17 @@ for name, h in RLTHotkeyFns
 global RLTCapturing := ""                                  ; hotkey row waiting for a key press
 ; Settings > Options rows: on/off settings that belong to a feature
 global RLTOptions := Map("GAAutoEnter", {label: "Gate Autofill: press Enter after filling", get: GAGetAutoEnter, set: GASetAutoEnter}
-    , "GASlash", {label: "Gate: press / by itself when the Gate box opens", get: GAGetSlash, set: GASetSlash
-        , note: ["Needs Gate Autofill's SET UP once (Gate Autofill itself can be off).", "It waits until you let go of the movement keys and the mouse."]}
+    , "GASlash", {label: "Gate: press / by itself", get: GAGetSlash, set: GASetSlash
+        , mode: {get: GAGetSpeed, set: GASetSpeed, names: ["NORMAL", "FAST", "INSTANT"]}
+        , note: ["Needs Gate Autofill's SET UP once (Gate Autofill itself can be off).", "NORMAL and FAST wait until you let go of the movement keys and the mouse.", "INSTANT lets go of the movement keys for you (the most CPU)."]}
     , "GATypeIt", {label: "Gate Autofill: type the name (not paste)", get: GAGetTypeIt, set: GASetTypeIt}
     , "CDMatchFrame", {label: "Cd indicators: same colour as the General Overlay's DEF. FRAME", get: CDGetMatch, set: CDSetMatch}
     , "ExternalOnlyRoblox", {label: "EXTERNAL macros only work while Roblox is active", get: EXGetOnlyRoblox, set: EXSetOnlyRoblox}
     , "HideOutOfGame", {label: "Hide overlays out of game (no Menu or health bar)", get: RLTGetHideOutOfGame, set: RLTSetHideOutOfGame}
+    , "HotbarSpeed", {label: "General Overlay: hotbar recolour speed", mode: {get: BLGetSpeed, set: BLSetSpeed, names: ["NORMAL", "FAST", "ULTRA"]}
+        , note: ["How fast the recoloured hotbar follows the game.", "ULTRA: at every screen frame (the most CPU)."]}
+    , "FadeSpeed", {label: "General Overlay: fade back speed", mode: {get: RLTGetFade, set: RLTSetFade, names: ["NORMAL", "FAST", "ULTRA"]}
+        , note: ["How fast the General Overlay is bright again when you close the inventory.", "FAST and ULTRA use more CPU, only while it's faded."]}
     , "SelectionWatching", {label: "Selection Watching", get: SWGetOn, set: SWSetOn, mode: {get: SWGetSpeed, set: SWSetSpeed}
         , note: ["Off disables the potion cooldown. The spell mana overlay then only counts", "spells in hotbar slots (the keys you press). On costs a little speed (fine on most PCs).", "HIGH spots a newly selected spell faster and retries until it's found (a bit more CPU).", "ULTRA: nearly instant, for dynamic ranges (the most CPU)."]}
     , "AutoUpdate", {label: "Auto-update: check online at start, ask before updating", get: UPGetAuto, set: UPSetAuto
@@ -185,6 +193,8 @@ RLTRenderBtn()
 ; RLTools.ahk --preview <dir>: draw the button and every menu tab to PNGs, then quit (for checking the look)
 if A_Args.Length && A_Args[1] = "--preview"
     RLTPreview(A_Args.Length > 1 ? A_Args[2] : A_Temp), ExitApp()
+if RLTFresh                                          ; a fresh install starts with the tutorial open (user, 2026-12-08)
+    SetTimer () => HLStart(1), -500
 return
 
 RLTPreview(dir) {
@@ -522,13 +532,30 @@ RLTSetHideOutOfGame(on) {
     IniWrite on ? 1 : 0, RLTINI, "RLTools", "HideOutOfGame"
 }
 
+; SETTINGS > OPTIONS: how often it looks whether the health bar is back while the overlays are faded (user, 2026-12-08):
+; 0 NORMAL (with RLTVisCheck only), 1 FAST, 2 ULTRA
+RLTGetFade() => RLTFade
+RLTSetFade(n) {
+    global RLTFade := Mod(n, 3)
+    IniWrite RLTFade, RLTINI, "RLTools", "FadeSpeed"
+}
+RLTFadeTick() {
+    if !RLTOverlayDim || !RLTFade || !RLTOverlayNow
+        return SetTimer(RLTFadeTick, 0)
+    if SABusy() || RLTInventorySeen() || !RLTHealthBarSeen()
+        return
+    RLTOverlaySetDim(false), SetTimer(RLTFadeTick, 0)
+    BLSync()                                         ; the live recolours too, at once
+}
+
 RLTInGame() {
     global RLTInGameMiss
     if !RLTHideOutOfGame
         return true
-    menu := RLTMenuButtonSeen(), health := RLTHealthBarSeen()
-    RLTOverlaySetDim(menu && !health)                ; no health bar (e.g. a menu over it): 20 % (user, 2026-11-30)
-    if menu || health {
+    inv := RLTInventorySeen(), menu := RLTMenuButtonSeen(), health := !inv && RLTHealthBarSeen()
+    RLTOverlaySetDim(inv || menu && !health)         ; the inventory is open, or no health bar (a menu over it): 20 % (user, 2026-11-30)
+    SetTimer RLTFadeTick, RLTOverlayDim && RLTFade ? [50, 15][RLTFade] : 0
+    if inv || menu || health {
         RLTInGameMiss := 0
         return true
     }
@@ -552,6 +579,18 @@ RLTHealthBarSeen() {
             return false
         b := RLTHealthLookBox(wx, wy, ww, wh)
         return RLTHealthFrameIn(RLTGrab(b.x, b.y, b.w, b.h), 1)
+    }
+    return false
+}
+
+; the open inventory's frame (core/HealthBar.ahk)
+RLTInventorySeen() {
+    try {
+        WinGetClientPos &wx, &wy, &ww, &wh, "ahk_group Roblox"
+        if ww < 640 || wh < 100
+            return false
+        b := RLTInvFrameBox(wx, wy, ww, wh)
+        return RLTInvFrameIn(RLTGrab(b.x, b.y, b.w, b.h))
     }
     return false
 }
@@ -584,7 +623,7 @@ RLTResetPositions() {
 
 ; the tray item activates the menu, so it stays visible even if Roblox isn't open
 ; ------------------------------ panels: kept open while tabbed out; Esc closes the active one -----------
-RLTPanels() => [RLTMenu, MOPanel, BOPanel, BOTkPanel, SWPicker, OBEd, OBPx, TRPanel, KCPanel, ECWin, ACPanel, IHPanel, GRWin, SDWin, HLWin]
+RLTPanels() => [RLTMenu, MOPanel, BOPanel, BOTkPanel, HEWin, SWPicker, OBEd, OBPx, TRPanel, KCPanel, ECWin, ACPanel, IHPanel, GRWin, SDWin, HLWin, HPWin]
 
 ; the visible panels (plus the ask box / dropdown when withAsk), front one first (test run 12: a panel still
 ; opened under another sometimes; coming back from a tab-out re-showed them in list order)
@@ -641,7 +680,7 @@ RLTPosNames() {
     if !IsObject(m) {
         m := Map()
         for p in [[MOPanel, "ManaCustomize"], [BOPanel, "GeneralOverlay"], [SWPicker, "Picker"], [TRPanel, "Training"]
-                , [KCPanel, "KillCounter"], [OBEd, "Builder"], [OBPx, "PixelEditor"], [IHPanel, "InvHighlight"], [GRWin, "Gradient"], [SDWin, "ScreenDraw"], [HLWin, "Tutorial"]]
+                , [KCPanel, "KillCounter"], [OBEd, "Builder"], [OBPx, "PixelEditor"], [IHPanel, "InvHighlight"], [GRWin, "Gradient"], [SDWin, "ScreenDraw"], [HEWin, "HotbarEditor"], [HLWin, "Tutorial"], [HPWin, "Help"]]
             if IsObject(p[1])
                 m[p[1].Hwnd] := p[2]
     }
@@ -1066,15 +1105,18 @@ RLTOptionRow(g, y, name, o) {
     RLText(g, o.label, 30, y, 380, 48, 15, RL.ink, 0)
     for i, line in note
         RLText(g, line, 30, y + 34 + 16 * (i - 1), RLTW - 60, 18, 11, RL.sub, 0)
-    z := "opt:" name, on := o.get.Call(), sx := RLTW - 32 - 84
-    RLTZones[z] := [sx, y + 10, 72, 28]
-    RLBox(g, sx, y + 10, 72, 28, RLTHz = z ? "hover" : on ? "selected" : "normal")
-    RLText(g, on ? "ON" : "OFF", sx, y + 10, 72, 28, 13, on ? RL.green : RL.ink)
+    sx := RLTW - 32 - 84
+    if o.HasProp("get") {                            ; (a speed alone has no switch)
+        z := "opt:" name, on := o.get.Call()
+        RLTZones[z] := [sx, y + 10, 72, 28]
+        RLBox(g, sx, y + 10, 72, 28, RLTHz = z ? "hover" : on ? "selected" : "normal")
+        RLText(g, on ? "ON" : "OFF", sx, y + 10, 72, 28, 13, on ? RL.green : RL.ink)
+    }
     if o.HasProp("mode") {                           ; LOW / HIGH / ULTRA: one button that cycles, menu colour (user)
-        zm := "optm:" name, lv := o.mode.get.Call(), mx := sx - 84
+        zm := "optm:" name, lv := o.mode.get.Call(), mx := o.HasProp("get") ? sx - 84 : sx
         RLTZones[zm] := [mx, y + 10, 72, 28]
         RLBox(g, mx, y + 10, 72, 28, RLTHz = zm ? "hover" : "normal")
-        RLText(g, ["LOW", "HIGH", "ULTRA"][lv + 1], mx, y + 10, 72, 28, 13, RL.ink)
+        RLText(g, (o.mode.HasProp("names") ? o.mode.names : ["LOW", "HIGH", "ULTRA"])[lv + 1], mx, y + 10, 72, 28, 13, RL.ink)
     }
     return h + 8
 }

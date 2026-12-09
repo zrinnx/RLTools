@@ -56,6 +56,17 @@ PRSave(kind, name) {
     PRSetActive(kind, name)
 }
 
+; before an export: what you have right now goes into the open preset (user, 2026-12-08: an export held what was saved
+; last, so newer settings were missing). A global profile's mana / general presets too, made if they're gone.
+PRSaveOpen(kind) {
+    if kind = "global"
+        for k in ["mana", "general"]
+            if (nm := PRActive(k)) != "" && !PRIsDefault(k, nm)
+                PRSave(k, nm)
+    if (nm := PRActive(kind)) != "" && !PRIsDefault(kind, nm)
+        PRSave(kind, nm)
+}
+
 ; one section of settings.ini into the open preset (e.g. the Kill Counter's counts; user, 2026-12-01). Not into
 ; Default (it can't be saved over). Returns whether it saved.
 PRSaveSection(kind, sec) {
@@ -71,11 +82,11 @@ PRSaveSection(kind, sec) {
 }
 
 ; load = remember it, restart; the restart puts it in before anything reads settings.ini
-PRLoad(kind, name) {
+PRLoad(kind, name, saveOpen := true) {
     if !FileExist(PRFile(kind, name)) && !PRIsDefault(kind, name)
         return
     ; the open preset keeps what you changed in it (user, test run 11: save before switching)
-    if (cur := PRActive(kind)) != "" && !PRIsDefault(kind, cur) && FileExist(PRFile(kind, cur))
+    if saveOpen && (cur := PRActive(kind)) != "" && !PRIsDefault(kind, cur) && FileExist(PRFile(kind, cur))
         PRSave(kind, cur)
     try FileDelete PRDir "\_load.txt"
     DirCreate PRDir
@@ -200,7 +211,7 @@ PRRender(g, y) {
             RLText(g, b[2], x, y, b[3], 28, 12, RL.ink), x += b[3] + 6
         }
         if kind = "global"
-            RLText(g, "EXPORT includes its presets + macros.", x + 4, y, RLTW - x - 30, 28, 11, RL.disText, 0)
+            RLText(g, "EXPORT saves first, then packs it all.", x + 4, y, RLTW - x - 30, 28, 11, RL.disText, 0)
         y += 40
         if kind = "global" && PRSnapsOpen {           ; the snaps you have: only these show in the spell ranges
             RLText(g, "SNAPS YOU HAVE (only these show in the spell ranges; all lit = all):", 24, y, RLTW - 48, 18, 11, RL.gold, 0)
@@ -261,8 +272,9 @@ PRZone(z, px := "", py := "") {
                 return PRTip("Save one first, then export it.")
             if (f := FileSelect("S16", A_Desktop "\" cur ".zip", "Export " cur " (with its pictures)", "RLTools " PRNoun(kind) " (*.zip)")) != "" {
                 f := RegExMatch(f, "i)\.zip$") ? f : f ".zip"
+                PRSaveOpen(kind)
                 PRTip(PRExportZip(PRFile(kind, cur), f, kind) ? "Exported " cur (kind = "global"
-                    ? " with its pictures, its mana / general presets and its moved-in macros." : " with its pictures.") : "Export failed.")
+                    ? " with its pictures, its mana / general presets, its inventory items and its moved-in macros." : " with its pictures.") : "Export failed.")
             }
         case "imp":
             if (f := FileSelect(1, A_Desktop, "Import a " PRNoun(kind), "RLTools " PRNoun(kind) " (*.zip; *.ini)")) != "" {
@@ -274,9 +286,10 @@ PRZone(z, px := "", py := "") {
                     return PRTip("That isn't a " PRNoun(kind) " (export it from this row).")
                 DirCreate PRDir "\" kind
                 nm := PRSafeName(RegExReplace(f, "i)^.*\\|\.ini$"))
-                nm := PRUniqueName(nm = "" ? "Imported" : nm, PRList(kind))
-                FileCopy f, PRFile(kind, nm)
-                PRTip("Imported as " nm ". Pick it in the list to load it.")
+                if (nm := PRImportName(kind, nm)) = ""
+                    return
+                FileCopy f, PRFile(kind, nm), 1
+                PRImported(kind, nm)
             }
         case "edit":
             global PRSnapsOpen := !PRSnapsOpen
@@ -329,6 +342,12 @@ PRExportZip(src, zip, kind := "") {
                 FileAppend Pics(FileRead(PRFile(k[1], nm), "UTF-16")), tmp "\" k[1] "\" nm ".ini", "UTF-16"
             }
         }
+        for it in IHParse(PRSecOf(src, "InvHighlight"))      ; Inventory Highlighting finds items by their pictures
+            for pf in [it.name ".png", it.name ".card.png"]
+                if FileExist(IHDir "\" pf) {
+                    DirCreate tmp "\inventory"
+                    try FileCopy IHDir "\" pf, tmp "\inventory\", 1
+                }
         for line in StrSplit(PRSecOf(src, "ExternalOn"), "`n", "`r")
             if (kv := StrSplit(line, "=", , 2)).Length = 2 && EXInside(kv[2]) && FileExist(EXResolve(kv[2], EXDir)) {
                 DirCreate tmp "\macros"
@@ -343,6 +362,31 @@ PRExportZip(src, zip, kind := "") {
     return FileExist(zip) != ""
 }
 
+; the name an import goes under. One you already have: asks (user, 2026-12-08) whether to replace it or keep both (the
+; import becomes "name (2)"). "" = cancelled.
+PRImportName(kind, name) {
+    if name = "" || PRIsDefault(kind, name)
+        return PRUniqueName(name = "" ? "Imported" : name, PRList(kind))
+    if !FileExist(PRFile(kind, name))
+        return name
+    return PRAskSame(kind, name, true)
+}
+; Yes = name, No = a free name, Cancel = ""
+PRAskSame(kind, name, cancel := false) {
+    two := PRUniqueName(name, PRList(kind))
+    a := MsgBox("You already have a " PRNoun(kind) " called " name ".`n`nYes: replace it with the imported one`nNo: keep both, the imported one becomes " two
+        . (cancel ? "`nCancel: don't import" : ""), "Replace " name "?", (cancel ? "YesNoCancel" : "YesNo") " Icon? 0x40000")
+    return a = "Yes" ? name : a = "No" ? two : ""
+}
+; it's in. If it replaced the open one it's loaded right away: what's open now would be saved over it otherwise
+PRImported(kind, nm, more := "") {
+    if PRActive(kind) = nm {
+        PRTip("Replaced " nm more ". Loading it...")
+        return SetTimer(() => PRLoad(kind, nm, false), -900)
+    }
+    PRTip("Imported as " nm more ". Pick it in the list to load it.")
+}
+
 PRSecOf(file, sec) {
     try return IniRead(file, sec)
     return ""
@@ -353,8 +397,10 @@ PRSecOf(file, sec) {
 ; (same name and different: asks before replacing; No = imported beside it under a new name)
 PRImportZip(kind, zip) {
     nm := PRSafeName(RegExReplace(zip, "i)^.*\\|\.zip$"))
-    nm := PRUniqueName(nm = "" ? "Imported" : nm, PRList(kind))
-    dest := PRDir "\" kind "-pictures\" nm
+    dest := PRDir "\" kind "-pictures\" (nm = "" ? "Imported" : nm), n := 2
+    base := dest
+    while DirExist(dest)                             ; a folder of its own: another preset may use the old pictures
+        dest := base " (" n++ ")"
     DirCreate dest
     RunWait '"' A_WinDir '\System32\tar.exe" -x -f "' zip '" -C "' dest '"', , "Hide"
     text := ""
@@ -362,6 +408,10 @@ PRImportZip(kind, zip) {
     if !InStr(SubStr(text, 1, 200), "RLTools preset (" kind ")") {
         try DirDelete dest, 1
         return PRTip("That isn't a " PRNoun(kind) " (export it from a " PRNoun(kind) " row).")
+    }
+    if (nm := PRImportName(kind, nm)) = "" {
+        try DirDelete dest, 1
+        return
     }
     try FileDelete dest "\preset.ini"
     added := []
@@ -376,6 +426,20 @@ PRImportZip(kind, zip) {
                     text := RegExReplace(text, "m)^" k[2] "=\Q" sn "\E(?=\r?$)", k[2] "=" final)
                 try FileDelete A_LoopFileFullPath
             }
+        ; made by an older RLTools: the profile names a preset that isn't in the .zip. Its settings are in the profile.
+        for k in [["mana", "Mana", "ManaOverlay"], ["general", "General", "BarOverlay"]] {
+            sn := PRNamed(text, k[2])
+            if sn != "" && sn = PRSafeName(sn) && !PRIsDefault(k[1], sn) && !FileExist(PRFile(k[1], sn)) && (body := PRSection(text, k[3])) != "" {
+                sub := "; RLTools preset (" k[1] "): " sn "`r`n[" k[3] "]`r`n" StrReplace(body, "%PRESET%\", dest "\") "`r`n"
+                if PRPutPreset(k[1], sn, sub) != ""
+                    added.Push(sn)
+            }
+        }
+        loop files dest "\inventory\*.png" {                ; items you taught yourself stay yours
+            DirCreate IHDir
+            try FileCopy A_LoopFileFullPath, IHDir "\", 0
+        }
+        try DirDelete dest "\inventory", 1
         list := EXList(), changed := false
         loop files dest "\macros\*.ahk" {
             st := PRPutMacro(A_LoopFileFullPath)
@@ -389,8 +453,9 @@ PRImportZip(kind, zip) {
         try DirDelete dest "\macros", 1
     }
     DirCreate PRDir "\" kind
+    try FileDelete PRFile(kind, nm)
     FileAppend StrReplace(text, "%PRESET%\", dest "\"), PRFile(kind, nm), "UTF-16"
-    PRTip("Imported as " nm (added.Length ? " (and its presets: " PRJoin(added) ")" : "") ". Pick it in the list to load it.")
+    PRImported(kind, nm, added.Length ? " (and its presets: " PRJoin(added) ")" : "")
 }
 
 PRJoin(a) {
@@ -411,9 +476,9 @@ PRPutPreset(kind, name, text) {
     if FileExist(f) {
         if FileRead(f, "UTF-16") == text
             return name
-        if MsgBox("You already have a " PRNoun(kind) " called " name ".`nReplace it with the imported one?`n`n(No keeps yours and adds the imported one under a new name.)"
-            , "RLTools import", "YesNo Icon? 0x40000") != "Yes"
-            name := PRUniqueName(name, PRList(kind)), f := PRFile(kind, name)
+        if (new := PRAskSame(kind, name)) = name && PRActive(kind) = name
+            PRSetActive(kind, "")                    ; replaced the open one: what's open now must not be saved over it
+        name := new, f := PRFile(kind, name)
         try FileDelete f
     }
     FileAppend text, f, "UTF-16"

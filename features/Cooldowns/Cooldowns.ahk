@@ -296,15 +296,32 @@ CDExtra(action) {
 CDStartMoving() {
     global CDMoving := true
     SetTimer CDTick, 0
-    c := CDList[1]
-    CDDrawAt(c, 1, c.secs)                            ; draw it once where it is now, then let it be dragged
-    RLTOverlayClickThrough(c.ov, false)
-    ToolTip "Drag the cooldown box where you want it, then click DONE in the menu."
+    for slot, c in CDList {                           ; draw them once where they are now, then let them be dragged
+        CDDrawAt(c, slot, c.secs)
+        RLTOverlayClickThrough(c.ov, false)
+    }
+    SetTimer CDFollow, 15
+    ToolTip "Drag the cooldowns where you want them, then click DONE in the menu."
     SetTimer () => ToolTip(), -3000
+}
+
+; while moving: the others keep their place beside the one being dragged (user, 2026-12-08: the potion one stayed)
+global CDLead := 1
+CDFollow() {
+    if !CDMoving
+        return SetTimer(CDFollow, 0)
+    try {
+        WinGetPos &x, &y, , , CDList[CDLead].ov.hwnd
+        for slot, c in CDList
+            if slot != CDLead
+                DllCall("SetWindowPos", "ptr", c.ov.hwnd, "ptr", 0, "int", Round(x + (CDLead - slot) * (CDW + 4) * CDK), "int", y
+                    , "int", 0, "int", 0, "uint", 0x15)      ; no size, no order, no focus
+    }
 }
 
 CDStopMoving() {
     global CDMoving := false, CDDX, CDDY
+    CDMoving := true, CDFollow(), CDMoving := false
     c := CDList[1]
     try {
         WinGetPos &x, &y, , , c.ov.hwnd
@@ -323,8 +340,10 @@ CDStopMoving() {
 CDClick(wParam, lParam, msg, hwnd) {
     if !CDMoving
         return
-    for c in CDList
+    global CDLead
+    for slot, c in CDList
         if hwnd = c.ov.hwnd {
+            CDLead := slot
             PostMessage 0xA1, 2, , , hwnd
             return 0
         }

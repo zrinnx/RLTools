@@ -1,11 +1,12 @@
 ; ============================================================================
-;  Help - the ? button next to the menu's RLTOOLS title (user, 2026-12-06): HELP opens HELP.txt, TUTORIAL is a
+;  Help - the ? button next to the menu's RLTOOLS title (user, 2026-12-06): HELP is HELP.txt in a window (HelpPanel.ahk), TUTORIAL is a
 ;  small window beside the menu that goes through setting everything up (the steps: HelpLogic.ahk).
 ;  Each step switches the menu to its tab, scrolls to its row and outlines it there (HLMark), and has buttons that
 ;  turn the feature on and run its setup. SKIP goes on to the next section, END TUTORIAL stops it, the ✕ closes it
 ;  and keeps the place ([Tutorial] Step in settings.ini, not in presets).
 ; ============================================================================
 #Include %A_LineFile%\..\HelpLogic.ahk
+#Include %A_LineFile%\..\HelpPanel.ahk
 
 global HLW := 400, HLH := 476, HLZones := Map(), HLHz := "", HLAt := 1, HLSpot := "", HLState := ""
 global HLHeld := 0                                   ; hidden for a box setup: 1 while boxing, then counts up
@@ -25,20 +26,9 @@ HLAsk() {
 }
 HLPick(item) {
     if item = "HELP"
-        return HLText()
+        return HPOpen()
     HLStart(InStr(item, "CONTINUE") ? HLSaved() : 1)
 }
-HLText() {
-    f := A_ScriptDir "\HELP.txt"
-    if !FileExist(f) {
-        MsgBox "HELP.txt is missing from the RLTools folder. UPDATE puts it back.", "RLTools", "Icon! 0x40000"
-        return
-    }
-    try Run '"' f '"'
-    catch
-        try Run 'notepad.exe "' f '"'
-}
-
 HLStart(n) {
     global HLHeld := 0
     if !RLTMenuOpen()
@@ -177,7 +167,7 @@ HLRender() {
     RLChamfer(g, 18, 42, HLW - 36, 4, 0, 0x40E6AB71)                        ; how far you are
     RLChamfer(g, 18, 42, (HLW - 36) * HLAt // HLSteps.Length, 4, 0, RL.copper)
     RLTextFit(g, s.title, 18, 54, HLW - 36, 28, 18, RL.fill, 0, 13)
-    OBWrapText(g, s.text, 18, 88, HLW - 34, 258, 14, 0xFFE8D9C0)
+    OBWrapText(g, s.text, 18, 88, HLW - 34, 262, 14, 0xFFE8D9C0)
     Btn(z, label, x, y, w, h, kind := "normal", size := 12) {
         HLZones[z] := [x, y, w, h]
         RLBox(g, x, y, w, h, HLHz = z ? "hover" : kind)

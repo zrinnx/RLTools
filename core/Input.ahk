@@ -10,6 +10,7 @@
 global RLTTyping := false
 global RLTBound := Map()               ; name -> {key, fn}
 global RLTSuspended := false           ; F1 (Settings > Hotkeys): pauses Backwards Run and Gate Autofill
+global RLTTypingFns := []              ; called with true / false when typing starts / ends
 global RLTSlashFns := []               ; called when "/" is pressed in Roblox (Gate Autofill listens)
 
 RLTRobloxActive() => WinActive("ahk_group Roblox")
@@ -33,7 +34,12 @@ RLTSlash(*) {
 }
 
 RLTSetTyping(on) {
-    global RLTTyping := on
+    global RLTTyping
+    if RLTTyping = on
+        return
+    RLTTyping := on
+    for fn in RLTTypingFns
+        fn.Call(on)
 }
 
 ; (re)binds a named hotkey to fn; the key comes from [Hotkeys] name. "" = not set.

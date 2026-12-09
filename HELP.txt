@@ -1,8 +1,8 @@
 RLTOOLS HELP
 ============
 
-How every part of RLTools works. Press Ctrl+F and type a name to jump to it.
-For a guided walk-through instead: click ? next to the RLTOOLS title, then TUTORIAL.
+How every part of RLTools works. In RLTools: click ? next to the RLTOOLS title, then HELP, to read this in a window.
+For a guided walk-through instead: click ? next to the RLTOOLS title, then TUTORIAL (it opens by itself the first time).
 
   1. Getting started
   2. Teaching (F1 and drag a box)
@@ -12,7 +12,7 @@ For a guided walk-through instead: click ? next to the RLTOOLS title, then TUTOR
   5. SETTINGS: hotkeys and options
   6. EXTERNAL: your own macros
   7. PRESETS
-  8. Updating, backups, moving to another PC
+  8. Updates and backups, moving to another PC
   9. Common problems
 
 
@@ -62,18 +62,20 @@ MENU MACRO
 GATE AUTOFILL  (Gaia only)
   Type a short name in the Gate box and it fills in the whole one.
   Set up:  SET UP, cast Gate so its box shows, F1, box the white "Gate" title.
+           Do this once in a dark place. After that it also works in white places.
   Use:     cast Gate, press / and type the short name:
-             d1-d5 desert      t1-t7 tundra    f1-f5 forest    df1-df5 deepforest
-             s1-s4 shore       c1-c9 canyon    sk or sky = skycastle
-             sn = snail        si = sigil      co = counts
+  - d1-d5 = desert, t1-t7 = tundra, f1-f5 = forest, df1-df5 = deepforest
+  - s1-s4 = shore, c1-c9 = canyon
+  - sk or sky = skycastle, sn = snail, si = sigil, co = counts
   AFTER TEXT (on its row) adds your own text after every name it fills in.
-  Options (SETTINGS > OPTIONS): press / by itself when the Gate box opens, press Enter after filling, type the
-  name instead of pasting it.
+  Options (SETTINGS > OPTIONS): press / by itself when the Gate box opens (NORMAL, FAST or INSTANT), press Enter
+  after filling, type the name instead of pasting it.
   Your own short names: edit features\GateAutofill\gates.ini in Notepad, then restart RLTools. An update can
   replace that file, so keep a copy of what you add.
 
 BACKWARDS RUN
-  Double-tap S and keep it held to run backwards or block run. Let go of S to stop. One S is a normal S.
+  Double-tap S and keep it held to run backwards or block run. Let go of S or press W to stop. One S is a
+  normal S.
   The Suspend key (F1 at first) pauses it, and Gate Autofill with it. Press it again to carry on.
 
 CD INDICATORS
@@ -81,13 +83,15 @@ CD INDICATORS
   The dash (Q) works by itself.
   POTIONS  teach the potions you use: pick one, press its hotbar key so its slot turns cream, F1, box that cream
            slot. The list has a button to set up the hotbar first. Needs Selection Watching ON (SETTINGS).
-  MOVE     drag the icons somewhere else, then DONE.    RESET  puts them back.
+  MOVE     drag the icons somewhere else, then DONE.
+  RESET    puts them back.
   They take the colour of the General Overlay's DEF. FRAME (SETTINGS > OPTIONS can turn that off).
 
 AUTOCLICKER
   Turning it on shows a small mouse button on screen: bright = clicking, dark = not. Click it, or press the
   toggle key, to switch. Drag it to move it.
-  SETTINGS:  TOGGLE KEY  a keyboard key or a mouse button. It has none until you pick one.
+  SETTINGS:
+             TOGGLE KEY  a keyboard key or a mouse button. It has none until you pick one.
              MODE        HOLD TO CLICK clicks only while you hold the mouse button. ALWAYS clicks on its own.
              BUTTON      which mouse button it clicks.
              CPS         the lowest and highest clicks per second. Each click picks a speed in between.
@@ -96,8 +100,8 @@ AUTOCLICKER
 
 SUBCLASS AUTOMATION
   Brews potions (Alchemist) or forges weapons (Blacksmith) for you, in its own window.
-  The eye on that window:  click = hide or show it.  Right-click = switch between ALCHEMIST and BLACKSMITH, or
-  put the eye on the side or on top.
+  The eye on that window: click it to hide or show the window. Right-click it to switch between ALCHEMIST and
+  BLACKSMITH, or to put the eye on the side or on top.
 
   Set up (once per place you stand):
     1. Stand at the cauldron or anvil. Don't move yourself or the camera afterwards.
@@ -111,14 +115,16 @@ SUBCLASS AUTOMATION
 
   Use:
     Amount and MAKE    makes that many. F8 stops.
-    Ingredients /      UPDATE counts what you have. If an amount shows ?, click it and type the real number: it
-    Ingots             learns the digits.
-    Bulk               (top of the dropdown) a list, one "Name, Amount" on each line.
+    Ingredients        (Ingots for Blacksmith) UPDATE counts what you have. Click any of them to type how many you
+                       really have (green); it stays until the next UPDATE.
+    Bulk               (top of the dropdown) a list, one "Name, Amount" on each line. On the CONFIRM
+                       screen, click an amount to change it.
     Silver             (Blacksmith) works out which weapons make the most silver from your bars. MAX uses
                        everything; or type how much silver you want and click PLAN.
     Beaker tab         (Alchemist) turn it on if each of your brews makes 2 potions.
     Anvil tab          (Blacksmith) your smith skill, for the right selling prices.
     Click ms           the wait after each click. Raise it if the game misses clicks.
+    Double ms          extra wait between two of the same ingredient (0 = none). Raise it if the second is missed.
     Brew ms / Forge ms the wait after the handle or hammer. Raise it if the next one starts too soon.
   It pauses when Roblox isn't the active window and carries on when you go back.
 
@@ -146,7 +152,7 @@ EDICT CHECKLIST
 MANA OVERLAY
   A picture over the game's mana bar, and the mana range of the spell you're holding. CUSTOMIZE:
   EDIT ON SCREEN   drag to move it, corners resize, edges stretch. DONE when it fits.
-  X Y WIDTH HEIGHT the same, with numbers.
+  X Y AND SIZE     the same, with numbers.
   PICTURE / RESET  your own image, or back to how it was. The thin button next to PICTURE is its opacity.
   HIDE             takes the picture away and keeps the spell ranges.
   HOTBAR           FIND IT (AUTOMATIC) is usually enough. Or box all 12 slots by hand.
@@ -158,17 +164,26 @@ MANA OVERLAY
                    Builder, where you add, draw, colour and move every part.
   It's placed for each Roblox window size separately.
 
-GENERAL OVERLAY (HEALTH BAR, ETC)
+GENERAL OVERLAY
   Your own look over the health, hunger and toxicity bars. CUSTOMIZE > ADD ASSETS:
   IMAGE       any picture. Animated GIFs play.
-  BAR TICKS   marks that divide a bar into parts.
+  BAR TICKS   marks that divide a bar into parts. Their colour button recolours them all.
+  BAR RANGE   a see-through band on a bar from one % to another: click its 0-20 % button and type yours.
+  RECOLOUR    the health, hunger or toxicity bar, or the lives or days number, in your own colour or gradient. It
+              follows the game by itself. TILE = the colour behind a number. It isn't in screenshots or recordings.
+  HOTBAR      (under RECOLOUR) all 12 slots, with a panel of its own (later: EDIT on its row). Click a part of the
+              sample slots or its box, then a colour: CARD, NAME, BORDER, KEY TEXT and KEY TAB (the 1 2 3 on top),
+              the same for the SELECTED slot, and a card per gem. GRADIENT, READY-MADE LOOKS and UNDO are there
+              too. Gems and the x20 counts stay as they are.
+  NAME        any name in the letters the game uses over the health bar. TEXT changes it, the three dots have its
+              outline's colour. Save a General Overlay preset per account to switch names.
   DEF. FRAME  the game's own frame, so you can recolour it.
   PIXEL ART   DRAW ON A GRID, or DRAW ON SCREEN: on a close-up picture of your game, and
               it then sits exactly where you drew it. Both have frames for animations, UNDO,
               BRIGHTEN and DARKEN.
   Click a layer to select it, then EDIT ON SCREEN to move or resize it. Layer 1 is on top: drag names or use the
   arrows to change the order. Each layer can have its own opacity and colour, PICK FROM SCREEN, or a GRADIENT.
-  KEEP ON SCREEN makes a layer always show and never fade.
+  The three dots on a layer: KEEP ON SCREEN makes it always show and never fade. Pixel art also has DRAW ON SCREEN there.
 
 INVENTORY HIGHLIGHTING
   Coloured frames around the items you choose while your inventory is open.
@@ -181,12 +196,16 @@ INVENTORY HIGHLIGHTING
 -----------
 HOTKEYS   Click a key's box, then press the new key within 8 seconds. Esc cancels, Backspace clears it. They work in Roblox, and
           not while you're typing in chat.
-OPTIONS   EXTERNAL macros only work while Roblox is active: pauses their hotkeys outside Roblox.
-          Hide overlays out of game: no overlays in the menus and loading screens.
-          Selection Watching: how RLTools sees which spell or potion you're holding. LOW uses the least CPU, ULTRA
-          is nearly instant. OFF: no potion cooldown, and spells only count with the hotbar keys.
-          Auto-update: checks online at start, and always asks before it updates.
-UPDATES & DISCORD   see part 8.
+OPTIONS:
+- EXTERNAL macros only work while Roblox is active: pauses their hotkeys outside Roblox.
+  (While you type in chat or the Gate box they're always paused.)
+- Hide overlays out of game: no overlays in the menus and loading screens.
+- Fade back speed: how fast the overlays are bright again when you close the inventory.
+- Hotbar recolour speed: how fast a recoloured hotbar follows the game. ULTRA uses the most CPU.
+- Selection Watching: how RLTools sees which spell or potion you're holding. LOW uses the least CPU, ULTRA
+  is nearly instant. OFF: no potion cooldown, and spells only count with the hotbar keys.
+- Auto-update: checks online at start, and always asks before it updates.
+UPDATES & DISCORD: see UPDATES AND BACKUPS.
 
 
 6. EXTERNAL
@@ -202,11 +221,13 @@ GLOBAL PROFILES            everything: overlays, features, settings, which EXTER
 MANA OVERLAY PRESETS       only the mana overlay.
 GENERAL OVERLAY PRESETS    only the General Overlay.
 Pick one in the list to load it (RLTools restarts). SAVE saves over the open one, NEW makes another.
-EXPORT makes a .zip with its pictures to share, IMPORT adds one. What you taught is never lost by switching.
+EXPORT saves the open one first, then makes a .zip with its pictures to share. A global profile's .zip also has its
+mana and general presets, highlighted items and moved-in macros. IMPORT adds one; if you already have one with that
+name it asks: replace yours, or keep both. What you taught is never lost by switching.
 
 
-8. UPDATING, BACKUPS, MOVING TO ANOTHER PC
-------------------------------------------
+8. UPDATES AND BACKUPS
+----------------------
 UPDATE      CHECK ONLINE FOR AN UPDATE, or PICK A DOWNLOADED .ZIP. Your settings, presets, pictures and taught
             items are kept. RLTools restarts by itself.
 EXPORT ALL  one .zip with your presets, profiles, pictures, taught items, checklists and moved-in macros.
@@ -234,7 +255,11 @@ No overlay shows at all
 Subclass Automation can't find an item
     Open the inventory so the item's card is on screen, and teach that item again.
 Subclass Automation misses clicks, or starts the next one too soon
-    Raise Click ms, or Brew ms / Forge ms.
+    Raise Click ms, or Brew ms / Forge ms. If only the second of two same ingredients is missed, raise Double ms.
+An ingredient count is wrong
+    Click it and type the real number.
+The recolours or highlight frames aren't in my screenshots
+    That's normal. They're left out of captures so that RLTools can still see the game under them.
 Subclass Automation clicks the wrong place
     You or the camera moved. Set the two spots again.
 It can't pull the handle or hit with the hammer

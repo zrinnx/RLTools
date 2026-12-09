@@ -3,6 +3,7 @@
 ;    RLTHealthFrameIn(gr, sc)   true if a copy of the area around the bar's centre shows its copper frame
 ;    RLTHealthLookBox(cx, cy, cw, ch) / RLTMenuLookBox(...)   where to look on screen, from the client rect
 ;    RLTCountersIn(gr)          true if a copy of RLTCountersBox shows the lives / days counters' white tiles
+;    RLTInvFrameIn(gr)          true if a copy of RLTInvFrameBox shows the open inventory's frame
 ;  Pure: reads a {w, h, buf} pixel copy (core/Screen.ahk), never the screen.
 ; ============================================================================
 ; The frame, measured from the user's 1920x1080 screenshot (2026-11-29): two copper lines (about #E0AD7A,
@@ -66,6 +67,25 @@ RLTCountersIn(gr) {
             if n >= 2
                 return true
         }
+    return false
+}
+
+; The open inventory's frame (user's idea, 2026-12-08, and their screenshots): a copper row between two dark ones, 11 px above
+; the hotbar's own top line, so 81 px above the window's bottom. Looked at in six places left and right of the health bar,
+; where no overlay of ours is; four are enough, all in the same row (1 px off is fine, like the rest of the HUD).
+RLTInvFrameBox(cx, cy, cw, ch) => {x: cx + cw // 2 - 300, y: cy + ch - 84, w: 601, h: 7}
+RLTInvFrameIn(gr) {
+    Has(x, y, want) {
+        c := RLTGrabPix(gr, x, y)
+        return Abs((c >> 16 & 255) - (want >> 16)) <= 8 && Abs((c >> 8 & 255) - (want >> 8 & 255)) <= 8 && Abs((c & 255) - (want & 255)) <= 8
+    }
+    for y in [3, 2, 4] {
+        n := 0
+        for x in [0, 35, 70, 530, 565, 600]
+            n += Has(x, y, 0xE6AB71) && Has(x, y - 1, 0x423529) && Has(x, y + 1, 0x423529)
+        if n >= 4
+            return true
+    }
     return false
 }
 

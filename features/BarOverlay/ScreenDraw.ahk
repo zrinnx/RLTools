@@ -45,7 +45,7 @@ SDOpen(l := "") {
     mid := {x: cw / 2, y: ch - 118}                  ; the health bar's middle
     SDFr := PFNew([{d: SDBlank(), ms: 100}])
     if IsObject(l) && IsObject(pic := PFRead(l.file)) {          ; its picture goes into the drawing, where it is
-        r := BOPlace(l, 0, 0, cw, ch), list := []
+        r := BOPlace(l, 0, 0, cw, ch, BLOff), list := []
         for f in pic.list
             list.Push({d: SDPiece(f.d, pic.w, pic.h, r), ms: f.ms})
         SDFr := PFNew(list), mid := {x: r.x + r.w / 2, y: r.y + r.h / 2}

@@ -1,5 +1,7 @@
 ; ============================================================================
 ;  BarLogic - the health bar overlay's layers. Pure logic, tested by tests\test_baroverlay.ahk.
+;  Kinds since 2026-12-08: "hotbar" (its colours are all in grad: HotbarLogic.ahk), "bar" / "count" (live recolours, file = health, hunger, tox, lives, days) and "range"
+;  (BarLiveLogic.ahk), "name" (BarName.ahk); a "ticks" layer has a colour / gradient too.
 ;  A layer = {kind: "image" | "ticks", file, div, dx, yb, w, h}: dx = left edge from the client's centre,
 ;  yb = top edge up from the client's bottom, w x h in px. The HUD keeps its size at every window size (the
 ;  user's screenshots, 2026-11-30), so one placement fits them all.
@@ -25,7 +27,7 @@ BOParse(body) {
     for line in StrSplit(body, "`n", "`r") {
         ; ... |ticks|name|opacity %|hidden|colour|keep on screen|gradient (all optional; 2026-12-06: a gradient, core/GradientLogic.ahk; 2026-12-04: KEEP ON SCREEN; user, 2026-11-30: rename and opacity; 2026-12-01: an
         ; eye per layer and a colour to recolour a picture to, e.g. the DEF. FRAME)
-        if !RegExMatch(line, "^L\d+=(image|ticks)\|([^|]*)\|(\d+)\|(-?\d+)\|(-?\d+)\|(\d+)\|(\d+)(?:\|([^|]*))?(?:\|([^|]*))?(?:\|([^|]*))?(?:\|([^|]*))?(?:\|([^|]*))?(?:\|([^|]*))?(?:\|([^|]*))?$", &m)
+        if !RegExMatch(line, "^L\d+=(image|ticks|bar|count|range|name|hotbar)\|([^|]*)\|(\d+)\|(-?\d+)\|(-?\d+)\|(\d+)\|(\d+)(?:\|([^|]*))?(?:\|([^|]*))?(?:\|([^|]*))?(?:\|([^|]*))?(?:\|([^|]*))?(?:\|([^|]*))?(?:\|([^|]*))?$", &m)
             continue
         ticks := []
         if m[8] != ""
@@ -76,13 +78,22 @@ BOAlphaPct(v) {
 ; a layer with the DEF. FRAME picture from before 2026-12-06 (416 x 53, its top corners cut off: user): the whole one
 ; (file, 416 x 56, 3 rows more on top) in exactly the same place. Also one from an imported preset (a copy, "1_def-frame.png").
 BOWholeFrame(l, file) {
+    if l.kind = "image" && RegExMatch(l.file, "i)\\\d+_health-frame\.png$")       ; the same picture, out of an imported preset:
+        l.file := file                                                              ; it's RLTools' own again (2026-12-08)
     if l.kind != "image" || !RegExMatch(l.file, "i)(^|\\|\\\d+_)def-frame\.png$")
         return
     up := Round(l.h * 3 / 53)
     l.file := file, l.yb += up, l.h += up
 }
 
-BOPlace(l, cx, cy, cw, ch) => {x: cx + cw // 2 + l.dx, y: cy + ch - l.yb, w: l.w, h: l.h}
+BOPlace(l, cx, cy, cw, ch, down := 0) => {x: cx + cw // 2 + l.dx, y: cy + ch - l.yb + (down && BOSnaps(l) ? down : 0), w: l.w, h: l.h}
+; is it still exactly where RLTools puts it on the game's HUD? Then it goes along when the game draws the HUD 1 px lower
+; (user, 2026-12-08: the game's own dark line showed under DEF. FRAME's top). One you moved stays where you put it.
+BOSnaps(l) {
+    at := l.dx "," l.yb "," l.w "," l.h
+    return l.kind = "image" && at = "-208,139,416,56" || l.kind = "ticks" && at = "-203,130,406,24" || l.kind = "range" && at = "-200,130,400,24"
+        || l.kind = "name" && l.dx = -199 && l.yb = 153 && l.h = 23
+}
 
 ; between the health frame's lines (132 and 104 px above the bottom, 410 wide, centred)
 BONewTicks() => {kind: "ticks", file: "", div: 5, dx: -203, yb: 130, w: 406, h: 24, ticks: []}

@@ -20,8 +20,18 @@ global GAHook := ""
 global GASlash := IniRead(RLTINI, "GateAutofill", "AutoSlash", 0) = 1
 global GASlashSt := {seen: 0, gone: 8, done: false}, GATitle := "", GANextLook := 0
 ; where the title was last time, from the window's middle (kept between sessions: the first Gate is as quick)
-global GAAt := RegExMatch(IniRead(RLTINI, "GateAutofill", "TitleAt", ""), "^(-?\d+),(-?\d+)$", &gaM) ? [Integer(gaM[1]), Integer(gaM[2])] : ""
-SetTimer GASlashTick, GASlash ? 40 : 0               ; (100 was too slow; user, 2026-12-06)
+global GAAt := RegExMatch(IniRead(RLTINI, "GateAutofill", "TitleSpot", ""), "^(-?\d+),(-?\d+)$", &gaM) ? [Integer(gaM[1]), Integer(gaM[2])] : ""
+; how fast (user, 2026-12-08): 0 NORMAL: two looks 40 ms apart, waits until you let go of the movement keys. 1 FAST: one
+; look every 20 ms. 2 INSTANT: one look every 10 ms, and held keys are let go of for you (kept out of the box)
+global GASpeed := Max(0, Min(2, Integer(IniRead(RLTINI, "GateAutofill", "SlashSpeed", 0))))
+GAGetSpeed() => GASpeed
+GASetSpeed(n) {
+    global GASpeed := Mod(n, 3)
+    IniWrite GASpeed, RLTINI, "GateAutofill", "SlashSpeed"
+    SetTimer GASlashTick, GASlash ? GATickMs() : 0
+}
+GATickMs() => [40, 20, 10][GASpeed + 1]
+SetTimer GASlashTick, GASlash ? GATickMs() : 0
 RLTSlashFns.Push(GAOnSlash)
 RLTSuspendFns.Push((on) => on ? GAStopHooks() : 0)
 
@@ -50,7 +60,7 @@ GAGetSlash() => GASlash
 GASetSlash(on) {
     global GASlash := on
     IniWrite on ? 1 : 0, RLTINI, "GateAutofill", "AutoSlash"
-    SetTimer GASlashTick, on ? 40 : 0
+    SetTimer GASlashTick, on ? GATickMs() : 0
     if on && !FileExist(GATitlePng) {
         ToolTip "First teach it the Gate box: FEATURES > Gate Autofill > SET UP."
         SetTimer () => ToolTip(), -4000
@@ -60,18 +70,48 @@ GASetSlash(on) {
 GASlashTick() {
     if SABusy() || RLTSuspended || !RLTRobloxActive() || RLTPickPrompt != ""
         return
-    open := GABoxSeen(), held := false
-    if open && !GASlashSt.done
-        for k in ["w", "a", "s", "d", "q", "e", "f", "g", "Space", "LButton", "RButton"]
-            held := held || GetKeyState(k, "P")
-    if !GASlashStep(GASlashSt, open, RLTTyping, held)
+    open := GABoxSeen(), mouse := false, keys := []
+    if open && !GASlashSt.done {
+        for k in ["w", "a", "s", "d", "q", "e", "f", "g", "Space"]
+            if GetKeyState(k, "P")
+                keys.Push(k)
+        mouse := GetKeyState("LButton", "P") || GetKeyState("RButton", "P")
+    }
+    if !GASlashStep(GASlashSt, open, RLTTyping, mouse || GASpeed < 2 && keys.Length, GASpeed ? 1 : 2, 320 // GATickMs())
         return
     SetKeyDelay 0, 20
+    for k in keys
+        SendEvent "{" k " up}"
     SendEvent "/"
     RLTSlash()                                       ; (our own key press doesn't fire the "/" hotkey)
+    if keys.Length
+        GAHoldBack(keys)
+}
+; INSTANT: keys still held down don't type into the box (each works again once you let go of it). Started after the
+; autofill's own listener, so that one doesn't see them either.
+GAHoldBack(keys) {
+    static guard := "", left := []
+    if IsObject(guard)
+        guard.Stop()
+    guard := InputHook("L0 T3"), left := keys
+    guard.MinSendLevel := 1                          ; (never our own keys)
+    for k in keys
+        guard.KeyOpt("{" k "}", "S")
+    guard.Start()
+    SetTimer Watch, 10
+    Watch() {
+        i := left.Length
+        while i > 0 {
+            if !GetKeyState(left[i], "P")
+                guard.KeyOpt("{" left[i] "}", "-S"), left.RemoveAt(i)
+            i--
+        }
+        if !left.Length || !guard.InProgress
+            guard.Stop(), SetTimer(Watch, 0)
+    }
 }
 ; is the Gate box on screen? Looks where it was last time (quick); now and then in the middle of the window
-GABoxSeen() {
+GABoxSeen(now := false) {
     global GATitle, GAAt, GANextLook
     if !IsObject(GATitle) {
         if !FileExist(GATitlePng) || !(b := RLTLoadImage(GATitlePng))
@@ -85,18 +125,24 @@ GABoxSeen() {
     t := GATitle, mx := wx + ww // 2, my := wy + wh // 2
     if IsObject(GAAt) && GATitleHere(t, RLTGrab(mx + GAAt[1], my + GAAt[2], t.w, t.h))
         return true
-    if A_TickCount < GANextLook
+    if !now && A_TickCount < GANextLook
         return false
-    GANextLook := A_TickCount + (IsObject(GAAt) ? 1000 : 600)
+    GANextLook := A_TickCount + (IsObject(GAAt) ? [1000, 600, 300][GASpeed + 1] : 600)
     half := t.w // 2 + 80                            ; its text is centred
-    try if !ImageSearch(&fx, &fy, Max(wx, mx - half), wy + wh // 8, Min(wx + ww, mx + half), wy + wh * 5 // 8, "*60 *TransFF00FF " GATitlePng)
-        return false
-    catch
-        return false
-    if !GATitleHere(t, RLTGrab(fx, fy, t.w, t.h))
-        return false
+    hit := false
+    try hit := ImageSearch(&fx, &fy, Max(wx, mx - half), wy + wh // 8, Min(wx + ww, mx + half), wy + wh * 5 // 8, "*60 *TransFF00FF " GATitlePng)
+    if !hit || !GATitleHere(t, RLTGrab(fx, fy, t.w, t.h)) {      ; nothing, or only something white: the title may still be there
+        static nextFind := 0
+        if !now && (IsObject(GAAt) || A_TickCount < nextFind)      ; (slower: only until its place is known, or when you press /)
+            return false
+        nextFind := A_TickCount + 1500
+        x0 := mx - t.w // 2 - 6, y0 := wy + wh // 8, gw := t.w + 12, gh := wh // 2          ; its text is centred
+        if !IsObject(at := GATitleFind(t, {w: gw, h: gh, buf: RLTGrab(x0, y0, gw, gh).buf}))
+            return false
+        fx := x0 + at[1], fy := y0 + at[2]
+    }
     GAAt := [fx - mx, fy - my]
-    IniWrite GAAt[1] "," GAAt[2], RLTINI, "GateAutofill", "TitleAt"
+    IniWrite GAAt[1] "," GAAt[2], RLTINI, "GateAutofill", "TitleSpot"              ; (TitleAt, before 2026-12-08, could be a white spot)
     return true
 }
 
@@ -225,18 +271,8 @@ GAStopHooks() {
         GAHook.Stop()
 }
 
-; the Gate box is in the middle of the Roblox window
-GAGateOpen() {
-    if !FileExist(GATitlePng)
-        return false
-    try WinGetClientPos &wx, &wy, &ww, &wh, "ahk_group Roblox"
-    catch
-        return false
-    try
-        return ImageSearch(&fx, &fy, wx + ww // 4, wy + wh // 8, wx + ww * 3 // 4, wy + wh // 2, "*60 *TransFF00FF " GATitlePng)
-    catch
-        return false
-}
+; the same careful look as for the "/" (a plain picture search also found the title in anything white)
+GAGateOpen() => GABoxSeen(true)
 
 GASetup() {
     RLTPickBox("Gate Autofill: cast Gate so its box shows, then box its white 'Gate' title", GASetTitle)

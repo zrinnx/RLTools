@@ -1,0 +1,291 @@
+; ============================================================================
+;  BarLiveRun - draws the General Overlay's live recolours (health, hunger, tox, lives, days, hotbar), as a small program of its own.
+;  It runs up to twice: for the bars and counters, and (part 1) for the hotbar, which looks and draws slower and held the bars up
+;  when they shared one (user, 2026-12-08). BarLive.ahk starts and stops them. Why on its own (user, 2026-12-08: faster): a screen copy waits for the next screen frame
+;  (about 6 ms, hardly any CPU). In RLTools that stopped everything else, and the bars had to wait for everything else. Here
+;  it looks about 60 times a second, and at every screen frame while a bar is moving.
+;  How it sees what's under its own colours: its windows are left out of screen copies (SetWindowDisplayAffinity), so a copy
+;  shows the game's bar. They don't show in screenshots and recordings for the same reason.
+;  Started with RLTools' window, the DEF. FRAME picture and its part (0 or 1). Messages to RLTools: 0x8021 (its window, its part),
+;  0x8022 (layer n's window was shown; n + 1000 for the hotbar's), 0x8024 (the HUD's shift + 1). From RLTools: WM_COPYDATA (BLStateText), 0x8023 (exit). It ends with RLTools.
+; ============================================================================
+#Requires AutoHotkey v2.0
+#SingleInstance Off                                  ; (one per part: RLTools sees to that, BLHello)
+#NoTrayIcon
+OnError((*) => ExitApp(1))                           ; never a box over the game; RLTools starts it again
+#Include %A_LineFile%\..\..\..\core\Overlay.ahk
+#Include %A_LineFile%\..\..\..\core\Screen.ahk
+#Include %A_LineFile%\..\..\..\core\GradientLogic.ahk
+#Include %A_LineFile%\..\BarLiveLogic.ahk
+#Include %A_LineFile%\..\HotbarLogic.ahk
+
+global BLHost := A_Args.Length ? Integer(A_Args[1]) : 0, BODefFrame := A_Args.Length > 1 ? A_Args[2] : ""
+global BLPart := A_Args.Length > 2 && A_Args[3] = "1" ? 1 : 0
+global BLNow := {on: 0, dim: 0, speed: 0, live: []}, BLWins := [], BLOff := 0, BLSaid := "", BLArt := Map(), BLVer := 0
+global HBOff := 0, HBTurn := 0, HBWas := "", HBOut := Buffer(864 * 78 * 4, 0), HBInks := Map(), HBKinds := [], HBDc := 0, HBBits := 0
+if !DllCall("IsWindow", "ptr", BLHost)
+    ExitApp
+if !DllCall("GetModuleHandle", "str", "gdiplus", "ptr")
+    DllCall("LoadLibrary", "str", "gdiplus")
+blSi := Buffer(24, 0), NumPut("uint", 1, blSi), blTok := 0
+DllCall("gdiplus\GdiplusStartup", "ptr*", &blTok, "ptr", blSi, "ptr", 0)
+DllCall("winmm\timeBeginPeriod", "uint", 1)          ; (Sleep 1 is really about 1 ms)
+OnMessage(0x4A, BLTake)
+OnMessage(0x8023, (*) => ExitApp())
+DllCall("PostMessage", "ptr", BLHost, "uint", 0x8021, "ptr", A_ScriptHwnd, "ptr", BLPart)
+SetTimer () => DllCall("IsWindow", "ptr", BLHost) ? 0 : ExitApp(), 500
+if BLPart
+    ProcessSetPriority "BelowNormal"                  ; the game and the bars go first
+SetTimer BLTick, 15
+
+; what RLTools wants shown
+BLTake(wParam, lParam, *) {
+    global BLNow, BLVer
+    if wParam != BLHost || NumGet(lParam, "ptr") != 0x524C
+        return 0
+    BLNow := BLStateRead(StrGet(NumGet(lParam, 2 * A_PtrSize, "ptr"), "UTF-16")), BLVer++
+    for l in BLNow.live
+        st := BLGet(l.file), st.cover := l.cover, st.row := l.row
+    return 1
+}
+
+BLTick() {
+    static busy := false, next := 0
+    if busy || BLPart && A_TickCount < next
+        return
+    busy := true
+    try {
+        RLTOverlaySetDim(BLNow.dim != 0)
+        for i, w in BLWins                           ; hidden: RLTools' overlays are, or the layer is gone
+            if w.shown && (!BLNow.on || i > BLNow.live.Length)
+                RLTOverlayHide(w), w.key := ""
+        if BLPart && BLNow.speed < 2 {               ; the hotbar: 20 times a second (FAST 40), less when it takes long
+            t := A_TickCount
+            if BLNow.on && BLNow.live.Length
+                HBTick()
+            next := A_TickCount + (BLNow.speed ? Max(20, A_TickCount - t) : Max(50, 3 * (A_TickCount - t)))
+            return
+        }
+        until_ := A_TickCount + 1
+        while BLNow.on && BLNow.live.Length && A_TickCount < until_ {
+            if BLPart ? HBTick() : BLLook()          ; something moved: every screen frame, until it's been still for 300 ms
+                until_ := A_TickCount + 300
+            Sleep 1                                  ; (messages)
+        }
+    } finally
+        busy := false
+}
+
+; one look; true = something changed
+BLLook() {
+    global BLOff, BLSaid
+    now := BLNow, ver := BLVer, ox := 203, top := 133, moved := false
+    gr := RLTGrab(now.cx + now.cw // 2 - ox, now.cy + now.ch - top, 406, 49)       ; all the bars and counters
+    if (d := BLShift(gr, ox + 118, top - 102)) != ""
+        BLOff := d
+    if BLOff != BLSaid
+        BLSaid := BLOff, DllCall("PostMessage", "ptr", BLHost, "uint", 0x8024, "ptr", BLOff + 1, "ptr", 0)
+    for i, l in now.live {
+        s := BLSpots()[l.file], st := BLGet(l.file), x := ox + s.dx, y := top - s.yb + BLOff
+        if l.kind = "bar" {
+            row := Buffer(s.w * 4), sig := st.cover "|" st.row
+            DllCall("RtlMoveMemory", "ptr", row, "ptr", gr.buf.Ptr + ((y + st.row) * gr.w + x) * 4, "uptr", s.w * 4)
+            if !IsObject(st.pix) || st.sig != sig || DllCall("ntdll\RtlCompareMemory", "ptr", row, "ptr", st.pix, "uptr", s.w * 4, "uptr") != s.w * 4
+                st.level := BLLevel(BLCells(l.file, gr, x, y + st.row, s.w, st.cover), st.level), st.pix := row, st.sig := sig
+            show := st.level != "" && st.level > 0 && (l.tint || l.grad != ""), key := show ? st.level : "-"      ; (no colour = ORIGINAL)
+        } else {
+            if show := d != "" {
+                pix := Buffer(s.w * s.h * 4)
+                loop s.h
+                    DllCall("RtlMoveMemory", "ptr", pix.Ptr + (A_Index - 1) * s.w * 4, "ptr", gr.buf.Ptr + ((y + A_Index - 1) * gr.w + x) * 4, "uptr", s.w * 4)
+                if !IsObject(st.pix) || DllCall("ntdll\RtlCompareMemory", "ptr", pix, "ptr", st.pix, "uptr", pix.Size, "uptr") != pix.Size
+                    st.pix := pix, st.n := (st.HasOwnProp("n") ? st.n : 0) + 1
+            }
+            key := show ? st.n : "-"
+        }
+        if BLPut(i, l, s, show, key, BLOff, now, ver)
+            moved := true
+    }
+    return moved
+}
+
+; layer i's window, drawn again only when its key (what's on it) or RLTools' wishes changed; true = it was
+BLPut(i, l, s, show, key, off, now, ver) {
+    while BLWins.Length < i {
+        w := RLTOverlayNew(true), w.key := ""
+        w.ok := DllCall("SetWindowDisplayAffinity", "ptr", w.hwnd, "uint", 0x11) != 0    ; (an old Windows can't: it would only see itself)
+        BLWins.Push(w)
+    }
+    w := BLWins[i], key := l.file "|" key "|" off "|" ver
+    if !w.ok || w.key = key
+        return false
+    w.key := key, was := w.shown
+    bmp := 0, g := 0                                 ; nothing to show = an empty picture: the window stays, so the layers' order does too
+    DllCall("gdiplus\GdipCreateBitmapFromScan0", "int", s.w, "int", s.h, "int", 0, "int", 0x26200A, "ptr", 0, "ptr*", &bmp)
+    if show
+        DllCall("gdiplus\GdipGetImageGraphicsContext", "ptr", bmp, "ptr*", &g), BLPaint(g, l, s), DllCall("gdiplus\GdipDeleteGraphics", "ptr", g)
+    w.alpha := Round(255 * l.alpha / 100), w.dim := l.kind != "hotbar"      ; the hotbar stays in the inventory: not faded (user, 2026-12-08)
+    RLTOverlayDraw(w, bmp, now.cx + now.cw // 2 + s.dx, now.cy + now.ch - s.yb + off, 1)
+    DllCall("gdiplus\GdipDisposeImage", "ptr", bmp)
+    if !was
+        DllCall("PostMessage", "ptr", BLHost, "uint", 0x8022, "ptr", i + 1000 * BLPart, "ptr", w.hwnd)
+    return true
+}
+
+; one look at the hotbar (two hotbar layers take turns recolouring it all: there's one by design)
+HBTick() {
+    now := BLNow, ver := BLVer, s := BLSpots()["hotbar"]
+    gr := RLTGrab(now.cx + now.cw // 2 + s.dx - 2, now.cy + now.ch - s.yb - 2, s.w + 4, s.h + 4)
+    moved := false
+    for i, l in now.live {
+        HBLook(gr, 2, 2, l.grad)
+        if BLPut(i, l, s, true, HBTurn, HBOff, now, ver)
+            moved := true
+    }
+    return moved
+}
+
+; the hotbar: which slots look different from last time, and those recoloured into HBOut. Only what's always inside a slot is
+; compared (HBMask), all of it at once; so the scenery between the slots can move as it likes.
+HBLook(gr, x, y, text) {
+    global HBOff, HBTurn, HBWas, HBInks, HBKinds, HBDc, HBBits
+    static colours := "-", w := 864, size := 864 * 78 * 4, bi := Buffer(40, 0), sbi := Buffer(40, 0)
+    all := false
+    if text != colours {                             ; other colours: every slot again
+        colours := text, HBInks := Map(), all := true
+        for k, v in HBRead(text)
+            HBInks[k] := HBInk(v, w, 78)
+    }
+    if (d := HBShift(gr, x, y, HBOff)) != HBOff
+        HBOff := d, all := true
+    y += HBOff
+    if !HBDc {
+        NumPut("uint", 40, "int", w, "int", -78, "ushort", 1, "ushort", 32, bi)
+        HBDc := DllCall("CreateCompatibleDC", "ptr", 0, "ptr")
+        DllCall("SelectObject", "ptr", HBDc, "ptr", DllCall("CreateDIBSection", "ptr", HBDc, "ptr", bi, "uint", 0, "ptr*", &HBBits, "ptr", 0, "uint", 0, "ptr"))
+    }
+    NumPut("uint", 40, "int", gr.w, "int", -78, "ushort", 1, "ushort", 32, sbi)
+    DllCall("RtlMoveMemory", "ptr", HBBits, "ptr", HBMask(), "uptr", size)                        ; mask AND the copy
+    DllCall("StretchDIBits", "ptr", HBDc, "int", 0, "int", 0, "int", w, "int", 78, "int", x, "int", 0, "int", w, "int", 78
+        , "ptr", gr.buf.Ptr + y * gr.w * 4, "ptr", sbi, "uint", 0, "uint", 0x8800C6)
+    DllCall("GdiFlush")
+    if !all && IsObject(HBWas) && DllCall("ntdll\RtlCompareMemory", "ptr", HBBits, "ptr", HBWas, "uptr", size, "uptr") = size
+        return
+    did := false
+    loop HBSlots {
+        i := A_Index, cx := (i - 1) * HBW
+        if !all && IsObject(HBWas) && HBSame(cx, w)
+            continue
+        sel := HBState(gr, x + cx, y)
+        if sel = -1 {                                ; no card there (scenery): nothing, once
+            if !all && HBKinds.Length >= i && HBKinds[i] = -1
+                continue
+            loop 78
+                DllCall("RtlZeroMemory", "ptr", HBOut.Ptr + ((A_Index - 1) * w + cx) * 4, "uptr", HBW * 4)
+        } else
+            HBPaint(gr, x + cx, y, HBPick(HBInks, sel, sel ? "" : HBGem(gr, x + cx, y)), sel, HBOut, w, cx)
+        while HBKinds.Length < i
+            HBKinds.Push("")
+        HBKinds[i] := sel, did := true
+    }
+    if !IsObject(HBWas)
+        HBWas := Buffer(size)
+    DllCall("RtlMoveMemory", "ptr", HBWas, "ptr", HBBits, "uptr", size)
+    if did
+        HBTurn++
+}
+HBSame(cx, w) {
+    static cmp := DllCall("GetProcAddress", "ptr", DllCall("GetModuleHandle", "str", "ntdll", "ptr"), "astr", "RtlCompareMemory", "ptr")
+    loop 65 {                                        ; rows 7-71
+        o := ((A_Index + 6) * w + cx) * 4
+        if DllCall(cmp, "ptr", HBBits + o, "ptr", HBWas.Ptr + o, "uptr", HBW * 4, "uptr") != HBW * 4
+            return false
+    }
+    return true
+}
+
+BLPaint(g, l, s) {
+    st := BLGet(l.file)
+    if l.kind = "hotbar" {
+        b := 0
+        DllCall("gdiplus\GdipCreateBitmapFromScan0", "int", s.w, "int", s.h, "int", s.w * 4, "int", 0x26200A, "ptr", HBOut, "ptr*", &b)
+        DllCall("gdiplus\GdipDrawImageRectI", "ptr", g, "ptr", b, "int", 0, "int", 0, "int", s.w, "int", s.h)
+        return DllCall("gdiplus\GdipDisposeImage", "ptr", b)
+    }
+    if l.kind = "bar" {
+        if st.level = "" || st.level < 1 || !(art := BLBarArt(l, s))
+            return
+        return DllCall("gdiplus\GdipDrawImageRectRectI", "ptr", g, "ptr", art, "int", 0, "int", 0, "int", st.level, "int", s.h
+            , "int", 0, "int", 0, "int", st.level, "int", s.h, "int", 2, "ptr", 0, "ptr", 0, "ptr", 0)
+    }
+    if !IsObject(st.pix)
+        return
+    o := l.grad != "" ? GRParse(l.grad) : "", geo := IsObject(o) ? GRGeo(o, s.w, s.h) : "", hole := BLHoles(l.file)
+    out := Buffer(s.w * s.h * 4, 0)
+    loop s.h {
+        y := A_Index - 1
+        loop s.w {
+            x := A_Index - 1
+            if hole[y * s.w + x + 1] || Mod(x, 13) = 12          ; the frame's corners, the lines between tiles
+                continue
+            num := IsObject(o) ? GRAt(o, GRSpot(geo, x, y)) : l.tint
+            NumPut("uint", BLTint(NumGet(st.pix, (y * s.w + x) * 4, "uint") & 0xFFFFFF, num, l.div, BLEdge(x, y, s.h)), out, (y * s.w + x) * 4)
+        }
+    }
+    b := 0
+    DllCall("gdiplus\GdipCreateBitmapFromScan0", "int", s.w, "int", s.h, "int", s.w * 4, "int", 0x26200A, "ptr", out, "ptr*", &b)
+    DllCall("gdiplus\GdipDrawImageRectI", "ptr", g, "ptr", b, "int", 0, "int", 0, "int", s.w, "int", s.h)
+    DllCall("gdiplus\GdipDisposeImage", "ptr", b)
+}
+
+; the whole bar in the layer's colour, with the game's own light and dark rows; made once per colour
+BLBarArt(l, s) {
+    key := l.file "|" l.tint "|" l.grad
+    if BLArt.Has(key)
+        return BLArt[key]
+    if BLArt.Count >= 12 {                           ; a gradient being edited makes many
+        for k, b in BLArt
+            DllCall("gdiplus\GdipDisposeImage", "ptr", b)
+        BLArt.Clear()
+    }
+    o := l.grad != "" ? GRParse(l.grad) : "", geo := IsObject(o) ? GRGeo(o, s.w, s.h) : "", hole := BLHoles(l.file), lut := []
+    if IsObject(o)
+        loop 256
+            lut.Push(GRAt(o, (A_Index - 1) / 255))
+    buf := Buffer(s.w * s.h * 4, 0)
+    loop s.h {
+        y := A_Index - 1, k := s.shade[A_Index]
+        loop s.w {
+            x := A_Index - 1
+            if hole[y * s.w + x + 1]
+                continue
+            c := IsObject(o) ? lut[Round(GRSpot(geo, x, y) * 255) + 1] : l.tint
+            NumPut("uint", 0xFF000000 | Min(255, Round((c >> 16 & 255) * k)) << 16 | Min(255, Round((c >> 8 & 255) * k)) << 8 | Min(255, Round((c & 255) * k))
+                , buf, (y * s.w + x) * 4)
+        }
+    }
+    b := 0, art := 0, g := 0                         ; (a copy: the buffer goes away)
+    DllCall("gdiplus\GdipCreateBitmapFromScan0", "int", s.w, "int", s.h, "int", 0, "int", 0x26200A, "ptr", 0, "ptr*", &art)
+    DllCall("gdiplus\GdipGetImageGraphicsContext", "ptr", art, "ptr*", &g)
+    DllCall("gdiplus\GdipCreateBitmapFromScan0", "int", s.w, "int", s.h, "int", s.w * 4, "int", 0x26200A, "ptr", buf, "ptr*", &b)
+    DllCall("gdiplus\GdipDrawImageRectI", "ptr", g, "ptr", b, "int", 0, "int", 0, "int", s.w, "int", s.h)
+    DllCall("gdiplus\GdipDisposeImage", "ptr", b), DllCall("gdiplus\GdipDeleteGraphics", "ptr", g)
+    return BLArt[key] := art
+}
+
+; where the game's frame is over a bar or tile (its corner ornaments), from the DEF. FRAME picture: left as it is
+BLHoles(key) {
+    static kept := Map()
+    if kept.Has(key)
+        return kept[key]
+    s := BLSpots()[key], list := [], px := ""
+    if b := RLTLoadImage(BODefFrame)
+        px := RLTBitmapPixels(b), DllCall("gdiplus\GdipDisposeImage", "ptr", b)
+    loop s.h {
+        y := A_Index - 1
+        loop s.w
+            list.Push(IsObject(px) && RLTPixARGB(px, s.dx + 208 + A_Index - 1, 139 - s.yb + y) >> 24 > 0)
+    }
+    return kept[key] := list
+}
+

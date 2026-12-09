@@ -46,12 +46,18 @@ OBEyeTick() {
     p := OBEyeColor(&rgb)
     OBEyeSwatch.BackColor := Format("{:06X}", rgb & 0xFFFFFF)
     OBEyeSwatch.Show("NA x" (p[1] + 18) " y" (p[2] + 18) " w26 h26")
+    if !OBEyeOn                                      ; Show lets a click in even with Critical: it ended meanwhile, and
+        return OBEyeEnd()                            ; the text came back for good (user, 2026-12-08)
     ToolTip Format("#{:06X}", rgb & 0xFFFFFF) "  ·  click to take it  ·  Esc cancels", p[1] + 50, p[2] + 20
+    if !OBEyeOn
+        OBEyeEnd()
 }
 
 OBEyeClick(wParam, lParam, msg, hwnd) {
+    global OBEyeOn
     if !OBEyeOn || hwnd != OBEyeCover.Hwnd
         return
+    OBEyeOn := false
     SetTimer OBEyeTick, 0
     OBEyeCover.Hide(), OBEyeSwatch.Hide()            ; read the screen itself, not through the cover
     Sleep 30
@@ -83,4 +89,9 @@ OBEyeEnd() {
     OBEyeCover.Hide()
     OBEyeSwatch.Hide()
     ToolTip
+    SetTimer OBEyeSweep, -80                         ; once more, whatever was still drawing it
+}
+OBEyeSweep() {
+    if !OBEyeOn
+        ToolTip(), OBEyeSwatch.Hide()
 }

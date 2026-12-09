@@ -148,7 +148,7 @@ global Zones := Map(
     "SetB", [170, 12, 98, 29],
     "Teach",    [272, 12, 74, 29],
     "Bag",      [350, 12, 112, 29],
-    "Status",   [322, 120, 140, 29],
+    "Status",   [336, 120, 126, 29],
     "Eye",      [6, 58, 38, 44],
     "Alch",     [480, 58, 38, 44],
     "Recipe",   [54, 62, 224, 44],
@@ -160,6 +160,7 @@ global Zones := Map(
 global EyeMode := IniRead(INI, "Main", "EyeMode", "Default")
 if EyeMode != "Downwards"
     EyeMode := "Default"
+global LowBoxes := [[58, 121, 82, 28], [143, 121, 93, 28], [239, 121, 94, 28], [336, 121, 126, 28]]   ; CLICK, DOUBLE, BREW, status: drawn, and the window's shape
 global Layouts := Map(
     "Default", Map("SetA", [58, 12, 108, 29], "SetB", [170, 12, 98, 29]
         , "Teach", [272, 12, 74, 29], "Bag", [350, 12, 112, 29], "Eye", [6, 58, 38, 44]),
@@ -185,9 +186,11 @@ G.SetFont("s14 c2F2912 bold", RLFontName)
 global eAmt := G.AddEdit("x296 y71 w60 h26 -E0x200 Center Number Limit5 BackgroundE9C9A2", IniRead(INI, "Main", "Amount", 10))
 eAmt.OnEvent("Change", (*) => IniWrite(eAmt.Value, INI, "Main", "Amount"))
 G.SetFont("s9 c2F2912 bold")
-global eDelay := G.AddEdit("x116 y128 w36 h15 -E0x200 Right Number Limit4 BackgroundE9C9A2", IniRead(INI, "Main", "StepDelay", 150))
+global eDelay := G.AddEdit("x102 y128 w32 h15 -E0x200 Right Number Limit4 BackgroundE9C9A2", IniRead(INI, "Main", "StepDelay", 150))
 eDelay.OnEvent("Change", (*) => IniWrite(eDelay.Value, INI, "Main", "StepDelay"))
-global eBrew := G.AddEdit("x248 y128 w44 h15 -E0x200 Right Number Limit5 BackgroundE9C9A2", IniRead(INI, "Main", Wd.delayKey, Wd.delayDef))
+global eDouble := G.AddEdit("x198 y128 w32 h15 -E0x200 Right Number Limit4 BackgroundE9C9A2", IniRead(INI, "Main", "RepeatDelay", 0))
+eDouble.OnEvent("Change", (*) => IniWrite(eDouble.Value, INI, "Main", "RepeatDelay"))   ; between two copies of an ingredient
+global eBrew := G.AddEdit("x289 y128 w37 h15 -E0x200 Right Number Limit5 BackgroundE9C9A2", IniRead(INI, "Main", Wd.delayKey, Wd.delayDef))
 eBrew.OnEvent("Change", (*) => IniWrite(eBrew.Value, INI, "Main", Wd.delayKey))   ; Brew ms / Forge ms
 DllCall("SetWindowPos", "ptr", bg.Hwnd, "ptr", 1, "int", 0, "int", 0, "int", 0, "int", 0, "uint", 0x13)  ; bg to bottom
 
@@ -417,7 +420,7 @@ HoverCheck() {
             ToolTip
         HoverZone := z
         if wasStatus || z = "Status" {
-            eDelay.Visible := eBrew.Visible := (z != "Status")
+            eDelay.Visible := eDouble.Visible := eBrew.Visible := (z != "Status")
             ApplyRegion()
         }
         Render()
@@ -548,6 +551,8 @@ BrewOnce(potion, tag) {
         Wait(StepDelay() - (A_TickCount - t))
         SelectCheck(ing[1], p)
         loop ing[2] {
+            if A_Index > 1                              ; the next copy: the DOUBLE box
+                Wait(RepeatDelay())                     ; (user, 2026-12-08)
             ClickAt(Pos[Wd.A][1], Pos[Wd.A][2])         ; cauldron water / anvil surface
             Wait(StepDelay())
         }
@@ -561,6 +566,7 @@ BrewOnce(potion, tag) {
     }
     Status(tag "  " Wd.verb, K.text)
     ClickAt(Pos[Wd.B][1], Pos[Wd.B][2])                 ; handle / hammer
+    CountsUsed(potion)
     Wait(BrewDelay())
 }
 
@@ -691,11 +697,11 @@ SearchOnce(file, sz) {
 ; Looks for an item picture in the Roblox window, leaving out the hotbar strip at the bottom: an ingredient
 ; kept on the hotbar would otherwise look like "the inventory is open" and be counted or dragged from there.
 ; [U] The strip is the bottom 10 % of the window (the hotbar sits along the bottom; the inventory opens above it).
-InvSearch(&fx, &fy, file) {
+InvSearch(&fx, &fy, file, more := 0) {
     static HOTBAR_FRAC := 0.10
     WinGetClientPos &wx, &wy, &ww, &wh, "ahk_group Roblox"
     bottom := wy + Round(wh * (1 - HOTBAR_FRAC)) - 1
-    return ImageSearch(&fx, &fy, wx, wy, wx + ww - 1, bottom, "*" Variation " " file)
+    return ImageSearch(&fx, &fy, wx, wy, wx + ww - 1, bottom, "*" (Variation + more) " " file)
 }
 
 ImgSize(file) {
@@ -710,6 +716,7 @@ ImgSize(file) {
 }
 
 StepDelay() => Max(30, Integer(eDelay.Value || 150))
+RepeatDelay() => Integer(eDouble.Value || 0)         ; DOUBLE: extra wait between two copies (0 = none; user, 2026-12-08)
 BrewDelay() => Max(100, Integer(eBrew.Value || 1500))
 
 ; ============================================================================
@@ -803,7 +810,7 @@ ApplyRegion() {
         if HoverZone = "Status"
             parts.Push([58, 121, 404, 28])
         else
-            parts.Push([58, 121, 128, 28], [190, 121, 128, 28], [322, 121, 140, 28])
+            parts.Push(LowBoxes*)
         for r in parts {
             part := RLRgn(r*)
             DllCall("CombineRgn", "ptr", rgn, "ptr", rgn, "ptr", part, "int", 2)   ; RGN_OR
@@ -1072,17 +1079,16 @@ Render() {
             RLChamfer(g, 68, 133, 4, 4, 0, stateCol)
             RLText(g, StatusMsg, 80, 121, 376, 28, 13, RLInk(StatusCol), 0)
         } else {
-            RLBox(g, 58, 121, 128, 28)
-            RLText(g, "CLICK", 66, 121, 46, 28, 11, RL.ink, 0)
-            RLBox(g, 110, 123, 50, 24, "input")
-            RLText(g, "ms", 162, 121, 22, 28, 11, RL.ink, 0)
-            RLBox(g, 190, 121, 128, 28)
-            RLText(g, Wd.delayLbl, 197, 121, 46, 28, 11, RL.ink, 0)
-            RLBox(g, 242, 123, 56, 24, "input")
-            RLText(g, "ms", 299, 121, 20, 28, 11, RL.ink, 0)
-            RLBox(g, 322, 121, 140, 28)
-            RLChamfer(g, 332, 133, 4, 4, 0, stateCol)
-            RLText(g, StatusMsg, 342, 121, 116, 28, 13, RLInk(StatusCol), 0)
+            for b in LowBoxes                            ; the waits, in ms, and the status
+                RLBox(g, b*)
+            RLText(g, "CLICK", 64, 121, 38, 28, 11, RL.ink, 0)
+            RLBox(g, 99, 123, 38, 24, "input")
+            RLText(g, "DOUBLE", 149, 121, 50, 28, 11, RL.ink, 0)
+            RLBox(g, 195, 123, 38, 24, "input")
+            RLText(g, Wd.delayLbl, 245, 121, 44, 28, 11, RL.ink, 0)
+            RLBox(g, 286, 123, 43, 24, "input")
+            RLChamfer(g, 345, 133, 4, 4, 0, stateCol)
+            RLText(g, StatusMsg, 354, 121, 104, 28, 13, RLInk(StatusCol), 0)
         }
     }
     e := EyeBox()
@@ -1092,7 +1098,7 @@ Render() {
     RLPicSet(bg, pBmp, K.win)
     DllCall("gdiplus\GdipDeleteGraphics", "ptr", g)
     DllCall("gdiplus\GdipDisposeImage", "ptr", pBmp)
-    for e in [eAmt, eDelay, eBrew]
+    for e in [eAmt, eDelay, eDouble, eBrew]
         e.Redraw()
 }
 

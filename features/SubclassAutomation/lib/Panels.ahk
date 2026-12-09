@@ -8,7 +8,7 @@
 ; ============================================================================
 
 global Panels := Map()                 ; gui hwnd -> panel
-global Counts := Map()                 ; ingredient -> {state, n, sigs}
+global Counts := Map()                 ; ingredient -> {state, n, sigs}, and typed: true when you typed it
 global CountsTime := ""
 global BulkJobs := [], BulkMsg := "", BulkMsgCol := 0
 global IngP := "", BulkP := "", ConfP := "", SilverP := ""
@@ -147,6 +147,7 @@ AllIngredients() {
 
 ; Looks at your open inventory and reads every ingredient's count badge.
 ; Returns "" when done, or a message saying why it couldn't.
+; A number you typed stays as it is (the CONFIRM and Silver screens count too), until UPDATE or Recount (ForgetTyped).
 UpdateCounts() {
     global CountsTime
     if !WinExist("ahk_group Roblox")
@@ -165,6 +166,8 @@ UpdateCounts() {
     }
     WinGetClientPos &wx, &wy, &ww, &wh, "ahk_group Roblox"
     for name in names {
+        if CountTyped(name)
+            continue
         file := ITEMDIR "\" name ".png"
         if !FileExist(file) {
             Counts[name] := {state: "nopic", n: "", sigs: []}
@@ -175,6 +178,10 @@ UpdateCounts() {
             found := InvSearch(&fx, &fy, file)
         catch
             found := false
+        if !found {                                  ; once more: a frame with something over it, or a name drawn a bit differently
+            Sleep 60
+            try found := InvSearch(&fx, &fy, file, 15)
+        }
         if !found {
             Counts[name] := {state: "ok", n: 0, sigs: []}
             continue
@@ -205,38 +212,56 @@ AnyIngredientVisible(names) {
     return false
 }
 
-; a "?" count was clicked: ask for the real number and learn its digits
-TeachCount(name) {
-    ; any "?" can be typed in: unread, or read as the wrong number of digits (user, 2026-11-30)
-    if !Counts.Has(name) || Counts[name].state = "nopic"
-        Counts[name] := {state: "unknown", n: "", sigs: []}
-    c := Counts[name]
-    r := InputBox("How many " name " do you have?`n(read the x-number on its card)", "Subclass Automation", "w300 h130")
-    if r.Result != "OK"
-        return
-    if !RegExMatch(Trim(r.Value), "^\d+$") {
-        MsgBox "Type the number of " name " you have (digits only).", "Subclass Automation", "Iconi T4"
-        return
-    }
-    ; your number is right even when the badge was read as the wrong number of digits (user, 2026-11-30: "10"
-    ; was refused as "needs to be 7 digits"); the digits are only learned when the counts line up
-    LearnBadge(c.sigs, r.Value)
-    c.state := "ok", c.n := Integer(Trim(r.Value))
-    ; new digits may solve other "?"s too
-    for other, oc in Counts
-        if oc.state = "unknown" && oc.sigs.Length {   ; (an unread one has no digit shapes)
-            num := ""
-            for sig in oc.sigs {
-                m := MatchDigit(sig)
-                num .= m[1] = "" ? "?" : m[1]
-            }
-            if !InStr(num, "?")
-                oc.state := "ok", oc.n := Integer(num)
-        }
+; a count was clicked (any of them, always: user, 2026-12-08): type how many you really have
+TeachCount(name, p) {
+    was := Counts.Has(name) && Counts[name].state = "ok" ? Counts[name].n : ""
+    RLTAsk("How many " name " do you have?  (empty = read it again)", was, CountPut.Bind(name, p, was), , , 290)
 }
-
-; a count you can click to type in: not read (yet), but the item has a picture
-CountAskable(name) => !Counts.Has(name) || Counts[name].state = "unknown"
+CountPut(name, p, was, text) {
+    text := Trim(text)
+    if text = was
+        return                                       ; nothing changed
+    if text = "" {
+        if Counts.Has(name)
+            Counts.Delete(name)
+        return PanelRender(p)
+    }
+    if !RegExMatch(text, "^\d{1,6}$") {
+        ToolTip "Type a number, like 24."
+        return SetTimer(() => ToolTip(), -2500)
+    }
+    c := Counts.Has(name) ? Counts[name] : {state: "nopic", n: "", sigs: []}
+    if c.state = "unknown" {                         ; its digits are learned only when they couldn't be read: what you
+        LearnBadge(c.sigs, text)                     ; have can be more than the card says
+        for other, oc in Counts                      ; that may solve other "?"s too
+            if other != name && oc.state = "unknown" && oc.sigs.Length {
+                num := ""
+                for sig in oc.sigs {
+                    m := MatchDigit(sig)
+                    num .= m[1] = "" ? "?" : m[1]
+                }
+                if !InStr(num, "?")
+                    oc.state := "ok", oc.n := Integer(num)
+            }
+    }
+    Counts[name] := {state: "ok", n: Integer(text), sigs: [], typed: true}
+    PanelRender(p)
+}
+CountTyped(name) => Counts.Has(name) && Counts[name].HasOwnProp("typed")
+ForgetTyped() {
+    names := []
+    for name in Counts
+        if CountTyped(name)
+            names.Push(name)
+    for name in names
+        Counts.Delete(name)
+}
+; one brew / forge done: what it used is gone
+CountsUsed(potion) {
+    for ing in Recipes[potion]
+        if Counts.Has(ing[1]) && Counts[ing[1]].state = "ok"
+            Counts[ing[1]].n := Max(0, Counts[ing[1]].n - ing[2])
+}
 
 CountText(name, &col) {
     if !Counts.Has(name) {
@@ -252,7 +277,7 @@ CountText(name, &col) {
             col := K.warn
             return "? (click)"
     }
-    col := c.n = 0 ? K.label : K.text
+    col := c.HasOwnProp("typed") ? K.good : c.n = 0 ? K.label : K.text      ; green = the number you typed
     return c.n
 }
 
@@ -279,7 +304,7 @@ DrawIngredients(g, p) {
     Header(g, p, Wd.bagHdr)
     if CountsTime != ""
         Txt(g, "updated " CountsTime, p.w - 180, 10, 140, 24, 10, K.label, 0, 2)
-    Txt(g, "Right-click an " (Mode = "Blacksmith" ? "ingot" : "ingredient") " to teach its picture", 18, 32, p.w - 36, 16, 9, K.dim, 0, 0)
+    Txt(g, "Click one to type how many you have. Right-click it to teach its picture.", 18, 32, p.w - 36, 16, 9, K.dim, 0, 0)
     names := AllIngredients(), half := Ceil(names.Length / 2)
     p.rows := Map()                                  ; name -> rect, for right-click teach (user, 2026-11-30)
     for i, name in names {
@@ -287,12 +312,10 @@ DrawIngredients(g, p) {
         x := 14 + col * 184, y := 56 + row * 22
         p.rows[name] := [x, y, 176, 22]
         countStr := CountText(name, &cc)
-        if CountAskable(name) {
-            p.zones["q:" name] := [x, y, 176, 22]
-            if p.hz = "q:" name
-                RLBox(g, x, y, 176, 22, "hover")
-        }
-        Txt(g, name, x + 8, y, 110, 22, 11, Counts.Has(name) && Counts[name].state = "ok" && Counts[name].n > 0 ? K.text : K.dim, 0, 0)
+        p.zones["q:" name] := [x, y, 176, 22]
+        if hov := p.hz = "q:" name
+            RLBox(g, x, y, 176, 22, "hover"), cc := RL.ink
+        Txt(g, name, x + 8, y, 110, 22, 11, Counts.Has(name) && Counts[name].state = "ok" && Counts[name].n > 0 ? (hov ? RL.ink : K.text) : hov ? RL.ink : K.dim, 0, 0)
         Txt(g, countStr, x + 96, y, 74, 22, 11, cc, 1, 2)
     }
     Btn(g, p, "update", 14, p.h - 50, p.w - 28, 36, "UPDATE", true)
@@ -306,14 +329,14 @@ ClickIngredients(p, z) {
     if z = "update" {
         p.gui.Hide()
         Status("Counting ingredients…", K.text)
+        ForgetTyped()
         err := UpdateCounts()
         Status(err = "" ? "Ingredients counted" : err, err = "" ? K.good : K.warn)
         ShowPanel(p)
         return
     }
     if SubStr(z, 1, 2) = "q:" {
-        TeachCount(SubStr(z, 3))
-        PanelRender(p)
+        TeachCount(SubStr(z, 3), p)
     }
 }
 
@@ -441,9 +464,33 @@ OpenConfirm(jobs, recount := true) {
         err := UpdateCounts()
         Status(err = "" ? "Check the " Wd.items : err, err = "" ? K.text : K.warn)
     }
-    need := NeedFor(jobs)
-    PanelResize(ConfP, 70 + (IsObject(PlanInfo) ? 22 : 0) + jobs.Length * 20 + 14 + need.Count * 22 + 64)
+    PanelResize(ConfP, ConfirmHeight())
     ShowPanel(ConfP)
+}
+ConfirmHeight() => 70 + (IsObject(PlanInfo) ? 22 : 0) + BulkJobs.Length * 26 + 14 + NeedFor(BulkJobs).Count * 22 + 64
+
+; a potion's / weapon's amount on the CONFIRM screen was clicked (user, 2026-12-08): type another; 0 takes it off the list
+JobAsk(i, p) {
+    if i <= BulkJobs.Length
+        RLTAsk("How many " BulkJobs[i][1] "?" (BulkJobs.Length > 1 ? "  (0 = leave it out)" : ""), BulkJobs[i][2], JobPut.Bind(BulkJobs, i, p), , , 290)
+}
+JobPut(list, i, p, text) {
+    global BulkJobs, PlanInfo
+    text := Trim(text)
+    if list != BulkJobs || text = list[i][2] || text = ""
+        return
+    if !RegExMatch(text, "^\d{1,5}$") || Integer(text) < 1 && list.Length = 1 {
+        ToolTip "Type a number, like 10."
+        return SetTimer(() => ToolTip(), -2500)
+    }
+    jobs := []                                       ; (a new list: Subclass Training keeps its own)
+    for k, j in list
+        if k != i
+            jobs.Push(j)
+        else if Integer(text)
+            jobs.Push([j[1], Integer(text)])
+    BulkJobs := jobs, PlanInfo := ""                 ; a silver plan you changed is an ordinary list
+    PanelResize(p, ConfirmHeight()), PanelRender(p)
 }
 
 NeedFor(jobs) {
@@ -474,13 +521,14 @@ DrawConfirm(g, p) {
             : "Asked for " PlanInfo.target "  ·  leftovers can still make " PlanInfo.rest " more", 18, y - 2, p.w - 36, 20, 10, K.label, 0, 0)
         y += 22
     }
-    for j in BulkJobs {
-        Txt(g, j[1], 26, y, 200, 20, 11, K.text, 0, 0)
-        if smith
-            Txt(g, "×" j[2] "   (" j[2] * Price(j[1]) "s)", 160, y, p.w - 186, 20, 11, K.dim, 0, 2)
-        else
-            Txt(g, "×" j[2] "   (" Ops(j[2]) " brew" (Ops(j[2]) = 1 ? "" : "s") ")", 160, y, p.w - 186, 20, 11, K.dim, 0, 2)
-        y += 20
+    for i, j in BulkJobs {
+        Txt(g, j[1], 26, y, 150, 24, 11, K.text, 0, 0)
+        Txt(g, "×", 176, y, 14, 24, 11, K.dim, 0, 1)
+        p.zones["j:" i] := [192, y, 50, 24]          ; its amount: a box to click
+        RLBox(g, 192, y, 50, 24, p.hz = "j:" i ? "hover" : "input")
+        RLText(g, j[2], 192, y, 50, 24, 12, RL.ink)
+        Txt(g, smith ? "(" j[2] * Price(j[1]) "s)" : "(" Ops(j[2]) " brew" (Ops(j[2]) = 1 ? "" : "s") ")", 244, y, p.w - 264, 24, 11, K.dim, 0, 2)
+        y += 26
     }
     y += 6
     b := 0
@@ -494,12 +542,10 @@ DrawConfirm(g, p) {
         have := "?"
         if Counts.Has(name) && Counts[name].state = "ok"
             have := Counts[name].n
-        if CountAskable(name) {
-            p.zones["q:" name] := [14, y, p.w - 28, 22]
-            if p.hz = "q:" name
-                RLBox(g, 14, y, p.w - 28, 22, "hover")
-        }
-        Txt(g, name, 26, y, 200, 22, 11, K.text, 0, 0)
+        p.zones["q:" name] := [14, y, p.w - 28, 22]
+        if p.hz = "q:" name
+            RLBox(g, 14, y, p.w - 28, 22, "hover")
+        Txt(g, name, 26, y, 200, 22, 11, p.hz = "q:" name ? RL.ink : K.text, 0, 0)
         Txt(g, have "/" n, 200, y, p.w - 226, 22, 12, enough ? K.good : K.red, 1, 2)
         y += 22
     }
@@ -511,19 +557,26 @@ DrawConfirm(g, p) {
 }
 
 ClickConfirm(p, z) {
+    if RLTAskOpen                                    ; a number still being typed: it counts for this click
+        RLTAskEnd(true)
     if z = "close" || z = "cancel"
         return p.gui.Hide()
     if z = "recount" {
         p.gui.Hide()
+        ForgetTyped()
         if IsObject(PlanInfo)                 ; re-plan from fresh counts
             return SilverGo(PlanInfo.max)
         return OpenConfirm(BulkJobs)
     }
     if SubStr(z, 1, 2) = "q:" {
-        TeachCount(SubStr(z, 3))
-        return PanelRender(p)
+        return TeachCount(SubStr(z, 3), p)
     }
+    if SubStr(z, 1, 2) = "j:"
+        return JobAsk(Integer(SubStr(z, 3)), p)
     if z = "go" {
+        for name, n in NeedFor(BulkJobs)
+            if !HaveEnough(name, n)                  ; (the number just typed is too many)
+                return PanelRender(p)
         p.gui.Hide()
         RunJobs(BulkJobs, true)
     }

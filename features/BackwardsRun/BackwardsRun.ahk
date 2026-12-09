@@ -1,80 +1,57 @@
 ; ============================================================================
 ;  Backwards Run / Block Run  -  a feature of RLTools (RLTools.ahk includes this file).
-;  The user's "Backwards Running.ahk", moved in unchanged in behaviour:
-;    double-tap S (within 200 ms) -> tap W, hold W, tap Up, hold Down; release S -> release W and Down.
-;    a single S is a normal S.
-;  New: it never fires while you're typing (chat / Gate box), so S types normally there.
-;  The old script's F1 Suspend is now RLTools' Suspend key (Settings > Hotkeys, F1 by default); it pauses
-;  Backwards Run and Gate Autofill.
+;  The user's "Backwards Running.ahk": double-tap S = run backwards, letting go of S or pressing W ends it.
+;  The keys themselves are in BackwardsRunKeys.ahk, a small program of its own (why: see there). This file starts
+;  and stops it, and tells it when to keep still: off, the Suspend key, typing (chat / Gate box), a box setup.
 ;  Facts: docs/FEATURES.md §2.
 ; ============================================================================
 
 global BREnabled := IniRead(RLTINI, "Features", "BackwardsRun", 0) = 1
-global BRTapped := false, BRTapTime := 0, BRActive := false, BRHeld := false
+global BRKeysFile := RegExReplace(A_LineFile, "\\[^\\]+$") "\BackwardsRunKeys.ahk"
+global BRHwnd := 0, BRSent := -1, BRStartAt := 0      ; its window, the last state sent, when it was started
 
 BRIsOn() => BREnabled
 BROn() {
     global BREnabled := true
+    BRSync()
 }
 BROff() {
-    global BREnabled := false
-    BRRelease()
+    global BREnabled := false, BRHwnd
+    BRSync()
+    if BRHwnd
+        DllCall("PostMessage", "ptr", BRHwnd, "uint", 0x8013, "ptr", 0, "ptr", 0), BRHwnd := 0
 }
-
-RLTSuspendFns.Push((on) => on ? BRRelease() : 0)
-
-; the S hotkeys exist only while it's on, Roblox is active and you aren't typing;
-; the key-up handler is active whenever our S-down handler took the press, so keys are always released
-BRHIDown(*) => BREnabled && !RLTSuspended && RLTCanAct() && !BRModsHeld()
-; Win / Ctrl / Alt + S belong to Windows and other apps (Win+Shift+S = screenshot); Shift is fine (sprint)
-BRModsHeld() => GetKeyState("LWin", "P") || GetKeyState("RWin", "P") || GetKeyState("Ctrl", "P") || GetKeyState("Alt", "P")
-BRHIUp(*) => BRHeld
 
 BRInit() {
-    HotIf BRHIDown
-    Hotkey "$*s", BRDown
-    HotIf BRHIUp
-    Hotkey "$*s up", BRUp
-    HotIf
+    if A_Args.Length && A_Args[1] = "--preview"
+        return
+    OnMessage(0x8011, BRHello)
+    RLTSuspendFns.Push((on) => BRSync())
+    RLTTypingFns.Push((on) => BRSync())
+    SetTimer BRSync, 100
+    BRSync()
 }
 
-BRDown(*) {
-    global BRTapped, BRTapTime, BRActive, BRHeld
-    if BRHeld                                       ; key repeat while held
+BRHello(wParam, *) {
+    global BRHwnd := wParam, BRSent := -1
+    if !BREnabled                                    ; switched off while it was starting
+        return (DllCall("PostMessage", "ptr", BRHwnd, "uint", 0x8013, "ptr", 0, "ptr", 0), BRHwnd := 0)
+    BRSync()
+    return 0
+}
+
+BRSync() {
+    global BRHwnd, BRSent, BRStartAt
+    if BRHwnd && !DllCall("IsWindow", "ptr", BRHwnd)
+        BRHwnd := 0
+    if !BRHwnd {
+        if BREnabled && A_TickCount - BRStartAt > 5000 {
+            BRStartAt := A_TickCount
+            try Run '"' A_AhkPath '" "' BRKeysFile '" ' A_ScriptHwnd
+        }
         return
-    BRHeld := true
-    if BRTapped && A_TickCount - BRTapTime < 200 {
-        ; double tap: W tap, hold W, tap Up, hold Down (exactly the old script's order)
-        BRTapped := false, BRActive := true
-        SendInput "{w down}"
-        SendInput "{w up}"
-        SendInput "{w down}"
-        SendInput "{Up}"
-        SendInput "{Down down}"
-    } else {
-        BRTapped := true, BRTapTime := A_TickCount
-        SetTimer BRResetTap, -200
-        SendInput "{s down}"
     }
-}
-
-BRUp(*) {
-    global BRHeld := false
-    if BRActive
-        BRRelease()
-    else
-        SendInput "{s up}"
-}
-
-BRRelease() {
-    global BRActive
-    if !BRActive
-        return
-    SendInput "{w up}"
-    SendInput "{Down up}"
-    BRActive := false
-}
-
-BRResetTap() {
-    global BRTapped := false
+    st := !BREnabled || RLTSuspended || RLTTyping || RLTPickPrompt != "" ? 1 : 0
+    if st != BRSent
+        BRSent := st, DllCall("PostMessage", "ptr", BRHwnd, "uint", 0x8012, "ptr", st, "ptr", 0)
 }

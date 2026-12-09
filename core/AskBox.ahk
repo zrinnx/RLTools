@@ -9,7 +9,10 @@
 global RLTAskGui := "", RLTAskEdit := "", RLTAskDone := "", RLTAskOpen := false
 
 RLTAsk(title, value, onDone, x := "", y := "", w := 200) {
-    global RLTAskGui, RLTAskEdit, RLTAskDone := onDone, RLTAskOpen := true
+    global RLTAskGui, RLTAskEdit, RLTAskDone, RLTAskOpen
+    if RLTAskOpen                                    ; one is still open: what was typed there counts
+        RLTAskEnd(true)
+    RLTAskDone := onDone, RLTAskOpen := true
     if IsObject(RLTAskGui)
         RLTAskGui.Destroy()
     RLTAskGui := Gui("+AlwaysOnTop -Caption +ToolWindow +Border -DPIScale", "RLTools")
@@ -68,9 +71,10 @@ global RLTOpacityArt := ["..KKKK..", ".KWWKKK.", "KWWWKKKK", "KWWWKKKK", "KWWWKK
 RLTOpacityIcon(g, x, y) => RLPixelArt(g, RLTOpacityArt, x, y, 1, Map("K", RL.ink, "W", 0xFFFFF8EE))
 
 ; ---- a dropdown list (RL-styled): RLTDropdown(items, x, y, w, onPick, cur := "") shows the names under x, y;
-; clicking one calls onPick.Call(name); clicking away closes it. No limit: more than 12 scroll with the wheel.
+; clicking one calls onPick.Call(name); clicking away closes it. No limit: more than 12 scroll, with the wheel or
+; the bar on the right (user, 2026-12-08).
 global RLTDrop := "", RLTDropPic := "", RLTDropItems := [], RLTDropPick := "", RLTDropCur := "", RLTDropTop := 0
-global RLTDropW := 200, RLTDropArmed := false
+global RLTDropW := 200, RLTDropArmed := false, RLTDropDrag := false
 ; (user, 2026-12-04) a click anywhere outside closes it at once (no flicker), and the click that closed it doesn't
 ; open the same list again: clicking its arrow again just closes it
 global RLTDropShutAt := 0, RLTDropShutKey := ""
@@ -105,12 +109,41 @@ RLTDropRender() {
     h := Min(12, RLTDropItems.Length) * 26 + 8
     bmp := RLTCanvas(RLTDropW, h, &g)
     RLFrame(g, 0, 0, RLTDropW, h, false)
+    bar := RLTDropBar(), iw := RLTDropW - 8 - (IsObject(bar) ? 16 : 0)
     loop Min(12, RLTDropItems.Length) {
         nm := RLTDropItems[RLTDropTop + A_Index], y := 4 + (A_Index - 1) * 26
-        RLBox(g, 4, y, RLTDropW - 8, 24, nm = RLTDropCur ? "selected" : "normal")
-        RLText(g, nm, 12, y, RLTDropW - 24, 24, 12, RL.ink, 0)
+        RLBox(g, 4, y, iw, 24, nm = RLTDropCur ? "selected" : "normal")
+        RLText(g, nm, 12, y, iw - 16, 24, 12, RL.ink, 0)
+    }
+    if IsObject(bar) {
+        RLChamfer(g, bar.x, bar.y, 12, bar.h, 1, 0xFF1A130C)
+        RLChamfer(g, bar.x, bar.ty, 12, bar.th, 1, RL.copper), RLChamfer(g, bar.x + 1, bar.ty + 1, 10, bar.th - 2, 1, RL.fill)
     }
     RLTShow(bmp, g, RLTDropPic)
+}
+
+; the scroll bar: its track and its thumb (ty, th), "" = everything fits
+RLTDropBar() {
+    n := RLTDropItems.Length
+    if n <= 12
+        return ""
+    h := 12 * 26 - 2, th := Max(24, Round(h * 12 / n))
+    return {x: RLTDropW - 17, y: 4, h: h, th: th, ty: 4 + Round((h - th) * RLTDropTop / (n - 12))}
+}
+; click or drag it; on a timer, so it never holds up a click handler
+RLTDropSlide() {
+    global RLTDropTop, RLTDropArmed, RLTDropDrag := true
+    try {
+        WinGetPos , &py, , , RLTDrop
+        while GetKeyState("LButton", "P") && DllCall("IsWindowVisible", "ptr", RLTDrop.Hwnd) && IsObject(b := RLTDropBar()) {
+            MouseGetPos , &my
+            to := Round(Max(0, Min(1, (my - py - b.y - b.th / 2) / Max(1, b.h - b.th))) * (RLTDropItems.Length - 12))
+            if to != RLTDropTop
+                RLTDropTop := to, RLTDropRender()
+            Sleep 15
+        }
+    } finally
+        RLTDropDrag := false, RLTDropArmed := false
 }
 
 RLTDropShut() {
@@ -127,8 +160,12 @@ RLTDropClick(wParam, lParam, msg, hwnd) {
     }
     if msg = 0x204
         return 0
-    MouseGetPos , &my
-    WinGetPos , &py, , , RLTDrop
+    MouseGetPos &mx, &my
+    WinGetPos &px, &py, , , RLTDrop
+    if IsObject(b := RLTDropBar()) && mx - px >= b.x - 3 {
+        SetTimer RLTDropSlide, -1
+        return 0
+    }
     i := RLTDropTop + (my - py - 4) // 26 + 1
     RLTDrop.Hide()
     if i >= 1 && i <= RLTDropItems.Length
@@ -150,6 +187,8 @@ RLTDropWatch() {
     if !IsObject(RLTDrop) || !DllCall("IsWindowVisible", "ptr", RLTDrop.Hwnd)
         return SetTimer(RLTDropWatch, 0)
     global RLTDropArmed
+    if RLTDropDrag                                   ; sliding its bar: the mouse can leave the list
+        return
     if !GetKeyState("LButton")
         return RLTDropArmed := true                  ; the click that opened it has been let go
     if RLTDropArmed {

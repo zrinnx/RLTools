@@ -5,6 +5,7 @@
 ;    on           a feature key: the panel shows TURN ON, or "ON" when it already is
 ;    go, label    a menu zone the second button runs (SET UP, CUSTOMIZE, ...) and that button's text
 ;    done         a setup to show a tick for (HLDoneNow in Help.ahk)
+;  HPParse(text)  HELP.txt -> its topics: [{title, sub, blocks: [{kind, ind, term, text}]}] (HelpPanel.ahk draws them)
 ;  HLClamp(n)     n inside the list      HLSkip(n)   the next section's first step (0 = there is none)
 ; ============================================================================
 global HLSteps := [
@@ -13,18 +14,18 @@ global HLSteps := [
     {sec: "START", title: "THE MENU", tab: "FEATURES", zone: "tab:FEATURES"
         , text: "The RL button opens and closes this menu. Drag the button to put it somewhere else.`n`nThe tabs are GUI (overlays), FEATURES (macros and tools), SETTINGS (keys and options), EXTERNAL (your own macros) and PRESETS.`n`nThe mouse wheel scrolls a tab. Esc closes the RLTools window you clicked last.`n`nEverything hides while Roblox isn't the active window, and comes back when you return to it."},
     {sec: "START", title: "HOW TEACHING WORKS", tab: "FEATURES", zone: ""
-        , text: "RLTools finds things by how they look on YOUR screen, so a few of them have to be shown to it once. It works like this almost everywhere:`n`n1. Click the SET UP or TEACH button. A tip follows your mouse.`n2. Get ready in game (open the inventory, cast Gate...).`n3. Press F1.`n4. Hold the left mouse button and drag a box around what the tip asks for.`n`nThe menu and this window hide while you box. Esc or a right-click cancels. If you change your Roblox window size later, teach again what stops working."},
+        , text: "RLTools finds things by how they look on YOUR screen, so a few of them have to be shown to it once. It works like this almost everywhere:`n`n1. Click the SET UP or TEACH button. A tip follows your mouse.`n2. Get ready in game (open the inventory, cast Gate...).`n3. Press F1.`n4. Hold the left mouse button and drag a box around what the tip asks for.`n`nThe menu and this window hide while you box. Esc or a right-click cancels. If you change your Roblox window size, teach again what stops working."},
 
     {sec: "COMBAT", title: "MENU MACRO", tab: "FEATURES", zone: "su:MenuMacro", on: "MenuMacro", go: "su:MenuMacro", label: "SET UP"
         , text: "One key opens the game's menu. In combat, where the menu won't open, it waits and opens it as soon as you're out of danger. Press the key again to stop waiting.`n`n1. Turn it on.`n2. Click SET UP, get into combat so the yellow IN DANGER text shows, press F1 and box that text.`n`nThe next step sets its key."},
     {sec: "COMBAT", title: "MENU MACRO: ITS KEY", tab: "SETTINGS", zone: "hk:MenuMacro", go: "hk:MenuMacro", label: "SET THE KEY", done: "menukey"
         , text: "Menu Macro has no key until you pick one.`n`nClick SET THE KEY, then press the key you want within 8 seconds. Esc cancels, Backspace clears it.`n`nAll the other keys are in this list too. They work in Roblox, and not while you're typing in chat."},
     {sec: "COMBAT", title: "GATE AUTOFILL", tab: "FEATURES", zone: "su:GateAutofill", on: "GateAutofill", go: "su:GateAutofill", label: "SET UP", done: "gate"
-        , text: "Type a short name in the Gate box and it fills in the whole one: sk = skycastle, d1 = desert 1, df2 = deepforest 2, c4 = canyon 4 (Gaia only).`n`n1. Turn it on.`n2. Click SET UP, cast Gate so its box shows, press F1 and box the white 'Gate' title.`n`nThen cast Gate, press / and type sk. AFTER TEXT on its row adds your own text after every name."},
+        , text: "Type a short name in the Gate box and it fills in the whole one: sk = skycastle, d1 = desert 1, df2 = deepforest 2, c4 = canyon 4 (Gaia only).`n`n1. Turn it on.`n2. Stand somewhere dark. Click SET UP, cast Gate so its box shows, press F1 and box the white 'Gate' title. After that it works in white places too.`n`nThen cast Gate, press / and type sk. AFTER TEXT on its row adds your own text after every name."},
     {sec: "COMBAT", title: "GATE: THE OPTIONS", tab: "SETTINGS", zone: "opt:GASlash"
-        , text: "In SETTINGS > OPTIONS you can also let RLTools:`n`n- press / by itself when the Gate box opens,`n- press Enter after filling in the name,`n- type the name instead of pasting it, if pasting doesn't work for you.`n`nClick a switch in the menu to change it."},
+        , text: "In SETTINGS > OPTIONS you can also let RLTools:`n`n- press / by itself when the Gate box opens (NORMAL, FAST or INSTANT),`n- press Enter after filling in the name,`n- type the name instead of pasting it, if pasting doesn't work for you.`n`nClick a switch in the menu to change it."},
     {sec: "COMBAT", title: "BACKWARDS RUN", tab: "FEATURES", zone: "sw:BackwardsRun", on: "BackwardsRun"
-        , text: "Double-tap S and keep it held to run backwards, or block run. Letting go of S stops it. A single S still walks back as normal.`n`nThere's nothing to set up.`n`nThe Suspend key (F1 unless you changed it) pauses Backwards Run and Gate Autofill. Press it again to carry on."},
+        , text: "Double-tap S and keep it held to run backwards, or block run. Letting go of S or pressing W stops it. A single S still walks back as normal.`n`nThere's nothing to set up.`n`nThe Suspend key (F1 unless you changed it) pauses Backwards Run and Gate Autofill. Press it again to carry on."},
     {sec: "COMBAT", title: "COOLDOWN INDICATORS", tab: "FEATURES", zone: "x:Cooldowns:potions", on: "Cooldowns", go: "x:Cooldowns:potions", label: "POTIONS", done: "potions"
         , text: "Small round icons by the health bar that count down your dash and your potion.`n`nDash works right away. For potions:`n1. Click POTIONS. If it says SET UP HOTBAR on the side, click that first.`n2. Pick your potion in the list.`n3. Press its hotbar key so its slot turns cream, press F1 and box that cream slot.`n`nThe potion icon needs Selection Watching ON (SETTINGS). MOVE lets you drag the icons, RESET puts them back."},
     {sec: "COMBAT", title: "AUTOCLICKER", tab: "FEATURES", zone: "x:AutoClicker:open", on: "AutoClicker", go: "x:AutoClicker:open", label: "SETTINGS"
@@ -40,7 +41,11 @@ global HLSteps := [
         , text: "This option is how RLTools sees which spell or potion you're holding.`n`nLOW uses the least CPU, HIGH spots a new spell faster, ULTRA is nearly instant.`n`nIf your PC struggles, use LOW or switch it off. With it off, the potion cooldown doesn't work and spells only count when you pick them with the hotbar keys."},
 
     {sec: "OVERLAYS", title: "GENERAL OVERLAY", tab: "GUI", zone: "x:BarOverlay:custom", on: "BarOverlay", go: "x:BarOverlay:custom", label: "CUSTOMIZE"
-        , text: "Your own look over the health, hunger and toxicity bars. Click CUSTOMIZE, then ADD ASSETS:`n`n- IMAGE: any picture, GIFs play.`n- BAR TICKS: marks that divide a bar.`n- DEF. FRAME: the game's own frame, to recolour.`n- PIXEL ART: draw on a grid, or on a close-up of your game.`n`nClick a layer to select it, then EDIT ON SCREEN to place it. Layer 1 is on top. Each layer can have its own colour or GRADIENT."},
+        , text: "Your own look over the health, hunger and toxicity bars. Click CUSTOMIZE, then ADD ASSETS:`n`n- IMAGE: any picture, GIFs play.`n- DEF. FRAME: the game's own frame, to recolour.`n- NAME: your name in the game's letters.`n- PIXEL ART: draw on a grid, or on a close-up of your game.`n`nClick a layer, then EDIT ON SCREEN to place it. Layer 1 is on top. Each can have its own colour or GRADIENT.`n`nNext: the bars and the hotbar."},
+    {sec: "OVERLAYS", title: "RECOLOUR THE BARS", tab: "GUI", zone: "x:BarOverlay:custom", on: "BarOverlay", go: "x:BarOverlay:custom", label: "CUSTOMIZE"
+        , text: "In CUSTOMIZE > ADD ASSETS:`n`n- RECOLOUR: the health, hunger or toxicity bar, or the lives or days number, in your own colour or gradient. It sits on the game's bar by itself and follows it.`n- BAR TICKS: marks that split a bar into parts.`n- BAR RANGE: a see-through band on a bar. Click its 0-20 % button and type yours, like 30-50.`n`nRecolours don't show in screenshots or recordings. That's normal: it's how RLTools still sees the bar under them."},
+    {sec: "OVERLAYS", title: "RECOLOUR THE HOTBAR", tab: "GUI", zone: "x:BarOverlay:custom", on: "BarOverlay", go: "x:BarOverlay:custom", label: "CUSTOMIZE"
+        , text: "CUSTOMIZE > ADD ASSETS > RECOLOUR > HOTBAR opens the hotbar's own panel.`n`n1. Start with one of the READY-MADE LOOKS.`n2. Click a part of the sample slots, or its box: the card, the name, the border, the key on top.`n3. Pick a colour, or GRADIENT.`n`nThe SELECTED slot has its own colours, and each gem type can have its own card. UNDO goes back. EDIT on its row opens the panel again. SETTINGS > OPTIONS has its speed."},
     {sec: "OVERLAYS", title: "INVENTORY HIGHLIGHTING", tab: "GUI", zone: "x:InvHighlight:open", on: "InvHighlight", go: "x:InvHighlight:open", label: "OPEN", done: "inv"
         , text: "Draws a coloured frame around the items you choose while your inventory is open.`n`n1. Click OPEN, then ADD ITEM, and type the item's name.`n2. Open your inventory in game and press F1.`n3. Box the item's WHOLE card, with its frame.`n`nIn the list you can change each item's colour, fill it in, switch it off, teach it again or remove it."},
 
@@ -49,9 +54,11 @@ global HLSteps := [
     {sec: "CRAFTING", title: "SET THE TWO SPOTS", tab: "FEATURES", zone: "sw:SubclassAutomation", on: "SubclassAutomation"
         , text: "In the Subclass Automation window:`n`n1. Set Cauldron (Set Anvil for Blacksmith), then click the water or the top of the anvil. Pick a spot the OPEN inventory won't cover.`n2. Set Handle (Set Hammer), then click the handle or the hammer.`n`nA green dot means it's set. If you or the camera move, set them again."},
     {sec: "CRAFTING", title: "TEACH THE INGREDIENTS", tab: "FEATURES", zone: "sw:SubclassAutomation", on: "SubclassAutomation"
-        , text: "1. Pick a potion or weapon in the dropdown.`n2. Open your inventory in game.`n3. Click Teach. It names each item that recipe needs: drag a box around that item's card. (No F1 here.)`n`nOr one at a time: open the Ingredients tab (Ingots for Blacksmith), right-click an item, press F1 and box its card.`n`nUPDATE in that tab counts what you have. If an amount shows ?, click it and type the number: it learns it."},
+        , text: "1. Pick a potion or weapon in the dropdown.`n2. Open your inventory in game.`n3. Click Teach. It names each item that recipe needs: drag a box around that item's card. (No F1 here.)`n`nOr one at a time: open the Ingredients tab (Ingots for Blacksmith), right-click an item, press F1 and box its card.`n`nYou only do this once for each item."},
+    {sec: "CRAFTING", title: "COUNT THE INGREDIENTS", tab: "FEATURES", zone: "sw:SubclassAutomation", on: "SubclassAutomation"
+        , text: "Open the Ingredients tab (Ingots for Blacksmith) and click UPDATE. It opens your inventory and reads how many of each you have.`n`nIs a number wrong, or a ?? Left-click that item and type how many you really have. Your number is green and stays until the next UPDATE.`n`nMaking potions or weapons takes what's used off the counts."},
     {sec: "CRAFTING", title: "MAKE SOMETHING", tab: "FEATURES", zone: "sw:SubclassAutomation", on: "SubclassAutomation"
-        , text: "1. Keep an item in hotbar slot 1: it's used to empty your hands.`n2. Type an Amount (try 1 first) and click MAKE.`n3. F8 stops it at any time. It pauses when you leave Roblox.`n`nIf the game misses clicks, raise Click ms. If it starts again too soon, raise Brew ms or Forge ms.`n`nBulk in the dropdown makes a whole list. Silver (Blacksmith) works out which weapons earn the most from your bars."},
+        , text: "1. Keep an item in hotbar slot 1: it's used to empty your hands.`n2. Type an Amount (try 1 first) and click MAKE.`n3. F8 stops it at any time. It pauses when you leave Roblox.`n`nIf the game misses clicks, raise Click ms. If only the second of two same ingredients is missed, raise Double ms. If it starts again too soon, raise Brew ms or Forge ms.`n`nBulk in the dropdown makes a whole list. On CONFIRM you can click an amount to change it. Silver (Blacksmith) finds the weapons that earn the most."},
     {sec: "CRAFTING", title: "SUBCLASS TRAINING", tab: "FEATURES", zone: "x:SubclassTraining:open", on: "SubclassTraining", go: "x:SubclassTraining:open", label: "TRAIN"
         , text: "Works out what to make for your next subclass skill, and stops at the right count.`n`n1. Click TRAIN, pick your CLASS and the skill you're TRAINING FOR.`n2. Click PLAN: it counts your inventory and shows what to make.`n3. Click START, then CONFIRM in the Subclass Automation window.`n`nIt uses the spots and item pictures from the steps before, so set those up first and keep Subclass Automation ON."},
 
@@ -63,11 +70,57 @@ global HLSteps := [
     {sec: "WRAP-UP", title: "YOUR OWN MACROS", tab: "EXTERNAL", zone: "ex:add"
         , text: "Have other .ahk macros? ADD MACRO puts them in this list, with an ON / OFF switch each. They can stay where they are or be moved into RLTools.`n`nMORE on a macro's row edits, renames or groups it.`n`nOnly add macros you trust: RLTools just starts them, it doesn't check them."},
     {sec: "WRAP-UP", title: "SAVE YOUR SETUP", tab: "PRESETS", zone: "tab:PRESETS"
-        , text: "A GLOBAL PROFILE holds everything: overlays, features and settings. Click NEW to save what you have now.`n`nMana and General Overlay presets only hold that one overlay. EXPORT makes a .zip to share with a friend, and IMPORT adds one.`n`nPicking a preset restarts RLTools. What you taught stays."},
+        , text: "A GLOBAL PROFILE holds everything: overlays, features and settings. Click NEW to save what you have now.`n`nMana and General Overlay presets only hold that one overlay. EXPORT saves the open one and makes a .zip to share with a friend. IMPORT adds one; if you already have that name, it asks whether to replace yours or keep both.`n`nPicking a preset restarts RLTools. What you taught stays."},
     {sec: "WRAP-UP", title: "UPDATES AND BACKUPS", tab: "SETTINGS", zone: "hd:upd"
-        , text: "The icons next to the RLTOOLS title:`n`n- the arrow UPDATES RLTools,`n- Discord, for news and suggestions,`n- the chest exports everything into one backup .zip. Pick that .zip in UPDATE on another PC to move your setup there,`n- the ? opens the HELP text or this tutorial."},
+        , text: "The icons next to the RLTOOLS title:`n`n- the arrow UPDATES RLTools,`n- Discord, for news and suggestions,`n- the chest exports everything into one backup .zip. Pick that .zip in UPDATE on another PC to move your setup there,`n- the ? opens HELP or this tutorial."},
     {sec: "WRAP-UP", title: "YOU'RE READY", tab: "FEATURES", zone: "hd:help"
-        , text: "That's everything.`n`nStuck on something? ? > HELP explains every feature again, with a list of common problems at the end.`n`nHave fun!"}]
+        , text: "That's everything.`n`nStuck on something? ? > HELP explains every feature again. Pick it in the list on the left; COMMON PROBLEMS is at the end.`n`nHave fun!"}]
+
+; Topics: "3. FEATURES" with a line of --- under it, and inside one a line in capitals at the very left (sub). What comes before the
+; first is left out. Blocks: "row" = TERM, two or more spaces, its text; "li" = "- " or "1. "; "q" = a line at the left with
+; its answer indented below; "p" = anything else; "gap" = an empty line. Lines that only wrapped are put together again:
+; the next line of a row or li starts under its text, that of a p where the p does when the line before was long or unfinished.
+HPParse(text) {
+    topics := [], cur := "", last := "", lastLen := 0, lines := StrSplit(text, "`n", "`r"), i := 0
+    Add(kind, ind, term, t, at) {
+        last := {kind: kind, ind: ind, term: term, text: t, at: at}
+        cur.blocks.Push(last)
+    }
+    while ++i <= lines.Length {
+        s := RTrim(lines[i]), next := i < lines.Length ? RTrim(lines[i + 1]) : ""
+        if RegExMatch(s, "^\d+\. (.+)$", &m) && next ~= "^-{5,}$" {
+            topics.Push(cur := {title: m[1], sub: false, blocks: []}), last := "", i++
+            continue
+        }
+        if !IsObject(cur)
+            continue
+        if s = "" {
+            if IsObject(last) && last.kind != "gap"
+                Add("gap", 0, "", "", 0)
+            continue
+        }
+        if s ~= "^[A-Z][A-Z ,()]+[A-Z)]( +\(.+\))?$" && next ~= "^  \S" {
+            topics.Push(cur := {title: s, sub: true, blocks: []}), last := ""
+            continue
+        }
+        RegExMatch(s, "^ *", &sp), col := sp.Len, t := SubStr(s, col + 1), ind := Min(3, (col - (cur.sub ? 2 : 0)) // 2)
+        if IsObject(last) && (last.kind = "row" || last.kind = "li") && col >= last.at - 1 && !(t ~= "^\S.*?\S {2,}\S" && last.kind = "li") {
+            last.text .= " " t                       ; goes on under its text
+            lastLen := StrLen(s)
+        } else if RegExMatch(t, "^(-|\d+\.) +(.+)$", &m)
+            Add("li", ind, m[1], m[2], col + m.Pos(2) - 1), lastLen := StrLen(s)
+        else if RegExMatch(t, "^(\S+(?: \S+)*?) {2,}(\S.*)$", &m)
+            Add("row", ind, m[1], m[2], col + m.Pos(2) - 1), lastLen := StrLen(s)
+        else if IsObject(last) && last.kind = "p" && last.at = col && (lastLen >= 84 || !(last.text ~= "[.:)!?]$"))
+            last.text .= " " t, lastLen := StrLen(s)
+        else
+            Add(col = 0 && next ~= "^    \S" ? "q" : "p", Max(0, ind), "", t, col), lastLen := StrLen(s)
+    }
+    for c in topics
+        while c.blocks.Length && c.blocks[c.blocks.Length].kind = "gap"
+            c.blocks.Pop()
+    return topics
+}
 
 HLClamp(n) => IsInteger(n) ? Max(1, Min(HLSteps.Length, Integer(n))) : 1
 HLSkip(n) {

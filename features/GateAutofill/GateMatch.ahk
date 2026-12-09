@@ -40,41 +40,83 @@ GAMatch(m, typed) {
 }
 
 ; ---- pressing "/" when the Gate box opens (2026-12-06)
-; the taught title's pixels ({w, h, buf}; 0xFF00FF = not text) as lists: its white cells, and the gaps between
+; the taught title's pixels ({w, h, buf}; 0xFF00FF = not text) as lists: its white cells (on) and the cells touching them
+; (rim: the game draws a thin dark outline there)
 GATitleCells(px) {
-    on := [], off := []
-    loop px.w * px.h
-        (NumGet(px.buf, (A_Index - 1) * 4, "uint") & 0xFFFFFF) = 0xFF00FF ? off.Push(A_Index - 1) : on.Push(A_Index - 1)
-    return {w: px.w, h: px.h, on: on, off: off}
-}
-; is the title exactly here (gr: a screen copy as big as it)? Its letters are white AND the gaps aren't: white
-; snow or sky alone never counts
-GATitleHere(t, gr) {
-    White(i, least) {
-        c := NumGet(gr.buf, i * 4, "uint")
-        return (c >> 16 & 255) > least && (c >> 8 & 255) > least && (c & 255) > least
+    on := [], rim := [], w := px.w, h := px.h
+    Text(x, y) => x >= 0 && y >= 0 && x < w && y < h && (NumGet(px.buf, (y * w + x) * 4, "uint") & 0xFFFFFF) != 0xFF00FF
+    loop w * h {
+        i := A_Index - 1, x := Mod(i, w), y := i // w
+        if Text(x, y)
+            on.Push(i)
+        else if Text(x - 1, y) || Text(x + 1, y) || Text(x - 1, y - 1) || Text(x, y - 1) || Text(x + 1, y - 1)
+            || Text(x - 1, y + 1) || Text(x, y + 1) || Text(x + 1, y + 1)
+            rim.Push(i)
     }
-    miss := 0, most := t.on.Length * 0.2
-    for i in t.on
-        if !White(i, 190) && ++miss > most
-            return false
-    lit := 0, most := t.off.Length * 0.15
-    for i in t.off
-        if White(i, 215) && ++lit > most
-            return false
-    return t.on.Length > 0
+    return {w: w, h: h, on: on, rim: rim}
 }
-; press "/" now? Once each time the box opens, when it has been there for two looks, you aren't typing already, and
+; is the title exactly here (gr: a screen copy as wide as t; at = the pixel its corner is on)? Its letters are white AND
+; clearly brighter than their own outline. The world shows through the Gate box, so what's further away says nothing: a
+; white place is white there too. Measured on the user's screenshots (2026-12-08): 63 brighter in a white place, 87 in a
+; dark one, 27 at most anywhere else; plain white, snow or sky is 0.
+GATitleHere(t, gr, at := 0) => GATitleScore(t, gr, at) >= 40
+; how much brighter the letters are than their outline (0 = too few of them are white: up to 33 % weren't in a real one,
+; 66 % or more anywhere else)
+GATitleScore(t, gr, at := 0) {
+    miss := 0, most := t.on.Length * 0.45, a := 0, b := 0
+    for i in t.on {
+        c := NumGet(gr.buf, (i + at) * 4, "uint"), r := c >> 16 & 255, g := c >> 8 & 255, l := c & 255, a += r + g + l
+        if (r <= 190 || g <= 190 || l <= 190) && ++miss > most
+            return 0
+    }
+    for i in t.rim
+        c := NumGet(gr.buf, (i + at) * 4, "uint"), b += (c >> 16 & 255) + (c >> 8 & 255) + (c & 255)
+    return t.on.Length && t.rim.Length ? a / 3 / t.on.Length - b / 3 / t.rim.Length : 0
+}
+; where the title is in a bigger screen copy ({w, h, buf}): [x, y] or "". For white places, where a picture search stops
+; at the first white spot. Most places are out after a few pixels.
+GATitleFind(t, gr) {
+    Wide(list) {
+        o := []
+        for i in list
+            o.Push(i // t.w * gr.w + Mod(i, t.w))
+        return o
+    }
+    Some(list, n) {
+        o := []
+        loop Min(n, list.Length)
+            o.Push(list[(A_Index - 1) * list.Length // Min(n, list.Length) + 1])
+        return o
+    }
+    big := {on: Wide(t.on), rim: Wide(t.rim)}, few := Some(big.rim, 10), some_ := Some(big.on, 12), buf := gr.buf, best := 40, spot := ""
+    loop Max(0, gr.h - t.h + 1) {
+        y := A_Index - 1
+        if IsObject(spot) && y > spot[2] + 1             ; (the next pixel over can look like it too: the best one counts)
+            break
+        loop Max(0, gr.w - t.w + 1) {
+            at := y * gr.w + A_Index - 1, dim := 0, a := 0, b := 0
+            for i in some_
+                if (a += c := NumGet(buf, (i + at) * 4, "uint") >> 8 & 255, c <= 190) && ++dim = 8       ; not white letters
+                    continue 2
+            for i in few
+                b += NumGet(buf, (i + at) * 4, "uint") >> 8 & 255
+            if a / some_.Length - b / few.Length > 15 && (v := GATitleScore(big, gr, at)) >= best
+                best := v, spot := [A_Index - 1, y]
+        }
+    }
+    return spot
+}
+; press "/" now? Once each time the box opens, when it has been there for `need` looks, you aren't typing already, and
 ; no key that would type into it (or mouse button) is held. st: {seen, gone, done}
-GASlashStep(st, open, typing, held) {
+GASlashStep(st, open, typing, held, need := 2, gone := 8) {
     if !open {
         st.seen := 0
-        if ++st.gone >= 8                             ; (a third of a second)
+        if ++st.gone >= gone                          ; (a third of a second)
             st.done := false
         return false
     }
     st.gone := 0
-    if st.done || ++st.seen < 2
+    if st.done || ++st.seen < need
         return false
     if typing {                                      ; you pressed it yourself
         st.done := true

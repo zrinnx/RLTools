@@ -46,6 +46,7 @@ To quit: right-click the AutoHotkey tray icon → **Exit**.
 | **Amount** | How many to make. |
 | **MAKE** | Starts making. While running it turns into **STOP**. |
 | **Click ms** | Wait after each click (30 at least). The click itself takes about 65 ms, or 30 for the next copy of the same item. Raise it if the game misses clicks. |
+| **Double ms** | Extra wait between two copies of the same ingredient, on top of Click ms. 0 = none. Raise it if the second one gets missed. |
 | **Brew ms / Forge ms** | Wait after pulling the handle / hitting with the hammer, before the next one starts. |
 | **Status** (bottom right) | What the macro is doing. Hover over it to see the whole message. |
 | **Right tab** | Alchemist: the **2×** beaker. Blacksmith: your **smith skill**. |
@@ -110,9 +111,12 @@ inventory and reads the "x12" badge under each card.
 - An item with no badge counts as **1**. An item it can't find counts as **0**.
 - The **hotbar is ignored** (the bottom tenth of the Roblox window), when counting and when brewing. An item
   kept on the hotbar isn't counted, and it doesn't make the macro think the inventory is already open.
-- **"? (click)"** means it saw a digit it hasn't learned yet. Click it and type the real number.
-  It learns those digits for good, which often fixes other "?"s too.
-- **"no picture"** means that item hasn't been taught yet.
+- **Click any item to type how many you have**, whatever it shows. Your number is green and stays until **UPDATE**
+  (or **Recount** on the CONFIRM screen) reads the inventory again. Clear the box and press Enter to drop your number.
+- Making potions or weapons takes what was used off the counts.
+- All digits are built in: nothing to teach. **"? (click)"** should be rare; click it and type the real number, and
+  it learns that shape.
+- **"no picture"** means that item hasn't been taught yet. You can still type its count.
 
 ---
 
@@ -127,6 +131,7 @@ inventory and reads the "x12" badge under each card.
    ```
 2. Click **MAKE**. The macro counts your items and shows a **Confirm** screen with *have / need* for each
    item (green = enough, red = not enough).
+   To change an amount here, click its number box and type a new one (0 leaves that item out).
 3. Click **CONFIRM** to start, or **Recount** after you get more items.
 
 After a bulk run, the dropdown goes back to the default (Health Potion / Mythril Dagger).
@@ -250,7 +255,7 @@ Lava Flower=1
 | *"Set the Anvil first"* (or Cauldron/Handle/Hammer) | Use the Set tabs. |
 | It clicks too fast / misses clicks | Raise **Click ms**. |
 | The next brew/forge starts before the last one finished | Raise **Brew ms / Forge ms**. |
-| Counts show "?" | Click the "?" and type the real number once. |
+| Counts show "?" or a wrong number | Click it and type the real number. |
 | It stopped with "Paused" | Click back into Roblox. |
 | Can't pull the handle / hit with the hammer | Your hands weren't empty. Check slot 1 (see `EmptyHandsKey`). |
 | The window turned into a white bar | It fixes itself within a second. If not, click the eye. |
