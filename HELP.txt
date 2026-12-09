@@ -66,7 +66,7 @@ GATE AUTOFILL  (Gaia only)
   Use:     cast Gate, press / and type the short name:
   - d1-d5 = desert, t1-t7 = tundra, f1-f5 = forest, df1-df5 = deepforest
   - s1-s4 = shore, c1-c9 = canyon
-  - sk or sky = skycastle, sn = snail, si = sigil, co = counts
+  - sk or sky = skycastle, sn = snail, si = sigil, co = counts, ca = cancel
   AFTER TEXT (on its row) adds your own text after every name it fills in.
   Options (SETTINGS > OPTIONS): press / by itself when the Gate box opens (NORMAL, FAST or INSTANT), press Enter
   after filling, type the name instead of pasting it.
