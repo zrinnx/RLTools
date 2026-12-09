@@ -156,17 +156,24 @@ CDTick() {
 
 ; the indicators are always there while the feature is on; this keeps them placed if the window changes
 CDWatch() {
+    if !CDMoving && !(CDEnabled && RLTOverlayNow)    ; none may be left behind
+        for c in CDList
+            if c.ov.shown
+                RLTOverlayHide(c.ov)
     if CDEnabled && RLTOverlayNow && !CDMoving && !CDCooling()
         CDRefresh()
 }
 
 CDRefresh() {
-    if !CDEnabled || !(RLTOverlayNow || CDMoving && RLTShownNow)
-        return
-    for slot, c in CDList {
-        left := Max(0, c.until - A_TickCount)
-        CDDrawAt(c, slot, left / 1000)
-    }
+    was := Critical("On")                            ; all of them in one go: hidden in between, the potion one was drawn
+    try {                                            ; again and stayed (user, 2026-12-08)
+        if CDEnabled && (RLTOverlayNow || CDMoving && RLTShownNow)
+            for slot, c in CDList {
+                left := Max(0, c.until - A_TickCount)
+                CDDrawAt(c, slot, left / 1000)
+            }
+    } finally
+        Critical(was)
 }
 
 CDHideAll() {
