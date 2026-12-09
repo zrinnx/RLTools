@@ -10,6 +10,9 @@
 ;                                     where it was, inside the covered part (user, 2026-12-08); "" = the bar isn't there
 ;    BLShift(gr, x, y)                how far down the counters sit (-1, 0, 1), "" = not seen
 ;    BLTint(c, num, tile, edge)       a counter pixel recoloured: num = the number's colour, tile = the tile's (0 = as it is)
+;    BLTempTick(pix, w, h)            the temperature's moving tick: each column's {tick, back}: how much of it (0-1) is the tick's copper
+;                                     and how much the blue-to-red behind it; "" = not seen
+;    BLTempPaint(pix, w, h, at, tick, back)  the box in other colours: tick(x, y), back(x, y) -> ARGB, "" = as it is
 ;    BLRange(div) / BLRangeDiv(a, b)  a range layer's from / to %, kept in its div as from * 1000 + to
 ;    BLStateText(o) / BLStateRead(t)  what RLTools tells BarLiveRun.ahk to show, as text and back
 ;    BLGet(key)                       what's known of a bar or counter: {level, cover, row, sig, pix}
@@ -24,6 +27,7 @@ BLSpots() {
         "tox", {name: "Toxicity", dx: -173, yb: 93, w: 207, h: 6, shade: [.86, 1, 1, 1, 1, .92]},
         "lives", {name: "Lives", dx: 118, yb: 102, w: 12, h: 16, tiles: 1},
         "days", {name: "Days", dx: 137, yb: 102, w: 38, h: 16, tiles: 3},
+        "temp", {name: "Temperature", dx: 62, yb: 102, w: 30, h: 6},       ; (BLTempTick)
         "hotbar", {name: "Hotbar", dx: -431, yb: 81, w: 864, h: 78})      ; (HotbarLogic.ahk)
     return m
 }
@@ -109,6 +113,48 @@ BLTint(c, num, tile, edge) {
     for sh in [16, 8, 0] {
         a := num ? num >> sh & 255 : ink >> sh & 255, b := tile ? tile >> sh & 255 : paper >> sh & 255
         out |= Round(edge ? b * (c >> sh & 255) / (paper >> sh & 255) : a + (b - a) * t) << sh             ; edge: the tile's own shadow row
+    }
+    return out
+}
+
+; the temperature (user's screenshots, 2026-12-08): #239CF8 to #FF2A1C over 30 px, on it the tick, 1 px dark, 2 copper, 1 dark.
+; It also stops between pixels, so a column is a mix of the three: how much copper is solved from its colour (least squares).
+BLTempTick(pix, w, h) {
+    static cop := [0xE5, 0xB7, 0x79], drk := [0x48, 0x39, 0x25], lo := [0x23, 0x9C, 0xF8], hi := [0xFF, 0x2A, 0x1C]
+    at := [], sum := 0, off := 0, behind := 0
+    loop w {
+        x := A_Index - 1, c := NumGet(pix, (h // 2 * w + x) * 4, "uint"), aa := ab := bb := av := bv := 0, d := []
+        for i, sh in [16, 8, 0] {
+            g := lo[i] + (hi[i] - lo[i]) * x / (w - 1), a := cop[i] - g, b := drk[i] - g, v := (c >> sh & 255) - g
+            aa += a * a, ab += a * b, bb += b * b, av += a * v, bv += b * v, d.Push([a, b, v])
+        }
+        det := aa * bb - ab * ab, p := (av * bb - bv * ab) / det, q := (bv * aa - av * ab) / det
+        for e in d
+            off += Abs(e[3] - p * e[1] - q * e[2])
+        if p < -0.2 || p > 1.2 || q < -0.2 || q > 1.2
+            return ""                                ; a colour that's none of them: something is over it
+        p := p < 0.08 ? 0 : Min(1, p), q := q < 0.08 ? 0 : q, at.Push({tick: p, back: Max(0, 1 - p - q)}), sum += p, behind += 1 - p - q
+    }
+    return off / w / 3 < 8 && sum < 2.8 && behind > w - 8 ? at : ""      ; (at either end the tick can be partly outside)
+}
+BLTempPaint(pix, w, h, at, tick, back) {
+    static cop := [0xE5, 0xB7, 0x79], lo := [0x23, 0x9C, 0xF8], hi := [0xFF, 0x2A, 0x1C]
+    out := Buffer(w * h * 4, 0)
+    loop h {
+        y := A_Index - 1
+        loop w {
+            x := A_Index - 1, a := at[A_Index]
+            t := tick != "" && a.tick ? tick.Call(x, y) : 0, b := back != "" && a.back ? back.Call(x, y) : 0
+            if !t && !b
+                continue
+            c := NumGet(pix, (y * w + x) * 4, "uint"), m := NumGet(pix, (h // 2 * w + x) * 4, "uint")
+            s := Min(1, Max(c >> 16 & 255, c >> 8 & 255, c & 255) / Max(1, m >> 16 & 255, m >> 8 & 255, m & 255))      ; its darker top and bottom row
+            kt := a.tick * (t >> 24) / 255 * s, kb := a.back * (b >> 24) / 255 * s, n := 0xFF000000
+            for i, sh in [16, 8, 0]
+                n |= Max(0, Min(255, Round((c >> sh & 255) + kt * ((t >> sh & 255) - cop[i])
+                    + kb * ((b >> sh & 255) - lo[i] - (hi[i] - lo[i]) * x / (w - 1))))) << sh
+            NumPut("uint", n, out, (y * w + x) * 4)
+        }
     }
     return out
 }

@@ -169,15 +169,16 @@ GENERAL OVERLAY
   IMAGE       any picture. Animated GIFs play.
   BAR TICKS   marks that divide a bar into parts. Their colour button recolours them all.
   BAR RANGE   a see-through band on a bar from one % to another: click its 0-20 % button and type yours.
-  RECOLOUR    the health, hunger or toxicity bar, or the lives or days number, in your own colour or gradient. It
-              follows the game by itself. TILE = the colour behind a number. It isn't in screenshots or recordings.
+  RECOLOUR    the health, hunger or toxicity bar, the temperature, or the lives or days number, in your own colour or
+              gradient. It follows the game by itself. TILE = the colour behind a number. It isn't in screenshots or
+              recordings.
   HOTBAR      (under RECOLOUR) all 12 slots, with a panel of its own (later: EDIT on its row). Click a part of the
               sample slots or its box, then a colour: CARD, NAME, BORDER, KEY TEXT and KEY TAB (the 1 2 3 on top),
               the same for the SELECTED slot, and a card per gem. GRADIENT, READY-MADE LOOKS and UNDO are there
               too. Gems and the x20 counts stay as they are.
   NAME        any name in the letters the game uses over the health bar. TEXT changes it, the three dots have its
               outline's colour. Save a General Overlay preset per account to switch names.
-  DEF. FRAME  the game's own frame, so you can recolour it.
+  DEF. FRAME  the game's own frame, so you can recolour it. The temperature's moving tick takes its colour too.
   PIXEL ART   DRAW ON A GRID, or DRAW ON SCREEN: on a close-up picture of your game, and
               it then sits exactly where you drew it. Both have frames for animations, UNDO,
               BRIGHTEN and DARKEN.

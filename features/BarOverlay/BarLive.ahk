@@ -4,6 +4,8 @@
 ;    follows the bar. LIVES / DAYS COLOUR (kind "count"): the game's own number, recoloured (tint / grad = the number,
 ;    div = the tile's colour, 0 = as it is), so it is the game's font by itself.
 ;    HOTBAR (kind "hotbar"): the 12 slots' cards, names, borders and keys; its colours are all in grad (HBRead).
+;    TEMPERATURE (kind "bar", file "temp"): the blue-to-red behind its tick. The moving tick itself takes a recoloured
+;    DEF. FRAME's colour by itself, with or without that layer (BLFrame).
 ;  They sit exactly on the HUD (fixed spots, BarLiveLogic.ahk): no moving or resizing.
 ;  Looking at the game and drawing them is BarLiveRun.ahk, a small program of its own (why: see there), and a second one for
 ;  the hotbar. This file starts and stops them and tells them what to show (BLSync): where Roblox is, the layers, and which columns of a bar the other
@@ -39,9 +41,9 @@ BLAny(kind := "") {                                  ; is one showing?
     return false
 }
 BLNew(kind, key) {
-    s := BLSpots()[key]
+    s := BLSpots()[key], temp := key = "temp"         ; (the temperature starts violet to orange: one colour would say nothing)
     return {kind: kind, file: key, div: 0, dx: s.dx, yb: s.yb, w: s.w, h: s.h, name: s.name " Colour", alpha: 100, hidden: false
-        , tint: kind = "bar" ? 0xFF6F8FE0 : 0xFFBA0000, keep: false, grad: "", ticks: []}
+        , tint: temp ? 0 : kind = "bar" ? 0xFF6F8FE0 : 0xFFBA0000, keep: false, grad: temp ? "linear,0,100,0,0,1,0~0,FF7A3BFF~100,FFFFB020" : "", ticks: []}
 }
 BLNewRange() => {kind: "range", file: "", div: BLRangeDiv(0, 20), dx: -200, yb: 130, w: 400, h: 24, name: "Range", alpha: 100, hidden: false
     , tint: 0xFFFFDDA2, keep: false, grad: "", ticks: []}
@@ -56,6 +58,16 @@ BLExclude(w, on) {
 ; ---- the programs that draw them
 BLPartOf(l) => l.kind = "hotbar" ? 1 : 0
 BLShows(l) => BLIsLive(l) && !(l.HasProp("hidden") && l.hidden) && BLSpots().Has(l.file)
+BLFrame() {                                          ; the DEF. FRAME that shows, if it's recoloured
+    for l in BOLayers
+        if l.kind = "image" && l.file = BODefFrame && !(l.HasProp("hidden") && l.hidden)
+            return BOHow(l) != "" ? l : ""
+    return ""
+}
+BLTickInk(t, how) {
+    t.div := IsNumber(how) ? how : 0, t.cover := IsNumber(how) ? "" : how
+    return t
+}
 BLForget(part) {                                     ; its windows are gone
     BLRuns[part + 1].hwnd := 0, BLRuns[part + 1].sent := ""
     for n in BLWins.Clone()
@@ -96,6 +108,14 @@ BLSyncPart(part, run_) {
     for l in BOLayers
         if BLShows(l) && BLPartOf(l) = part
             st := BLGet(l.file), live.Push({kind: l.kind, file: l.file, tint: l.tint, div: l.div, alpha: BOLayerAlpha(l), grad: l.grad, row: st.row, cover: st.cover})
+    if !part && IsObject(l := BLFrame()) {           ; the temperature's tick: on its own layer(s), or one of its own,
+        how := BOHow(l), has := false                 ; last, so the layers' windows keep their numbers (BLWinOf)
+        for t in live
+            if t.file = "temp"
+                BLTickInk(t, how), has := true
+        if !has
+            live.Push(BLTickInk({kind: "bar", file: "temp", tint: 0, div: 0, alpha: BOLayerAlpha(l), grad: "", row: 0, cover: ""}, how))
+    }
     want := BOEnabled && live.Length
     if !run_.hwnd {
         if want && (!run_.at || A_TickCount - run_.at > 5000) {
@@ -148,7 +168,7 @@ BLLookShift(cx, cy, cw, ch) {
 BLCoverStart() {
     c := Map()
     for l in BOLayers
-        if l.kind = "bar" && BLSpots().Has(l.file) && !c.Has(l.file) {
+        if l.kind = "bar" && l.file != "temp" && BLSpots().Has(l.file) && !c.Has(l.file) {
             s := BLSpots()[l.file], rows := []
             for f in (s.h > 10 ? [0.5, 0.3, 0.7] : [0.5, 0.34, 0.67])
                 rows.Push({y: Floor(s.h * f), at: Map()})

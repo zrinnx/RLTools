@@ -717,7 +717,7 @@ BODoZone(z) {
         return RLTAsk("The name to write (in the game's letters)", "", BNAdd, , , 260)
     else if z = "newbar" {
         WinGetPos &wx, &wy, , , BOPanel
-        return RLTDropdown(["HEALTH BAR", "HUNGER BAR", "TOXICITY BAR", "LIVES NUMBER", "DAYS NUMBER", "HOTBAR"], wx + 20, wy + 82, 180, BOAddLive)
+        return RLTDropdown(["HEALTH BAR", "HUNGER BAR", "TOXICITY BAR", "TEMPERATURE", "LIVES NUMBER", "DAYS NUMBER", "HOTBAR"], wx + 20, wy + 82, 180, BOAddLive)
     }
     else if z = "newimg" {
         if (f := BOPickImage()) != "" {
@@ -817,7 +817,7 @@ BOAddLive(item) {
             BOStopEditing()
         return (BOPutOnTop(HBNew()), BOAdded(), BOResizePanel(), BORenderPanel(), HEOpen(BOLayers[1]))
     }
-    for p in [["HEALTH", "bar", "health"], ["HUNGER", "bar", "hunger"], ["TOX", "bar", "tox"], ["LIVES", "count", "lives"], ["DAYS", "count", "days"]]
+    for p in [["HEALTH", "bar", "health"], ["HUNGER", "bar", "hunger"], ["TOX", "bar", "tox"], ["TEMP", "bar", "temp"], ["LIVES", "count", "lives"], ["DAYS", "count", "days"]]
         if InStr(item, p[1]) = 1 {
             if BOEditing
                 BOStopEditing()

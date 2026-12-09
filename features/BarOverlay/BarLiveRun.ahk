@@ -51,7 +51,7 @@ BLTake(wParam, lParam, *) {
 
 BLTick() {
     static busy := false, next := 0
-    if busy || BLPart && A_TickCount < next
+    if busy || A_TickCount < next
         return
     busy := true
     try {
@@ -66,6 +66,7 @@ BLTick() {
             next := A_TickCount + (BLNow.speed ? Max(20, A_TickCount - t) : Max(50, 3 * (A_TickCount - t)))
             return
         }
+        next := !BLPart && BLNow.live.Length = 1 && BLNow.live[1].file = "temp" ? A_TickCount + 40 : 0      ; only the temperature's tick: calmer
         until_ := A_TickCount + 1
         while BLNow.on && BLNow.live.Length && A_TickCount < until_ {
             if BLPart ? HBTick() : BLLook()          ; something moved: every screen frame, until it's been still for 300 ms
@@ -87,14 +88,14 @@ BLLook() {
         BLSaid := BLOff, DllCall("PostMessage", "ptr", BLHost, "uint", 0x8024, "ptr", BLOff + 1, "ptr", 0)
     for i, l in now.live {
         s := BLSpots()[l.file], st := BLGet(l.file), x := ox + s.dx, y := top - s.yb + BLOff
-        if l.kind = "bar" {
+        if l.kind = "bar" && l.file != "temp" {
             row := Buffer(s.w * 4), sig := st.cover "|" st.row
             DllCall("RtlMoveMemory", "ptr", row, "ptr", gr.buf.Ptr + ((y + st.row) * gr.w + x) * 4, "uptr", s.w * 4)
             if !IsObject(st.pix) || st.sig != sig || DllCall("ntdll\RtlCompareMemory", "ptr", row, "ptr", st.pix, "uptr", s.w * 4, "uptr") != s.w * 4
                 st.level := BLLevel(BLCells(l.file, gr, x, y + st.row, s.w, st.cover), st.level), st.pix := row, st.sig := sig
             show := st.level != "" && st.level > 0 && (l.tint || l.grad != ""), key := show ? st.level : "-"      ; (no colour = ORIGINAL)
         } else {
-            if show := d != "" {
+            if show := d != "" || l.file = "temp" {
                 pix := Buffer(s.w * s.h * 4)
                 loop s.h
                     DllCall("RtlMoveMemory", "ptr", pix.Ptr + (A_Index - 1) * s.w * 4, "ptr", gr.buf.Ptr + ((y + A_Index - 1) * gr.w + x) * 4, "uptr", s.w * 4)
@@ -212,6 +213,11 @@ BLPaint(g, l, s) {
         DllCall("gdiplus\GdipDrawImageRectI", "ptr", g, "ptr", b, "int", 0, "int", 0, "int", s.w, "int", s.h)
         return DllCall("gdiplus\GdipDisposeImage", "ptr", b)
     }
+    if l.file = "temp" {                             ; its own colour behind the tick; the tick's (div, cover): the DEF. FRAME's
+        if !IsObject(st.pix) || !IsObject(at := BLTempTick(st.pix, s.w, s.h))
+            return
+        return BLPutPixels(g, BLTempPaint(st.pix, s.w, s.h, at, BLInk(l.div, l.cover, 416, 56, s.dx + 208, 139 - s.yb), BLInk(l.tint, l.grad, s.w, s.h)), s)
+    }
     if l.kind = "bar" {
         if st.level = "" || st.level < 1 || !(art := BLBarArt(l, s))
             return
@@ -232,10 +238,20 @@ BLPaint(g, l, s) {
             NumPut("uint", BLTint(NumGet(st.pix, (y * s.w + x) * 4, "uint") & 0xFFFFFF, num, l.div, BLEdge(x, y, s.h)), out, (y * s.w + x) * 4)
         }
     }
+    BLPutPixels(g, out, s)
+}
+BLPutPixels(g, buf, s) {
     b := 0
-    DllCall("gdiplus\GdipCreateBitmapFromScan0", "int", s.w, "int", s.h, "int", s.w * 4, "int", 0x26200A, "ptr", out, "ptr*", &b)
+    DllCall("gdiplus\GdipCreateBitmapFromScan0", "int", s.w, "int", s.h, "int", s.w * 4, "int", 0x26200A, "ptr", buf, "ptr*", &b)
     DllCall("gdiplus\GdipDrawImageRectI", "ptr", g, "ptr", b, "int", 0, "int", 0, "int", s.w, "int", s.h)
     DllCall("gdiplus\GdipDisposeImage", "ptr", b)
+}
+
+; (x, y) -> the colour there, of a solid colour or a gradient over w x h that starts at ox, oy; "" = neither
+BLInk(tint, grad, w, h, ox := 0, oy := 0) {
+    if IsObject(o := grad != "" ? GRParse(grad) : "")
+        return (geo => (x, y) => GRAt(o, GRSpot(geo, ox + x, oy + y)))(GRGeo(o, w, h))
+    return tint ? (x, y) => tint | 0xFF000000 : ""
 }
 
 ; the whole bar in the layer's colour, with the game's own light and dark rows; made once per colour
