@@ -69,7 +69,8 @@ GATE AUTOFILL  (Gaia only)
   - sk or sky = skycastle, sn = snail, si = sigil, co = counts, ca = cancel
   AFTER TEXT (on its row) adds your own text after every name it fills in.
   Options (SETTINGS > OPTIONS): press / by itself when the Gate box opens (NORMAL, FAST or INSTANT), press Enter
-  after filling, type the name instead of pasting it.
+  after filling, type the name instead of pasting it. NORMAL and FAST wait until you let go of the movement keys;
+  INSTANT doesn't: you keep moving, and the keys you hold don't type into the box until you let go of them.
   Your own short names: edit features\GateAutofill\gates.ini in Notepad, then restart RLTools. An update can
   replace that file, so keep a copy of what you add.
 

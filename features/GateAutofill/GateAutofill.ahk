@@ -18,11 +18,11 @@ global GATypeIt := IniRead(RLTINI, "GateAutofill", "TypeIt", 0) = 1      ; type 
 global GAAfter := Trim(IniRead(RLTINI, "GateAutofill", "AfterText", ""))   ; added after every fill (user, 2026-11-30)
 global GAHook := ""
 global GASlash := IniRead(RLTINI, "GateAutofill", "AutoSlash", 0) = 1
-global GASlashSt := {seen: 0, gone: 8, done: false}, GATitle := "", GANextLook := 0
+global GASlashSt := {seen: 0, done: false}, GATitle := "", GANextLook := 0
 ; where the title was last time, from the window's middle (kept between sessions: the first Gate is as quick)
 global GAAt := RegExMatch(IniRead(RLTINI, "GateAutofill", "TitleSpot", ""), "^(-?\d+),(-?\d+)$", &gaM) ? [Integer(gaM[1]), Integer(gaM[2])] : ""
 ; how fast (user, 2026-12-08): 0 NORMAL: two looks 40 ms apart, waits until you let go of the movement keys. 1 FAST: one
-; look every 20 ms. 2 INSTANT: one look every 10 ms, and held keys are let go of for you (kept out of the box)
+; look every 20 ms. 2 INSTANT: one look every 10 ms; held keys keep you moving and stay out of the box (GAHoldBack)
 global GASpeed := Max(0, Min(2, Integer(IniRead(RLTINI, "GateAutofill", "SlashSpeed", 0))))
 GAGetSpeed() => GASpeed
 GASetSpeed(n) {
@@ -80,38 +80,43 @@ GASlashTick() {
                 keys.Push(k)
         mouse := GetKeyState("LButton", "P") || GetKeyState("RButton", "P")
     }
-    if !GASlashStep(GASlashSt, open, RLTTyping, mouse || GASpeed < 2 && keys.Length, GASpeed ? 1 : 2, 320 // GATickMs())
+    if !GASlashStep(GASlashSt, open, RLTTyping, mouse || GASpeed < 2 && keys.Length, GASpeed ? 1 : 2, 320)
         return
+    if keys.Length
+        GAHoldBack(keys)                             ; (first: a repeat can't slip into the box meanwhile)
     SetKeyDelay 0, 20
-    for k in keys
-        SendEvent "{" k " up}"
     SendEvent "/"
     RLTSlash()                                       ; (our own key press doesn't fire the "/" hotkey)
     global GAGate := true                            ; just seen: no need to look again
-    if keys.Length
-        GAHoldBack(keys)
 }
-; INSTANT: keys still held down don't type into the box (each works again once you let go of it). Started after the
-; autofill's own listener, so that one doesn't see them either.
+; INSTANT: keys still held down keep you moving, as with your own "/" (user, 2026-12-09; they were let go of before), but
+; their repeats don't type into the box. Letting go of one reaches Roblox at once (you stop), and pressing it again types
+; it ("s" let go of, then "sk"). Started after the autofill's own listener, so that one doesn't see the repeats either.
 GAHoldBack(keys) {
-    static guard := "", left := []
+    static guard := "", left := Map()
     if IsObject(guard)
         guard.Stop()
-    guard := InputHook("L0 T3"), left := keys
+    guard := InputHook("L0 T10"), left := Map()
     guard.MinSendLevel := 1                          ; (never our own keys)
     for k in keys
-        guard.KeyOpt("{" k "}", "S")
+        guard.KeyOpt("{" k "}", "SN"), left[GetKeyVK(k)] := k
+    guard.OnKeyUp := Up
+    guard.OnEnd := Ended
     guard.Start()
-    SetTimer Watch, 10
-    Watch() {
-        i := left.Length
-        while i > 0 {
-            if !GetKeyState(left[i], "P")
-                guard.KeyOpt("{" left[i] "}", "-S"), left.RemoveAt(i)
-            i--
-        }
-        if !left.Length || !guard.InProgress
-            guard.Stop(), SetTimer(Watch, 0)
+    Up(ih, vk, sc) {
+        if !left.Has(vk)
+            return
+        k := left.Delete(vk)
+        ih.KeyOpt("{" k "}", "-S -N")
+        SendEvent "{" k " up}"                       ; its key-up was held back: Roblox gets it now
+        if !left.Count
+            ih.Stop()
+    }
+    Ended(ih) {                                      ; (10 s, or a new box): none stays held in Roblox
+        for vk, k in left.Clone()
+            if !GetKeyState(k, "P")
+                SendEvent "{" k " up}"
+        left.Clear()
     }
 }
 ; is the Gate box on screen? Looks where it was last time (quick); now and then in the middle of the window

@@ -115,15 +115,17 @@ GATitleFind(t, gr) {
     return spot
 }
 ; press "/" now? Once each time the box opens, when it has been there for `need` looks, you aren't typing already, and
-; no key that would type into it (or mouse button) is held. st: {seen, gone, done}
-GASlashStep(st, open, typing, held, need := 2, gone := 8) {
+; no key that would type into it (or mouse button) is held. st: {seen, done, last}. A new box = gone for `gone` ms since
+; it was last seen: real time, not a count of looks (a busy, slower PC looked less often, and Gate cast again within a few
+; seconds counted as the same box: the auto "/" seemed to work only now and then, the user's Win10 PC 2026-12-09)
+GASlashStep(st, open, typing, held, need := 2, gone := 320, now := A_TickCount) {
     if !open {
         st.seen := 0
-        if ++st.gone >= gone                          ; (a third of a second)
+        if !st.HasOwnProp("last") || now - st.last >= gone
             st.done := false
         return false
     }
-    st.gone := 0
+    st.last := now
     if st.done || ++st.seen < need
         return false
     if typing {                                      ; you pressed it yourself
