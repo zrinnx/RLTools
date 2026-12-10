@@ -1,6 +1,8 @@
 ; ============================================================================
 ;  SlotLogic - the hotbar and the spell table, pure logic (no screen), tested by tests\test_slots.ahk.
-;    SWSlotRects(x, y, w, h)   the boxed hotbar split into its 12 slots: [{x, y, w, h}, ...]
+;    SWSlotRects(x, y, w, h, odd)   the boxed hotbar split into its 12 slots: [{x, y, w, h}, ...]. odd: the 11 places half a
+;                              slot over, where the slots are with an odd number of items (the hotbar is centred; 2026-12-09)
+;    SWPickGrid(even, odd)     the cream shares on both: [grid (0 even, 1 odd), selected slot or 0]
 ;    SWSelectedSlot(colours)   colours[i] = 0xRRGGBB from slot i's top border; the one that is the selected
 ;                              slot's cream (#FFF8EE, GAME-HUD.md), or 0 if none or more than one
 ;    SWPicSolid(kept, w, h)    is a taught picture solid enough to match only its own spell? (kept = its
@@ -9,13 +11,20 @@
 ;                              group: regular | mage | feed | event (the picker tab; 3rd field)})
 ; ============================================================================
 
-SWSlotRects(x, y, w, h) {
-    r := []
-    loop 12 {
-        x1 := x + Round(w * (A_Index - 1) / 12), x2 := x + Round(w * A_Index / 12)
+SWSlotRects(x, y, w, h, odd := false) {
+    r := [], sh := odd ? w / 24 : 0
+    loop odd ? 11 : 12 {
+        x1 := x + Round(sh + w * (A_Index - 1) / 12), x2 := x + Round(sh + w * A_Index / 12)
         r.Push({x: x1, y: y, w: x2 - x1, h: h})
     }
     return r
+}
+; the selected slot is whole on its own grid, and split in two (neither clearly ahead) on the other
+SWPickGrid(even, odd) {
+    a := SWBestSlot(even), b := SWBestSlot(odd)
+    if a && b                                        ; both clear: the creamier one
+        return even[a] >= odd[b] ? [0, a] : [1, b]
+    return b ? [1, b] : [0, a]
 }
 
 SWSelectedSlot(colours) {

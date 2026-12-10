@@ -204,24 +204,30 @@ SWTick() {
         return
     }
     gr := RLTGrab(hb.x, hb.y, hb.w, hb.h)
-    shares := []
-    for r in rects {                                 ; a 6x6 grid inside each slot
-        pts := []
-        loop 6 {
-            px := r.x - hb.x + Round(r.w * A_Index / 7)
-            loop 6
-                pts.Push(RLTGrabPix(gr, Min(gr.w - 1, px), Min(gr.h - 1, Round(r.h * A_Index / 7))))
+    Shares(list) {
+        s := []
+        for r in list {                              ; a 6x6 grid inside each slot
+            pts := []
+            loop 6 {
+                px := r.x - hb.x + Round(r.w * A_Index / 7)
+                loop 6
+                    pts.Push(RLTGrabPix(gr, Max(0, Min(gr.w - 1, px)), Min(gr.h - 1, Round(r.h * A_Index / 7))))
+            }
+            s.Push(SWCreamShare(pts))
         }
-        shares.Push(SWCreamShare(pts))
+        return s
     }
-    slot := SWBestSlot(shares)
+    odd := SWSlotRects(hb.x, hb.y, hb.w, hb.h, true)
+    pick := SWPickGrid(Shares(rects), Shares(odd)), slot := pick[2]
+    if pick[1]                                       ; an odd number of items: the slots are half a slot over
+        rects := odd
     ; no hotbar slot: a cream slot in the open inventory (the same look, user's screenshot 2026-11-30)
     invKey := "", invRect := ""
     if !slot && SWFindInvSlot(hb, &invRect)
         invKey := "i" invRect.x // 8 "," invRect.y // 8, SWInvSeenAt := A_TickCount
     switch SWWhich(slot, invKey, SWKeyCleared) {
         case "hot":
-            id := slot "", rect := rects[slot], SWKeyCleared := false
+            id := (pick[1] ? "h" : "") slot, rect := rects[slot], SWKeyCleared := false
         case "inv":
             id := invKey, rect := invRect, SWKeyCleared := false
         case "keep":                                 ; inventory closed: the last item is still equipped
