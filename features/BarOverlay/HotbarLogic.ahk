@@ -178,6 +178,8 @@ HBPaint(gr, x, y, pick, sel, out, ow, ox) {
     }
     loop HBH {
         r := A_Index - 1, sy := y + r, mid := r >= 19 && r <= 62, inRow := r >= 10 && r <= 71
+        own := r >= 5 && r <= 75                     ; a slot's own border: rows 9-72, the selected one 7-74. Above it, with the
+                                                     ; inventory open, is the inventory's frame: the same copper, not ours (2026-12-09)
         tabRow := r <= 17 && HBNear(RLTGrabPix(gr, x + 26, sy), 0x454551, 3) && HBNear(RLTGrabPix(gr, x + 43, sy), 0x454551, 3)
         from := gr.buf.Ptr + (sy * gr.w + x) * 4, to := out.Ptr + (r * ow + ox) * 4
         loop HBW {
@@ -186,6 +188,8 @@ HBPaint(gr, x, y, pick, sel, out, ow, ox) {
                 v := words.Has(p) ? words[p] : words[p] := Words1(p)
             else if tabRow && c >= 27 && c <= 42
                 v := keys.Has(p) ? keys[p] : keys[p] := Keys1(p)
+            else if !own || c < 1 || c > 70
+                v := ""
             else {
                 inside := inRow && c >= 4 && c <= 65, k := inside ? p : -1 - p
                 v := ring.Has(k) ? ring[k] : ring[k] := Ring1(p, inside)

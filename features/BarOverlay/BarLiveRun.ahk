@@ -165,10 +165,13 @@ HBLook(gr, x, y, text) {
     if (d := HBShift(gr, x, y, HBOff)) != HBOff
         HBOff := d, all := true
     y += HBOff
+    static settle := 0
     if (ph := HBPhase(gr, x, y, HBPh)) != HBPh {     ; an odd number of slots now, or even again: a new grid
-        HBPh := ph, all := true, HBKinds := []
+        HBPh := ph, all := true, HBKinds := [], settle := A_TickCount + 500
         DllCall("RtlZeroMemory", "ptr", HBOut, "uptr", HBOut.Size)
     }
+    if A_TickCount < settle                          ; the game moves its slots over a few frames: every slot again till it's
+        all := true                                  ; done, or a half-moved one stays (a slot's edge between 9 and 0, 2026-12-09)
     if !HBDc {
         NumPut("uint", 40, "int", w, "int", -78, "ushort", 1, "ushort", 32, bi)
         HBDc := DllCall("CreateCompatibleDC", "ptr", 0, "ptr")
