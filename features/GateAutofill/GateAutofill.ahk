@@ -18,20 +18,26 @@ global GATypeIt := IniRead(RLTINI, "GateAutofill", "TypeIt", 0) = 1      ; type 
 global GAAfter := Trim(IniRead(RLTINI, "GateAutofill", "AfterText", ""))   ; added after every fill (user, 2026-11-30)
 global GAHook := ""
 global GASlash := IniRead(RLTINI, "GateAutofill", "AutoSlash", 0) = 1
-global GASlashSt := {seen: 0, done: false}, GATitle := "", GANextLook := 0
+global GATitle := "", GANextLook := 0
 ; where the title was last time, from the window's middle (kept between sessions: the first Gate is as quick)
 global GAAt := RegExMatch(IniRead(RLTINI, "GateAutofill", "TitleSpot", ""), "^(-?\d+),(-?\d+)$", &gaM) ? [Integer(gaM[1]), Integer(gaM[2])] : ""
 ; how fast (user, 2026-12-08): 0 NORMAL: two looks 40 ms apart, waits until you let go of the movement keys. 1 FAST: one
-; look every 20 ms. 2 INSTANT: one look every 10 ms; held keys keep you moving and stay out of the box (GAHoldBack)
+; look every 20 ms. 2 INSTANT: one look every 10 ms; held keys keep you moving and stay out of the box. The looking and
+; pressing is GateSlashRun.ahk, a small program of its own (2026-12-09, why: see there); this file starts it and tells it
+; when to keep still (GASlashSync)
 global GASpeed := Max(0, Min(2, Integer(IniRead(RLTINI, "GateAutofill", "SlashSpeed", 0))))
 GAGetSpeed() => GASpeed
 GASetSpeed(n) {
     global GASpeed := Mod(n, 3)
     IniWrite GASpeed, RLTINI, "GateAutofill", "SlashSpeed"
-    SetTimer GASlashTick, GASlash ? GATickMs() : 0
+    GASlashSync()
 }
-GATickMs() => [40, 20, 10][GASpeed + 1]
-SetTimer GASlashTick, GASlash ? GATickMs() : 0
+global GASlashRunFile := GADir "\GateSlashRun.ahk", GSRun := {hwnd: 0, sent: "", at: 0}
+if !(A_Args.Length && A_Args[1] = "--preview") {
+    OnMessage(0x8041, GASlashHello), OnMessage(0x8045, GASlashPressed)
+    RLTTypingFns.Push((on) => GASlashSync()), RLTSuspendFns.Push((on) => GASlashSync())
+    SetTimer GASlashSync, 100
+}
 RLTSlashFns.Push(GAOnSlash)
 RLTSuspendFns.Push((on) => on ? GAStopHooks() : 0)
 
@@ -63,62 +69,45 @@ GAGetSlash() => GASlash
 GASetSlash(on) {
     global GASlash := on
     IniWrite on ? 1 : 0, RLTINI, "GateAutofill", "AutoSlash"
-    SetTimer GASlashTick, on ? GATickMs() : 0
+    GASlashSync()
     if on && !FileExist(GATitlePng) {
         ToolTip "First teach it the Gate box: FEATURES > Gate Autofill > SET UP."
         SetTimer () => ToolTip(), -4000
     }
 }
-; the Gate box just opened: press "/" for the user, then listen like after their own
-GASlashTick() {
-    if SABusy() || RLTSuspended || !RLTRobloxActive() || RLTPickPrompt != ""
+; the auto "/" program (GateSlashRun.ahk): started while the option is on, told when to keep still, ended when it's off
+GASlashSync() {
+    if GSRun.hwnd && !DllCall("IsWindow", "ptr", GSRun.hwnd)
+        GSRun.hwnd := 0
+    if !GASlash {
+        if GSRun.hwnd
+            DllCall("PostMessage", "ptr", GSRun.hwnd, "uint", 0x8043, "ptr", 0, "ptr", 0), GSRun.hwnd := 0
         return
-    open := GABoxSeen(), mouse := false, keys := []
-    if open && !GASlashSt.done {
-        for k in ["w", "a", "s", "d", "q", "e", "f", "g", "Space"]
-            if GetKeyState(k, "P")
-                keys.Push(k)
-        mouse := GetKeyState("LButton", "P") || GetKeyState("RButton", "P")
     }
-    if !GASlashStep(GASlashSt, open, RLTTyping, mouse || GASpeed < 2 && keys.Length, GASpeed ? 1 : 2, 320)
+    if !GSRun.hwnd {
+        if A_TickCount - GSRun.at > 5000 || !GSRun.at {
+            GSRun.at := A_TickCount
+            try Run '"' A_AhkPath '" "' GASlashRunFile '" ' A_ScriptHwnd ' "' RLTINI '"'
+        }
         return
-    if keys.Length
-        GAHoldBack(keys)                             ; (first: a repeat can't slip into the box meanwhile)
-    SetKeyDelay 0, 20
-    SendEvent "/"
-    RLTSlash()                                       ; (our own key press doesn't fire the "/" hotkey)
+    }
+    st := (SABusy() || RLTSuspended || RLTPickPrompt != "" ? 1 : 0) | (RLTTyping ? 2 : 0)
+    if st "|" GASpeed != GSRun.sent
+        GSRun.sent := st "|" GASpeed, DllCall("PostMessage", "ptr", GSRun.hwnd, "uint", 0x8042, "ptr", st, "ptr", GASpeed)
+}
+GASlashHello(wParam, *) {
+    GSRun.hwnd := wParam, GSRun.sent := ""
+    GASlashSync()
+    return 0
+}
+; it pressed "/": listen like after your own (our own and its key presses don't fire the "/" hotkey)
+GASlashPressed(*) {
+    SetTimer(() => (RLTSlash(), GSRun.sent := "", GASlashSync()), -1)     ; (not inside the message)
     global GAGate := true                            ; just seen: no need to look again
+    return 0
 }
-; INSTANT: keys still held down keep you moving, as with your own "/" (user, 2026-12-09; they were let go of before), but
-; their repeats don't type into the box. Letting go of one reaches Roblox at once (you stop), and pressing it again types
-; it ("s" let go of, then "sk"). Started after the autofill's own listener, so that one doesn't see the repeats either.
-GAHoldBack(keys) {
-    static guard := "", left := Map()
-    if IsObject(guard)
-        guard.Stop()
-    guard := InputHook("L0 T10"), left := Map()
-    guard.MinSendLevel := 1                          ; (never our own keys)
-    for k in keys
-        guard.KeyOpt("{" k "}", "SN"), left[GetKeyVK(k)] := k
-    guard.OnKeyUp := Up
-    guard.OnEnd := Ended
-    guard.Start()
-    Up(ih, vk, sc) {
-        if !left.Has(vk)
-            return
-        k := left.Delete(vk)
-        ih.KeyOpt("{" k "}", "-S -N")
-        SendEvent "{" k " up}"                       ; its key-up was held back: Roblox gets it now
-        if !left.Count
-            ih.Stop()
-    }
-    Ended(ih) {                                      ; (10 s, or a new box): none stays held in Roblox
-        for vk, k in left.Clone()
-            if !GetKeyState(k, "P")
-                SendEvent "{" k " up}"
-        left.Clear()
-    }
-}
+; the title or its spot changed: the auto "/" reads them again
+GASlashReload() => GSRun.hwnd && DllCall("PostMessage", "ptr", GSRun.hwnd, "uint", 0x8044, "ptr", 0, "ptr", 0)
 ; is the Gate box on screen? Looks where it was last time (quick); now and then in the middle of the window
 GABoxSeen(now := false, quick := false) {
     global GATitle, GAAt, GANextLook
@@ -158,6 +147,7 @@ GABoxSeen(now := false, quick := false) {
     }
     GAAt := [fx - mx, fy - my]
     IniWrite GAAt[1] "," GAAt[2], RLTINI, "GateAutofill", "TitleSpot"              ; (TitleAt, before 2026-12-08, could be a white spot)
+    GASlashReload()
     return true
 }
 
@@ -196,7 +186,7 @@ GAHookOn() {
     GAHook.OnChar := GAOnChar, GAHook.OnKeyDown := GAOnKey
     GAHook.Start()
 }
-; "/" as a hotkey, or pressed by GASlashTick: the listener sees it too, usually right after or before this
+; "/" as a hotkey, or pressed by GateSlashRun.ahk: the listener sees it too, usually right after or before this
 GAOnSlash() {
     if !GAEnabled || RLTSuspended
         return
@@ -346,6 +336,8 @@ GASetup() {
 GASetTitle(x, y, w, h) {
     global GATitle := "", GAAt := ""                 ; (read again)
     ok := RLTSaveMask(x, y, w, h, GATitlePng, GAIsWhite)
+    IniDelete RLTINI, "GateAutofill", "TitleSpot"
+    GASlashReload()
     ToolTip ok ? "Gate Autofill is set up." : "No white text in that box. Try again from SET UP.", x, y + h + 8
     SetTimer () => ToolTip(), -2500
 }
