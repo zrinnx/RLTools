@@ -1,19 +1,23 @@
 ; ============================================================================
 ;  HotbarLogic - the hotbar recolour (General Overlay, kind "hotbar"; user, 2026-12-08). Pure logic, tested by
 ;  tests\test_hotbar.ahk. Reads {w, h, buf} pixel copies (core/Screen.ahk), never the screen.
-;  Each of the 12 slots is a cell of 72 x 78, the first one's top-left 431 px left of the window's centre, 81 px up.
+;  Each of the 12 slots is a cell of 72 x 78, the first one's top-left 431 px left of the window's centre, 81 px up. The hotbar is
+;  centred: with an odd number of slots they sit half a slot (36 px) off that grid (user, 2026-12-09: 11 slots were recoloured
+;  half and half). HBPhase tells which grid they're on.
 ;  The selected slot is cream and 2 px bigger on every side, so parts are told apart by their colour, not by fixed spots.
 ;  What isn't one of the game's own card colours (scenery, gems, the x20 tags, something over a slot) stays as it is.
 ;    HBParts()                    [key, its name in the list, what the first choice is called], ...
 ;    HBRead(text) / HBText(m)     the colours as text ("card:FF2A1F14/name:linear,0,..."), kept in the layer's grad
 ;    HBInk(value, w, h)           a colour or gradient ready for HBAt(ink, x, y)
 ;    HBShift(gr, x, y, prev)      how far down the hotbar sits (-1, 0, 1); prev when no slot shows it
+;    HBPhase(gr, x, y, prev)      0 = the slots are on the 12-slot grid (an even number), 36 = half a slot off (odd); prev when none shows
+;    HBCells(phase)               how many cells that grid has (12 or 11)
 ;    HBState(gr, x, y)            0 = an ordinary slot, 1 = the selected one, -1 = no card there
 ;    HBGem(gr, x, y)              "red", "blue", "yellow", "tan", "green", "purple", "white" or "" (a stack has no gem). Ordinary slots only
 ;    HBPick(inks, sel, gem)       which colours this slot uses: {card, name, border, key, tab}, each an ink or ""
 ;    HBPaint(gr, x, y, pick, sel, out, ow, ox)     one slot recoloured into out (ow wide, ARGB) at column ox
 ;    HBPartAt(x, y, gem)          the editor's three sample slots (ordinary, selected, with that gem): the part at a pixel
-;    HBMask()                     the pixels that are always inside a slot, whatever size it is: what to watch for changes
+;    HBMask(phase)                the pixels that are always inside a slot, whatever size it is: what to watch for changes
 ; ============================================================================
 global HBW := 72, HBH := 78, HBSlots := 12
 
@@ -75,6 +79,27 @@ HBShift(gr, x, y, prev) {
                 return d
         }
     return prev
+}
+
+; a slot's key tab (the 1 2 3 box): cream beside its number, columns 29 and 40, on most of rows 6-15 (2 px off is fine: the
+; selected slot is bigger). Half a slot off, those columns are in the gap between two slots.
+HBTab(gr, x, y) {
+    hits := 0
+    loop 10
+        hits += HBNear(RLTGrabPix(gr, x + 29, y + 5 + A_Index), 0xFFDDA2, 10) && HBNear(RLTGrabPix(gr, x + 40, y + 5 + A_Index), 0xFFDDA2, 10)
+    return hits >= 6
+}
+HBCells(phase) => phase ? HBSlots - 1 : HBSlots
+HBPhase(gr, x, y, prev) {
+    best := prev, most := 0
+    for ph in [0, HBW // 2] {
+        n := 0
+        loop HBCells(ph)
+            n += HBTab(gr, x + ph + (A_Index - 1) * HBW, y)
+        if n > most
+            best := ph, most := n
+    }
+    return best
 }
 
 HBState(gr, x, y) {
@@ -183,16 +208,16 @@ HBPartAt(x, y, gem) {
     return i = 2 ? gem : pre "card"
 }
 
-HBMask() {
-    static buf := ""
-    if IsObject(buf)
-        return buf
-    w := HBW * HBSlots, buf := Buffer(w * HBH * 4, 0)
+HBMask(phase := 0) {
+    static bufs := Map()
+    if bufs.Has(phase)
+        return bufs[phase]
+    w := HBW * HBSlots, buf := bufs[phase] := Buffer(w * HBH * 4, 0)
     for z in [[8, 19, 61, 62], [4, 31, 7, 31], [28, 7, 41, 14], [32, 66, 38, 71], [20, 66, 50, 68]]      ; name, left edge, key, gem, tag
         loop z[4] - z[2] + 1 {
             r := z[2] + A_Index - 1
-            loop HBSlots
-                DllCall("RtlFillMemory", "ptr", buf.Ptr + (r * w + (A_Index - 1) * HBW + z[1]) * 4, "uptr", (z[3] - z[1] + 1) * 4, "uchar", 255)
+            loop HBCells(phase)
+                DllCall("RtlFillMemory", "ptr", buf.Ptr + (r * w + phase + (A_Index - 1) * HBW + z[1]) * 4, "uptr", (z[3] - z[1] + 1) * 4, "uchar", 255)
         }
     return buf
 }

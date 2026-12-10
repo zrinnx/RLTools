@@ -22,7 +22,7 @@ OnError((*) => ExitApp(1))                           ; never a box over the game
 global BLHost := A_Args.Length ? Integer(A_Args[1]) : 0, BODefFrame := A_Args.Length > 1 ? A_Args[2] : ""
 global BLPart := A_Args.Length > 2 && A_Args[3] = "1" ? 1 : 0
 global BLNow := {on: 0, dim: 0, speed: 0, live: []}, BLWins := [], BLOff := 0, BLSaid := "", BLArt := Map(), BLVer := 0
-global HBOff := 0, HBTurn := 0, HBWas := "", HBOut := Buffer(864 * 78 * 4, 0), HBInks := Map(), HBKinds := [], HBDc := 0, HBBits := 0
+global HBOff := 0, HBPh := 0, HBTurn := 0, HBWas := "", HBOut := Buffer(864 * 78 * 4, 0), HBInks := Map(), HBKinds := [], HBDc := 0, HBBits := 0
 if !DllCall("IsWindow", "ptr", BLHost)
     ExitApp
 if !DllCall("GetModuleHandle", "str", "gdiplus", "ptr")
@@ -154,7 +154,7 @@ HBTick() {
 ; the hotbar: which slots look different from last time, and those recoloured into HBOut. Only what's always inside a slot is
 ; compared (HBMask), all of it at once; so the scenery between the slots can move as it likes.
 HBLook(gr, x, y, text) {
-    global HBOff, HBTurn, HBWas, HBInks, HBKinds, HBDc, HBBits
+    global HBOff, HBPh, HBTurn, HBWas, HBInks, HBKinds, HBDc, HBBits
     static colours := "-", w := 864, size := 864 * 78 * 4, bi := Buffer(40, 0), sbi := Buffer(40, 0)
     all := false
     if text != colours {                             ; other colours: every slot again
@@ -165,21 +165,25 @@ HBLook(gr, x, y, text) {
     if (d := HBShift(gr, x, y, HBOff)) != HBOff
         HBOff := d, all := true
     y += HBOff
+    if (ph := HBPhase(gr, x, y, HBPh)) != HBPh {     ; an odd number of slots now, or even again: a new grid
+        HBPh := ph, all := true, HBKinds := []
+        DllCall("RtlZeroMemory", "ptr", HBOut, "uptr", HBOut.Size)
+    }
     if !HBDc {
         NumPut("uint", 40, "int", w, "int", -78, "ushort", 1, "ushort", 32, bi)
         HBDc := DllCall("CreateCompatibleDC", "ptr", 0, "ptr")
         DllCall("SelectObject", "ptr", HBDc, "ptr", DllCall("CreateDIBSection", "ptr", HBDc, "ptr", bi, "uint", 0, "ptr*", &HBBits, "ptr", 0, "uint", 0, "ptr"))
     }
     NumPut("uint", 40, "int", gr.w, "int", -78, "ushort", 1, "ushort", 32, sbi)
-    DllCall("RtlMoveMemory", "ptr", HBBits, "ptr", HBMask(), "uptr", size)                        ; mask AND the copy
+    DllCall("RtlMoveMemory", "ptr", HBBits, "ptr", HBMask(HBPh), "uptr", size)                        ; mask AND the copy
     DllCall("StretchDIBits", "ptr", HBDc, "int", 0, "int", 0, "int", w, "int", 78, "int", x, "int", 0, "int", w, "int", 78
         , "ptr", gr.buf.Ptr + y * gr.w * 4, "ptr", sbi, "uint", 0, "uint", 0x8800C6)
     DllCall("GdiFlush")
     if !all && IsObject(HBWas) && DllCall("ntdll\RtlCompareMemory", "ptr", HBBits, "ptr", HBWas, "uptr", size, "uptr") = size
         return
     did := false
-    loop HBSlots {
-        i := A_Index, cx := (i - 1) * HBW
+    loop HBCells(HBPh) {
+        i := A_Index, cx := HBPh + (i - 1) * HBW
         if !all && IsObject(HBWas) && HBSame(cx, w)
             continue
         sel := HBState(gr, x + cx, y)
