@@ -28,18 +28,27 @@ RLTOverlayNew(dim := false) {
     return o
 }
 
-; leave a window out of screen copies (aff 0x11) or not (0); true = done. Windows 10 refuses it for a hidden window
-; (error 8; Windows 11 doesn't, user's Win10 PC 2026-12-09), so a hidden one is shown for the moment: a layered window
-; that was never drawn shows nothing.
-RLTExclude(hwnd, aff := 0x11) {
-    if DllCall("SetWindowDisplayAffinity", "ptr", hwnd, "uint", aff)
+; leave a window out of screen copies (aff 0x11) or not (0); true = done. Windows 10 refuses it (error 8) for a
+; per-pixel layered window (UpdateLayeredWindow, as every overlay draws), Windows 11 doesn't. Windows 10 takes it for a plain
+; see-through one (SetLayeredWindowAttributes), and the window stays left out when it's turned back into a per-pixel one
+; (user's Win10 PC, recolour check 4, 2026-12-09). Turning it back wipes its picture: draw it again after.
+RLTExclude(hwnd, aff := 0x11, win10 := false) {     ; (win10 = the Windows 10 way, for a test on Windows 11)
+    if !win10 && DllCall("SetWindowDisplayAffinity", "ptr", hwnd, "uint", aff)
         return true
-    if DllCall("IsWindowVisible", "ptr", hwnd)
+    if !aff
         return false
-    DllCall("ShowWindow", "ptr", hwnd, "int", 8)             ; SW_SHOWNA: no focus change
-    ok := DllCall("SetWindowDisplayAffinity", "ptr", hwnd, "uint", aff) != 0
-    DllCall("ShowWindow", "ptr", hwnd, "int", 0)
+    ex := DllCall("GetWindowLongPtr", "ptr", hwnd, "int", -20, "ptr")
+    RLTLayeredAgain(hwnd, ex)
+    ok := false
+    for alpha in [0, 255]                            ; 0 first: nothing shows meanwhile
+        if !ok && DllCall("SetLayeredWindowAttributes", "ptr", hwnd, "uint", 0, "uchar", alpha, "uint", 2)
+            ok := DllCall("SetWindowDisplayAffinity", "ptr", hwnd, "uint", aff) != 0
+    RLTLayeredAgain(hwnd, ex)                        ; per-pixel again (UpdateLayeredWindow works after this)
     return ok
+}
+RLTLayeredAgain(hwnd, ex) {
+    DllCall("SetWindowLongPtr", "ptr", hwnd, "int", -20, "ptr", ex & ~0x80000)
+    DllCall("SetWindowLongPtr", "ptr", hwnd, "int", -20, "ptr", ex | 0x80000)
 }
 
 ; o.alpha (0..255, optional) = its own opacity; dimmed = 20 % of that (user, test run 10)

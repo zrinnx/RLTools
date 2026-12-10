@@ -132,7 +132,7 @@ BLPut(i, l, s, show, key, off, now, ver) {
     DllCall("gdiplus\GdipDisposeImage", "ptr", bmp)
     aff := 0
     if !was && DllCall("GetWindowDisplayAffinity", "ptr", w.hwnd, "uint*", &aff) && aff != 0x11
-        RLTExclude(w.hwnd)                           ; (in case Windows 10 dropped it while hidden)
+        RLTExclude(w.hwnd), w.key := ""              ; (in case Windows dropped it while hidden; this wipes the picture: drawn again next look)
     if !was
         DllCall("PostMessage", "ptr", BLHost, "uint", 0x8022, "ptr", i + 1000 * BLPart, "ptr", w.hwnd)
     return true
