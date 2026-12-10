@@ -46,7 +46,7 @@ GREdit(title, text, onChange, onEnd) {
         GRTell(true)
 }
 
-GRIsOpen() => DllCall("IsWindowVisible", "ptr", GRWin.Hwnd) || !!GRParkedOpen()
+GRIsOpen() => IsSet(GRWin) && DllCall("IsWindowVisible", "ptr", GRWin.Hwnd) || !!GRParkedOpen()
 GRParkedOpen() {                                     ; hidden for a moment because you tabbed out
     for p in RLTParked
         if p = GRWin

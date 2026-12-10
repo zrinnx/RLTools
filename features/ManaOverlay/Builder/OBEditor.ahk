@@ -36,7 +36,7 @@ OnMessage(0x202, OBEdUp)
 OnMessage(0x20A, OBEdWheel)
 OnMessage(0x100, OBEdKey)
 
-OBEdOpen() => DllCall("IsWindowVisible", "ptr", OBEd.Hwnd)
+OBEdOpen() => IsSet(OBEd) && DllCall("IsWindowVisible", "ptr", OBEd.Hwnd)
 
 OBOpenEditor() {
     global OBSel, OBView := "bar"
@@ -129,7 +129,7 @@ OBDelete(i) {
     OBEdRender()
 }
 
-OBPxOpen() => DllCall("IsWindowVisible", "ptr", OBPx.Hwnd)
+OBPxOpen() => IsSet(OBPx) && DllCall("IsWindowVisible", "ptr", OBPx.Hwnd)
 
 OBDuplicate(i) {
     global OBSel

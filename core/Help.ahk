@@ -15,7 +15,7 @@ HLWin.BackColor := "2A1F14", HLWin.MarginX := 0, HLWin.MarginY := 0
 global HLPic := HLWin.AddPicture("x0 y0 w" HLW " h" HLH " +0xE")
 OnMessage(0x201, HLClick)
 
-HLOpen() => DllCall("IsWindowVisible", "ptr", HLWin.Hwnd)
+HLOpen() => IsSet(HLWin) && DllCall("IsWindowVisible", "ptr", HLWin.Hwnd)
 HLSaved() => HLClamp(IniRead(RLTINI, "Tutorial", "Step", 1))
 
 ; the ? button
