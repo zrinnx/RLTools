@@ -114,12 +114,12 @@ BLLook() {
 BLPut(i, l, s, show, key, off, now, ver) {
     while BLWins.Length < i {
         w := RLTOverlayNew(true), w.key := ""
-        w.ok := RLTExclude(w.hwnd)                   ; (an old Windows can't: it would only see itself)
+        w.ok := RLTExclude(w)                   ; (an old Windows can't: it would only see itself)
         BLWins.Push(w)
     }
     w := BLWins[i], key := l.file "|" key "|" off "|" ver
     if !w.ok && w.key != key
-        w.ok := RLTExclude(w.hwnd)                   ; tried again
+        w.ok := RLTExclude(w)                   ; tried again
     if !w.ok || w.key = key
         return false
     w.key := key, was := w.shown
@@ -132,7 +132,7 @@ BLPut(i, l, s, show, key, off, now, ver) {
     DllCall("gdiplus\GdipDisposeImage", "ptr", bmp)
     aff := 0
     if !was && DllCall("GetWindowDisplayAffinity", "ptr", w.hwnd, "uint*", &aff) && aff != 0x11
-        RLTExclude(w.hwnd), w.key := ""              ; (in case Windows dropped it while hidden; this wipes the picture: drawn again next look)
+        RLTExclude(w), w.key := ""              ; (in case Windows dropped it while hidden; this wipes the picture: drawn again next look)
     if !was
         DllCall("PostMessage", "ptr", BLHost, "uint", 0x8022, "ptr", i + 1000 * BLPart, "ptr", w.hwnd)
     return true

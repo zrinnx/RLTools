@@ -23,7 +23,7 @@ for it in IHItems
     if !IsObject(it.frame)
         IHMigrate(it)
 global IHWin := RLTOverlayNew()
-SetTimer(() => RLTExclude(IHWin.hwnd), -1)          ; WDA_EXCLUDEFROMCAPTURE, once RLTools has loaded (on Windows 10 it shows the window for a moment)
+SetTimer(() => RLTExclude(IHWin), -1)               ; WDA_EXCLUDEFROMCAPTURE, once RLTools has loaded
 global IHLast := ""
 global IHW := 420, IHH := 200, IHZones := Map()
 global IHPanel := Gui("+AlwaysOnTop -Caption +ToolWindow -DPIScale +E0x02000000", "Inventory Highlighting")
