@@ -132,7 +132,7 @@ GSHoldBack(keys) {
     static guard := "", left := Map()
     if IsObject(guard)
         guard.Stop()
-    guard := InputHook("L0 T10"), left.Clear()
+    guard := InputHook("V L0 T10"), left.Clear()   ; V: every other key types as usual (without it, all typing waited)
     guard.MinSendLevel := 1                          ; (never our own keys)
     for k in keys
         guard.KeyOpt("{" k "}", "SN"), left[GetKeyVK(k)] := k
