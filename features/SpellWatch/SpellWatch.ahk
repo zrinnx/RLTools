@@ -25,7 +25,7 @@ global SWSpells := SPLoad(SWDir "\spells.ini")
 global SWEnabled := IniRead(RLTINI, "SpellWatch", "On", 1) = 1
 SWTrimAllTaught()
 global SWTaught := SWLoadTaught()                    ; Name -> has snap (true/false)
-global SWCur := "", SWSlot := 0, SWNextLook := 0
+global SWCur := "", SWSlot := 0, SWNextLook := 0, SWSeen := Map()           ; SWSeen: slot looks -> spell (SWLookKey)
 global SWSelId := "", SWKeyCleared := false, SWInvSeenAt := 0   ; the selection's id ("3" or "i<x>,<y>"); see SWTick
 global SWKeySel := 0                                 ; Selection Watching off: the slot from the keys pressed
 global SWNewPic := SWDir "\taught\_new.png"
@@ -238,13 +238,35 @@ SWTick() {
     }
     if id != SWSelId || A_TickCount >= SWNextLook {
         SWSlot := slot, SWSelId := id
-        SWCur := SWRecognise(rect)
-        SWPotionSel := SWCur = "" ? SWIsPotion(rect) : ""
+        ; each picture search waits for a screen frame, one per taught spell: on a slower PC that kept RLTools busy all the
+        ; time (Windows 10, 2026-12-09: spells seen late, unselecting seen late, the menu slow). So a slot that looks the
+        ; same as before (one copy, compared) gets the same answer; a miss is looked for again after 1 s.
+        k := SWLookKey(rect), seen := k != "" && SWSeen.Has(k) ? SWSeen[k] : ""
+        if IsObject(seen) && (seen.found || A_TickCount - seen.t < 1000)
+            SWCur := seen.cur, SWPotionSel := seen.pot
+        else {
+            SWCur := SWRecognise(rect)
+            SWPotionSel := SWCur = "" ? SWIsPotion(rect) : ""
+            if SWCur = "" && SWPotionSel = ""
+                SWSaveMiss(rect)
+            if k != "" {
+                if SWSeen.Count > 300
+                    SWSeen.Clear()
+                SWSeen[k] := {cur: SWCur, pot: SWPotionSel, found: SWCur != "" || SWPotionSel != "", t: A_TickCount}
+            }
+        }
         SWNextLook := A_TickCount + SWLookAgainMs(SWCur != "" || SWPotionSel != "")
-        if SWCur = "" && SWPotionSel = ""
-            SWSaveMiss(rect)
     }
 }
+
+; what the middle of a slot looks like (its card and name: no scenery), as a number, with what's taught; "" = can't tell
+SWLookKey(r) {
+    if r.w < 30 || r.h < 40
+        return ""
+    gr := RLTGrab(r.x + 10, r.y + 20, r.w - 20, r.h - 35)
+    return SWTaught.Count "|" SWPotionPics.Count "|" SWSnapsText() "|" DllCall("ntdll\RtlComputeCrc32", "uint", 0, "ptr", gr.buf, "uint", gr.buf.Size, "uint")
+}
+SWSnapsText() => RegExMatch(SWIniText(), "m)^Snaps=(.*)$", &m) ? m[1] : ""      ; (read from disk at most once a second)
 
 ; a selected slot nothing taught matched: what was there is saved as SpellWatch\last-miss.png (at most every 3 s),
 ; to compare with the taught picture (user, 2026-12-04: dynamic ranges said "no taught spell recognised")
@@ -490,7 +512,7 @@ SWTeachSave(name, hasSnap) {
     FileMove SWNewPic, SWDir "\taught\" name ".png", 1
     SWTrimPic(SWDir "\taught\" name ".png")
     IniWrite hasSnap ? 1 : 0, RLTINI, "SpellWatch", "Taught_" name
-    SWTaught[name] := hasSnap
+    SWTaught[name] := hasSnap, SWSeen.Clear()                 ; a new picture: everything looked at again
     global SWNextLook := 0
     try MORenderPanel()
 }
@@ -499,7 +521,7 @@ SWForget(name) {
     try FileDelete SWDir "\taught\" name ".png"
     try IniDelete RLTINI, "SpellWatch", "Taught_" name
     if SWTaught.Has(name)
-        SWTaught.Delete(name)
+        SWTaught.Delete(name), SWSeen.Clear()                 ; a new picture: everything looked at again
     global SWCur := "", SWNextLook := 0
     try MORenderPanel()
 }
