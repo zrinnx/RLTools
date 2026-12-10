@@ -127,8 +127,14 @@ GABoxSeen(now := false, quick := false) {
     catch
         return false
     t := GATitle, mx := wx + ww // 2, my := wy + wh // 2
-    if IsObject(GAAt) && GATitleHere(t, RLTGrab(mx + GAAt[1], my + GAAt[2], t.w, t.h))
-        return true
+    if IsObject(GAAt) {                              ; where it was, give or take 2 px (the auto "/" missed a box 1 px off, Win10 PC 2026-12-09)
+        gw := t.w + 4, gh := t.h + 4
+        if IsObject(at := GATitleFind(t, {w: gw, h: gh, buf: RLTGrab(mx + GAAt[1] - 2, my + GAAt[2] - 2, gw, gh).buf})) {
+            if at[1] != 2 || at[2] != 2
+                GAAt := [GAAt[1] + at[1] - 2, GAAt[2] + at[2] - 2]
+            return true
+        }
+    }
     if quick && IsObject(GAAt) || !now && A_TickCount < GANextLook
         return false
     GANextLook := A_TickCount + (IsObject(GAAt) ? [1000, 600, 300][GASpeed + 1] : 600)
