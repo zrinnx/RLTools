@@ -23,7 +23,7 @@ for it in IHItems
     if !IsObject(it.frame)
         IHMigrate(it)
 global IHWin := RLTOverlayNew()
-DllCall("SetWindowDisplayAffinity", "ptr", IHWin.hwnd, "uint", 0x11)     ; WDA_EXCLUDEFROMCAPTURE
+RLTExclude(IHWin.hwnd)                               ; WDA_EXCLUDEFROMCAPTURE
 global IHLast := ""
 global IHW := 420, IHH := 200, IHZones := Map()
 global IHPanel := Gui("+AlwaysOnTop -Caption +ToolWindow -DPIScale +E0x02000000", "Inventory Highlighting")

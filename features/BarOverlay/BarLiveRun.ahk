@@ -114,10 +114,12 @@ BLLook() {
 BLPut(i, l, s, show, key, off, now, ver) {
     while BLWins.Length < i {
         w := RLTOverlayNew(true), w.key := ""
-        w.ok := DllCall("SetWindowDisplayAffinity", "ptr", w.hwnd, "uint", 0x11) != 0    ; (an old Windows can't: it would only see itself)
+        w.ok := RLTExclude(w.hwnd)                   ; (an old Windows can't: it would only see itself)
         BLWins.Push(w)
     }
     w := BLWins[i], key := l.file "|" key "|" off "|" ver
+    if !w.ok && w.key != key
+        w.ok := RLTExclude(w.hwnd)                   ; tried again
     if !w.ok || w.key = key
         return false
     w.key := key, was := w.shown
@@ -128,6 +130,9 @@ BLPut(i, l, s, show, key, off, now, ver) {
     w.alpha := Round(255 * l.alpha / 100), w.dim := l.kind != "hotbar"      ; the hotbar stays in the inventory: not faded (user, 2026-12-08)
     RLTOverlayDraw(w, bmp, now.cx + now.cw // 2 + s.dx, now.cy + now.ch - s.yb + off, 1)
     DllCall("gdiplus\GdipDisposeImage", "ptr", bmp)
+    aff := 0
+    if !was && DllCall("GetWindowDisplayAffinity", "ptr", w.hwnd, "uint*", &aff) && aff != 0x11
+        RLTExclude(w.hwnd)                           ; (in case Windows 10 dropped it while hidden)
     if !was
         DllCall("PostMessage", "ptr", BLHost, "uint", 0x8022, "ptr", i + 1000 * BLPart, "ptr", w.hwnd)
     return true

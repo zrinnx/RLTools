@@ -52,7 +52,7 @@ BLNewRange() => {kind: "range", file: "", div: BLRangeDiv(0, 20), dx: -200, yb: 
 BLExclude(w, on) {
     if w.HasOwnProp("out") && w.out = on
         return
-    w.out := on, w.outOk := DllCall("SetWindowDisplayAffinity", "ptr", w.hwnd, "uint", on ? 0x11 : 0) != 0
+    w.out := on, w.outOk := RLTExclude(w.hwnd, on ? 0x11 : 0)
 }
 
 ; ---- the programs that draw them
