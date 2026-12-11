@@ -92,6 +92,9 @@ HERender() {
     Btn(z, text, x, y, w, h, kind := "normal", size := 12) => (HEZones[z] := [x, y, w, h], RLBox(g, x, y, w, h, kind), RLTextFit(g, text, x, y, w, h, size, RL.ink))
     RLText(g, "HOTBAR COLOURS", 18, 12, 300, 26, 18, RL.gold, 0)
     HEZones["close"] := [HEW - 40, 12, 26, 26], RLText(g, "✕", HEW - 40, 12, 26, 26, 16, RL.gold)
+    ; (user, 2026-12-10: their friends didn't see that the slots can be clicked)
+    RLText(g, "▼ CLICK ANY PART OF THESE SLOTS", 214, 8, HEW - 262, 18, 12, RL.fill, 2)
+    RLText(g, "(card, name, border, key) to pick it, then a colour", 214, 25, HEW - 262, 16, 11, 0xFFC9B79C, 2)
     ; the three slots
     RLChamfer(g, HEShot.x - 2, HEShot.y - 2, 436, 160, 0, RL.copper)
     DllCall("gdiplus\GdipSetInterpolationMode", "ptr", g, "int", 5), DllCall("gdiplus\GdipSetPixelOffsetMode", "ptr", g, "int", 4)

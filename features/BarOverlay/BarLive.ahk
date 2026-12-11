@@ -143,7 +143,7 @@ BLSyncPart(part, run_) {
     cx := cy := cw := ch := 0, on := RLTOverlayNow && WinExist("ahk_group Roblox")
     if on
         BOClient(&cx, &cy, &cw, &ch)
-    if (t := BLStateText({on: on ? 1 : 0, cx: cx, cy: cy, cw: cw, ch: ch, dim: RLTOverlayDim ? 1 : 0, speed: BLSpeed, rec: BLRec ? 1 : 0, live: live})) = run_.sent
+    if (t := BLStateText({on: on ? 1 : 0, cx: cx, cy: cy, cw: cw, ch: ch, dim: RLTOverlayDim ? 1 : 0, speed: BLSpeed, rec: BLRec ? 1 : 0, typing: RLTTyping ? 1 : 0, live: live})) = run_.sent
         return
     b := Buffer(StrPut(t, "UTF-16")), StrPut(t, b, "UTF-16")
     cds := Buffer(3 * A_PtrSize, 0), NumPut("ptr", 0x524C, "ptr", b.Size, "ptr", b.Ptr, cds), r := 0

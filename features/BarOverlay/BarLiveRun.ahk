@@ -25,6 +25,7 @@ GroupAdd "Roblox", "ahk_exe Windows10Universal.exe"
 global BLHost := A_Args.Length ? Integer(A_Args[1]) : 0, BODefFrame := A_Args.Length > 1 ? A_Args[2] : ""
 global BLPart := A_Args.Length > 2 && A_Args[3] = "1" ? 1 : 0
 global BLNow := {on: 0, dim: 0, speed: 0, rec: 0, live: []}, BLWins := [], BLOff := 0, BLSaid := "", BLArt := Map(), BLVer := 0
+global HBGr := "", HBHold := Map(), HBBurst := 0, HBKeysDown := Map()
 global HBOff := 0, HBPh := 0, HBTurn := 0, HBWas := "", HBOut := Buffer(864 * 78 * 4, 0), HBInks := Map(), HBKinds := [], HBDc := 0, HBBits := 0
 if !DllCall("IsWindow", "ptr", BLHost)
     ExitApp
@@ -40,6 +41,8 @@ SetTimer () => DllCall("IsWindow", "ptr", BLHost) ? 0 : ExitApp(), 500
 if BLPart
     ProcessSetPriority "BelowNormal"                  ; the game and the bars go first
 SetTimer BLTick, 15
+if BLPart                                            ; the hotbar keys: the selection is painted at once (HBKey)
+    HBKeysHook()
 
 ; what RLTools wants shown
 BLTake(wParam, lParam, *) {
@@ -66,7 +69,7 @@ BLTick() {
         for i, w in BLWins                           ; hidden: RLTools' overlays are, or the layer is gone
             if w.shown && (!BLNow.on || i > BLNow.live.Length)
                 RLTOverlayHide(w), w.key := ""
-        if BLPart && BLNow.speed < 2 {               ; the hotbar: 20 times a second (FAST 40), less when it takes long
+        if BLPart && BLNow.speed < 2 && A_TickCount >= HBBurst {   ; the hotbar: 20 times a second (FAST 40), less when it takes long
             t := A_TickCount
             if BLNow.on && BLNow.live.Length
                 HBTick()
@@ -74,7 +77,7 @@ BLTick() {
             return
         }
         next := !BLPart && BLNow.live.Length = 1 && BLNow.live[1].file = "temp" ? A_TickCount + 40 : 0      ; only the temperature's tick: calmer
-        until_ := A_TickCount + 1
+        until_ := Max(A_TickCount + 1, BLPart ? HBBurst : 0)       ; (after a hotbar key: every screen frame for a moment)
         while BLNow.on && BLNow.live.Length && A_TickCount < until_ {
             if BLPart ? HBTick() : BLLook()          ; something moved: every screen frame, until it's been still for 300 ms
                 until_ := A_TickCount + 300
@@ -150,8 +153,13 @@ BLPut(i, l, s, show, key, off, now, ver) {
 
 ; one look at the hotbar (two hotbar layers take turns recolouring it all: there's one by design)
 HBTick() {
+    Critical "On"                                    ; (a hotbar key's paint waits for the look to end, not lands in its middle)
+    try return HBTickNow()
+    finally Critical "Off"
+}
+HBTickNow() {
     now := BLNow, ver := BLVer, s := BLSpots()["hotbar"]
-    gr := BLGrab(now.cx + now.cw // 2 + s.dx - 2, now.cy + now.ch - s.yb - 2, s.w + 4, s.h + 4)
+    global HBGr := gr := BLGrab(now.cx + now.cw // 2 + s.dx - 2, now.cy + now.ch - s.yb - 2, s.w + 4, s.h + 4)
     moved := false
     for i, l in now.live {
         HBLook(gr, 2, 2, l.grad)
@@ -192,14 +200,19 @@ HBLook(gr, x, y, text) {
     DllCall("StretchDIBits", "ptr", HBDc, "int", 0, "int", 0, "int", w, "int", 78, "int", x, "int", 0, "int", w, "int", 78
         , "ptr", gr.buf.Ptr + y * gr.w * 4, "ptr", sbi, "uint", 0, "uint", 0x8800C6)
     DllCall("GdiFlush")
-    if !all && IsObject(HBWas) && DllCall("ntdll\RtlCompareMemory", "ptr", HBBits, "ptr", HBWas, "uptr", size, "uptr") = size
+    if !all && !HBHold.Count && IsObject(HBWas) && DllCall("ntdll\RtlCompareMemory", "ptr", HBBits, "ptr", HBWas, "uptr", size, "uptr") = size
         return
     did := false
     loop HBCells(HBPh) {
         i := A_Index, cx := HBPh + (i - 1) * HBW
-        if !all && IsObject(HBWas) && HBSame(cx, w)
+        if !all && IsObject(HBWas) && HBSame(cx, w) && !HBHold.Has(i)
             continue
         sel := HBState(gr, x + cx, y)
+        if HBHold.Has(i) {                           ; painted ahead from a hotbar key: kept till the game shows it (or 0.25 s)
+            if sel != HBHold[i] && A_TickCount < HBHold[i "t"]
+                continue
+            HBHold.Delete(i), HBHold.Delete(i "t")
+        }
         if sel = -1 {                                ; no card there (scenery): nothing, once
             if !all && HBKinds.Length >= i && HBKinds[i] = -1
                 continue
@@ -327,3 +340,44 @@ BLHoles(key) {
     return kept[key] := list
 }
 
+; ---- the hotbar keys (user, 2026-12-10: a dark selection colour showed the game's white for a moment first). On a hotbar key
+; the new selection is painted at once from the last look (that slot as selected, the old one as ordinary), before the game
+; draws it; then it looks at every screen frame for 0.4 s, whatever the speed. The painted slots are kept till the game shows
+; them so (or 0.25 s: the game didn't take the key). Not while typing (RLTools tells). A V InputHook: keys are never held up.
+HBKeysHook() {
+    ih := InputHook("V L0")
+    ih.KeyOpt("{1}{2}{3}{4}{5}{6}{7}{8}{9}{0}{-}{=}", "N")
+    ih.OnKeyDown := HBKeyDown, ih.OnKeyUp := (ih, vk, sc) => HBKeysDown.Delete(vk)
+    ih.Start()
+}
+HBKeyDown(ih, vk, sc) {
+    global HBBurst, HBTurn
+    if HBKeysDown.Has(vk)                            ; (held: the key's repeats)
+        return
+    HBKeysDown[vk] := 1
+    if !BLNow.on || BLNow.typing || !BLNow.live.Length || !WinActive("ahk_group Roblox")
+        return
+    HBBurst := A_TickCount + 400
+    k := InStr("1234567890-=", Chr(DllCall("MapVirtualKey", "uint", vk, "uint", 2)))
+    if !k || !IsObject(HBGr) || !HBKinds.Length
+        return
+    cells := [], old := 0
+    for i, sel in HBKinds
+        if sel != -1 && sel != ""
+            cells.Push(i), old := sel = 1 ? i : old
+    if k > cells.Length
+        return
+    new := cells[k], x := 2, y := 2 + HBOff, w := 864
+    states := Map(new, old = new ? 0 : 1)            ; the same key again puts it away
+    if old && old != new
+        states[old] := 0
+    for i, want in states {
+        cx := HBPh + (i - 1) * HBW, now := HBKinds[i]
+        HBPaint(HBGr, x + cx, y, HBPick(HBInks, want, want ? "" : HBGem(HBGr, x + cx, y)), now, HBOut, w, cx)
+        HBKinds[i] := want, HBHold[i] := want, HBHold[i "t"] := A_TickCount + 250
+    }
+    HBTurn++
+    s := BLSpots()["hotbar"]
+    for i, l in BLNow.live
+        BLPut(i, l, s, true, HBTurn, HBOff, BLNow, BLVer)
+}
