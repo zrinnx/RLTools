@@ -295,7 +295,7 @@ PRZone(z, px := "", py := "") {
             global PRSnapsOpen := !PRSnapsOpen
         case "snap":
             PRSnapToggle(kind)                       ; kind = the spell's name here
-            SWNextLook := 0
+            SWChanged()
     }
     PRRefresh()
 }

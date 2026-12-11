@@ -19,14 +19,15 @@
 #Include %A_LineFile%\..\SlotLogic.ahk
 #Include %A_LineFile%\..\ShapeMatch.ahk
 #Include %A_LineFile%\..\BarEdit.ahk
+#Include %A_LineFile%\..\Watch.ahk
 
 global SWDir := RegExReplace(A_LineFile, "\\[^\\]+$")
 global SWSpells := SPLoad(SWDir "\spells.ini")
 global SWEnabled := IniRead(RLTINI, "SpellWatch", "On", 1) = 1
 SWTrimAllTaught()
 global SWTaught := SWLoadTaught()                    ; Name -> has snap (true/false)
-global SWCur := "", SWSlot := 0, SWNextLook := 0, SWSeen := Map()           ; SWSeen: slot looks -> spell (SWLookKey)
-global SWSelId := "", SWKeyCleared := false, SWInvSeenAt := 0   ; the selection's id ("3" or "i<x>,<y>"); see SWTick
+global SWCur := "", SWSlot := 0, SWNextLook := 0
+global SWSelId := ""                                 ; the selection's id ("3", "h3" (the odd layout) or "i<x>,<y>")
 global SWKeySel := 0                                 ; Selection Watching off: the slot from the keys pressed
 global SWNewPic := SWDir "\taught\_new.png"
 DirCreate SWDir "\taught\potions"
@@ -43,11 +44,15 @@ SWGetSpeed() => SWSpeed
 SWSetSpeed(n) {
     global SWSpeed := Mod(n, 3), SWHigh := SWSpeed >= 1, SWNextLook := 0
     IniWrite SWSpeed, RLTINI, "SpellWatch", "Speed"
-    SetTimer SWTick, SWTickMs()
+    SWRunSync()
 }
-SWTickMs() => [100, 50, 16][SWSpeed + 1]
-SWLookAgainMs(found) => SWSpeed = 0 ? 1000 : SWSpeed = 1 ? (found ? 500 : 150) : (found ? 100 : 30)
-SetTimer SWTick, SWTickMs()
+; Selection Watching ON is SpellWatchRun.ahk, a small program of its own (2026-12-10, why: see there): this file starts it,
+; tells it when to keep still, and takes what it finds (SWRunTake). The keys mode (OFF) looks only once a second: here.
+global SWRunFile := SWDir "\SpellWatchRun.ahk", SWRun := {hwnd: 0, sent: "", at: 0}
+if !(A_Args.Length && A_Args[1] = "--preview") {
+    OnMessage(0x8051, SWRunHello), OnMessage(0x4A, SWRunTake)
+    SetTimer SWTick, 100
+}
 SWKeysInit()
 
 ; the hotbar keys, only while Roblox is active and you're not typing; the key still goes to the game
@@ -58,15 +63,32 @@ SWKeysInit() {
     HotIf
 }
 SWKeyPressed(hk) {
-    global SWKeySel := SWKeyNext(SWKeySel, SWKeySlot(SubStr(hk, 2))), SWKeyCleared := true
+    global SWKeySel := SWKeyNext(SWKeySel, SWKeySlot(SubStr(hk, 2)))
+    if SWRun.hwnd                                    ; (after the inventory closes, a key means the item may be put away)
+        DllCall("PostMessage", "ptr", SWRun.hwnd, "uint", 0x8052, "ptr", SWRunPaused() | 2, "ptr", SWSpeed)
     try CDPotionKeyPressed()                         ; a hotbar key during a potion drink cancels it
 }
 
 SWOn() => SWEnabled
 SWGetOn() => SWEnabled
 SWSetOn(on) {
-    global SWEnabled := on, SWCur := "", SWKeySel := 0
+    global SWEnabled := on, SWCur := "", SWKeySel := 0, SWSelId := "", SWPotionSel := ""
     IniWrite on ? 1 : 0, RLTINI, "SpellWatch", "On"
+    SWRunSync()
+}
+
+; a spell's name -> {name, sp, hasSnap}; only the snaps you have show (EDIT: SNAPS on the global preset; user, 2026-11-30)
+SWSpellInfo(name) => name = "" || !SWSpells.Has(StrLower(name)) ? ""
+    : {name: name, sp: SWSpells[StrLower(name)], hasSnap: SWTaught.Has(name) && SWTaught[name] && SWSnapHave(name)}
+SWRecognise(r) => SWSpellInfo(SWRecogniseName(r))
+; what's taught, a setup or the snaps changed: everything is looked at again
+SWChanged() {
+    global SWNextLook := 0
+    SWSeen.Clear(), SWIniText(true)
+    if IsObject(SWCur)
+        global SWCur := SWSpellInfo(SWCur.name)
+    if SWRun.hwnd
+        DllCall("PostMessage", "ptr", SWRun.hwnd, "uint", 0x8054, "ptr", 0, "ptr", 0)
 }
 
 ; the selected spell: {name, sp, hasSnap}, or "" when not known (works with Selection Watching on or off)
@@ -74,7 +96,7 @@ SWSelected() => SWCur
 SWSnapHave(name) => (s := IniRead(RLTINI, "SpellWatch", "Snaps", "")) != "-" && PRSnapOn(s, name)
 SWCurSlot() => SWSelId                          ; "" = nothing selected (or not known); else an id for it
 SWWhere() => SubStr(SWSelId, 1, 1) = "i" ? "the inventory" : "slot " SWSlot
-SWInvOpen() => A_TickCount - SWInvSeenAt < 400          ; a cream inventory slot was just seen
+SWInvOpen() => SubStr(SWSelId, 1, 1) = "i"          ; the selected slot is in the open inventory
 SWInvAreaNow() {
     hb := SWBox("Hotbar")
     return IsObject(hb) ? SWInvArea(hb) : ""
@@ -82,40 +104,7 @@ SWInvAreaNow() {
 SWSelectedIsPotion() => SWPotionSel != ""
 SWSelectedPotion() => SWPotionSel                    ; its name, or ""
 
-; taught potion pictures: Map(name -> file), case-insensitive
-SWLoadPotions() {
-    pics := Map()
-    pics.CaseSense := "Off"
-    ; a potion can have several pictures: <Name>.png, <Name>~2.png, ... (one per place it was taught from: the
-    ; hotbar and the inventory can look a little different; user, test run 10: a hotbar potion wasn't seen)
-    loop files SWDir "\taught\potions\*.png" {
-        nm := RegExReplace(SubStr(A_LoopFileName, 1, -4), "~\d+$")
-        if !pics.Has(nm)
-            pics[nm] := []
-        pics[nm].Push(A_LoopFileFullPath)
-    }
-    return pics
-}
-
-SWLoadTaught() {
-    t := Map()
-    try body := IniRead(RLTINI, "SpellWatch")
-    catch
-        return t
-    for line in StrSplit(body, "`n", "`r")
-        if RegExMatch(line, "^Taught_(.+)=([01])$", &m) && FileExist(SWDir "\taught\" m[1] ".png")
-            t[m[1]] := SWSpells.Has(StrLower(m[1])) && IsObject(SWSpells[StrLower(m[1])].snap)
-    return t
-}
-
 ; ------------------------------------------------------------------ boxes (per window size)
-SWClient(&cx, &cy, &cw, &ch) {
-    try {
-        WinGetClientPos &cx, &cy, &cw, &ch, "ahk_group Roblox"
-        return cw > 100 && ch > 100
-    }
-    return false
-}
 
 ; the game's mana bar in a cw x ch client (client coordinates): as saved, else worked out (RLTManaBarRule)
 SWManaBarAt(cw, ch) {
@@ -127,36 +116,13 @@ SWManaBarAt(cw, ch) {
     return b
 }
 
-; the saved box on screen right now ({x, y, w, h}), or ""
-SWBox(prefix) {
-    if !SWClient(&cx, &cy, &cw, &ch)
-        return ""
-    b := RLTBoxFromIni(SWIniText(), prefix, cw, ch, prefix = "Hotbar" ? "bottom" : prefix = "ManaBar" ? "manabar" : "scale")
-    ; the mana bar never changes width (user, 2026-12-04): one left edge and width for every window size
-    if IsObject(b) && prefix = "ManaBar" && RegExMatch(SWIniText(), "m)^ManaBarXW=(-?\d+),(\d+)", &m)
-        b.x := Integer(m[1]), b.w := Integer(m[2])
-    return IsObject(b) ? {x: cx + b.x, y: cy + b.y, w: b.w, h: b.h} : ""
-}
-
-; [SpellWatch] section text, read from disk at most once a second (the timers ask 30 times a second)
-SWIniText(refresh := false) {
-    static text := "", next := 0
-    if refresh || A_TickCount >= next {
-        try text := IniRead(RLTINI, "SpellWatch")
-        catch
-            text := ""
-        next := A_TickCount + 1000
-    }
-    return text
-}
-
 SWSaveBox(prefix, x, y, w, h) {
     if !SWClient(&cx, &cy, &cw, &ch)
         return false
     IniWrite (x - cx) "," (y - cy) "," w "," h, RLTINI, "SpellWatch", prefix "_" cw "x" ch
     if prefix = "ManaBar"                            ; the bar's left edge and width are the same at every size
         IniWrite (x - cx) "," w, RLTINI, "SpellWatch", "ManaBarXW"
-    SWIniText(true)
+    SWChanged()
     return true
 }
 
@@ -182,198 +148,64 @@ SWSaved(ok, msg, x, y) {
 
 ; ------------------------------------------------------------------ watching
 SWTick() {
-    global SWCur, SWSlot, SWNextLook
-    global SWPotionSel
-    global SWSelId, SWKeyCleared, SWInvSeenAt
-    if IsSet(RLTScrolledAt) && A_TickCount - RLTScrolledAt < 250        ; the menu is being scrolled
-        return
-    if SABusy() || !RLTOverlayNow || !SWTaught.Count && !SWPotionPics.Count {
+    global SWCur, SWSlot, SWNextLook, SWPotionSel, SWSelId
+    if SWRunPaused() {
         SWCur := "", SWSlot := 0, SWPotionSel := "", SWSelId := ""
-        return
+        return SWRunSync()
     }
-    hb := SWBox("Hotbar")
-    if !IsObject(hb) {
-        SWCur := ""
-        return
-    }
+    if SWEnabled
+        return SWRunSync()
+    SWRunSync()
+    hb := SWBox("Hotbar")                            ; off: the slot from the keys, no screen watching
+    if !IsObject(hb)
+        return (SWCur := "", SWSelId := "")
     rects := SWSlotRects(hb.x, hb.y, hb.w, hb.h)
-    if !SWEnabled {                                  ; off: the slot from the keys, no screen watching
-        if SWKeySel != SWSlot || A_TickCount >= SWNextLook
-            SWSlot := SWKeySel, SWNextLook := A_TickCount + 1000, SWCur := SWKeySel ? SWRecognise(rects[SWKeySel]) : ""
-            , SWPotionSel := SWKeySel && SWCur = "" ? SWIsPotion(rects[SWKeySel]) : "", SWSelId := SWKeySel ? SWKeySel "" : ""
+    if SWKeySel != SWSlot || A_TickCount >= SWNextLook
+        SWSlot := SWKeySel, SWNextLook := A_TickCount + 1000, SWCur := SWKeySel ? SWRecognise(rects[SWKeySel]) : ""
+        , SWPotionSel := SWKeySel && SWCur = "" ? SWIsPotion(rects[SWKeySel]) : "", SWSelId := SWKeySel ? SWKeySel "" : ""
+}
+SWRunPaused() => SABusy() || !RLTOverlayNow || !SWTaught.Count && !SWPotionPics.Count ? 1 : 0
+
+; the watcher program: running while Selection Watching is on, told when to keep still, ended when it's off
+SWRunSync() {
+    if SWRun.hwnd && !DllCall("IsWindow", "ptr", SWRun.hwnd)
+        SWRun.hwnd := 0
+    if !SWEnabled {
+        if SWRun.hwnd
+            DllCall("PostMessage", "ptr", SWRun.hwnd, "uint", 0x8053, "ptr", 0, "ptr", 0), SWRun.hwnd := 0
         return
     }
-    gr := RLTGrab(hb.x, hb.y, hb.w, hb.h)
-    Shares(list) {
-        s := []
-        for r in list {                              ; a 6x6 grid inside each slot
-            pts := []
-            loop 6 {
-                px := r.x - hb.x + Round(r.w * A_Index / 7)
-                loop 6
-                    pts.Push(RLTGrabPix(gr, Max(0, Min(gr.w - 1, px)), Min(gr.h - 1, Round(r.h * A_Index / 7))))
-            }
-            s.Push(SWCreamShare(pts))
+    if !SWRun.hwnd {
+        if A_TickCount - SWRun.at > 5000 || !SWRun.at {
+            SWRun.at := A_TickCount
+            try Run '"' A_AhkPath '" "' SWRunFile '" ' A_ScriptHwnd ' "' RLTINI '"'
         }
-        return s
-    }
-    odd := SWSlotRects(hb.x, hb.y, hb.w, hb.h, true)
-    pick := SWPickGrid(Shares(rects), Shares(odd)), slot := pick[2]
-    if pick[1]                                       ; an odd number of items: the slots are half a slot over
-        rects := odd
-    ; no hotbar slot: a cream slot in the open inventory (the same look, user's screenshot 2026-11-30)
-    invKey := "", invRect := ""
-    if !slot && SWFindInvSlot(hb, &invRect)
-        invKey := "i" invRect.x // 8 "," invRect.y // 8, SWInvSeenAt := A_TickCount
-    switch SWWhich(slot, invKey, SWKeyCleared) {
-        case "hot":
-            id := (pick[1] ? "h" : "") slot, rect := rects[slot], SWKeyCleared := false
-        case "inv":
-            id := invKey, rect := invRect, SWKeyCleared := false
-        case "keep":                                 ; inventory closed: the last item is still equipped
-            return
-        default:
-            SWSlot := 0, SWSelId := "", SWCur := "", SWPotionSel := ""
-            return
-    }
-    if id != SWSelId || A_TickCount >= SWNextLook {
-        SWSlot := slot, SWSelId := id
-        ; each picture search waits for a screen frame, one per taught spell: on a slower PC that kept RLTools busy all the
-        ; time (Windows 10, 2026-12-09: spells seen late, unselecting seen late, the menu slow). So a slot that looks the
-        ; same as before (one copy, compared) gets the same answer; a miss is looked for again after 1 s.
-        k := SWLookKey(rect), seen := k != "" && SWSeen.Has(k) ? SWSeen[k] : ""
-        if IsObject(seen) && (seen.found || A_TickCount - seen.t < 1000)
-            SWCur := seen.cur, SWPotionSel := seen.pot
-        else {
-            SWCur := SWRecognise(rect)
-            SWPotionSel := SWCur = "" ? SWIsPotion(rect) : ""
-            if SWCur = "" && SWPotionSel = ""
-                SWSaveMiss(rect)
-            if k != "" {
-                if SWSeen.Count > 300
-                    SWSeen.Clear()
-                SWSeen[k] := {cur: SWCur, pot: SWPotionSel, found: SWCur != "" || SWPotionSel != "", t: A_TickCount}
-            }
-        }
-        SWNextLook := A_TickCount + SWLookAgainMs(SWCur != "" || SWPotionSel != "")
-    }
-}
-
-; what the middle of a slot looks like (its card and name: no scenery), as a number, with what's taught; "" = can't tell
-SWLookKey(r) {
-    if r.w < 30 || r.h < 40
-        return ""
-    gr := RLTGrab(r.x + 10, r.y + 20, r.w - 20, r.h - 35)
-    return SWTaught.Count "|" SWPotionPics.Count "|" SWSnapsText() "|" DllCall("ntdll\RtlComputeCrc32", "uint", 0, "ptr", gr.buf, "uint", gr.buf.Size, "uint")
-}
-SWSnapsText() => RegExMatch(SWIniText(), "m)^Snaps=(.*)$", &m) ? m[1] : ""      ; (read from disk at most once a second)
-
-; a selected slot nothing taught matched: what was there is saved as SpellWatch\last-miss.png (at most every 3 s),
-; to compare with the taught picture (user, 2026-12-04: dynamic ranges said "no taught spell recognised")
-SWSaveMiss(r) {
-    static last := 0
-    if A_TickCount - last < 3000
         return
-    last := A_TickCount
-    try RLTSaveMask(r.x, r.y, r.w, r.h, SWDir "\last-miss.png", (r, g, b) => true)
+    }
+    st := SWRunPaused() "|" SWSpeed
+    if st != SWRun.sent
+        SWRun.sent := st, DllCall("PostMessage", "ptr", SWRun.hwnd, "uint", 0x8052, "ptr", SWRunPaused(), "ptr", SWSpeed)
 }
-
-; a selected (cream) slot in the open inventory: its rect on screen. A cream pixel only counts if it belongs to
-; a slot-sized cream area (so a white thing in the world doesn't).
-SWFindInvSlot(hb, &rect) {
-    a := SWInvArea(hb)
-    try found := PixelSearch(&fx, &fy, a.x, a.y, a.x + a.w - 1, a.y + a.h - 1, 0xFFF8EE, 6)
-    catch
-        return false
-    if !found
-        return false
-    gx := fx - 20, gy := fy - 10, gr := RLTGrab(gx, gy, 100, 100)
-    cb := SWCreamBox(gr.w, gr.h, (px, py) => RLTGrabPix(gr, px, py))
-    if !IsObject(cb) || cb.w < 30 || cb.h < 30 || cb.w > 80 || cb.h > 80
-        return false
-    rect := {x: gx + cb.x - 6, y: gy + cb.y - 6, w: cb.w + 12, h: cb.h + 12}
+SWRunHello(wParam, *) {
+    SWRun.hwnd := wParam, SWRun.sent := ""
+    DllCall("PostMessage", "ptr", wParam, "uint", 0x8054, "ptr", 0, "ptr", 0)   ; (says it all again: one sent before this was dropped)
+    SetTimer SWRunSync, -1
+    return 0
+}
+; what it found: "<id>|<slot>|<spell>|<potion>", or "" (nothing selected)
+SWRunTake(wParam, lParam, *) {
+    global SWCur, SWSlot, SWPotionSel, SWSelId
+    if NumGet(lParam, 0, "uptr") != 0x5357 || wParam != SWRun.hwnd
+        return
+    text := StrGet(NumGet(lParam, A_PtrSize * 2, "ptr"), "UTF-16")
+    if !SWEnabled || SWRunPaused()
+        return true
+    f := StrSplit(text, "|")
+    if f.Length < 4
+        SWCur := "", SWSlot := 0, SWPotionSel := "", SWSelId := ""
+    else
+        SWSelId := f[1], SWSlot := Integer(f[2]), SWCur := SWSpellInfo(f[3]), SWPotionSel := f[4]
     return true
-}
-
-; which taught spell's picture is in this slot (the biggest one that matches), or ""
-SWRecognise(r) {
-    best := "", bestA := 0, m := r.w // 3           ; a taught picture is nearly a whole slot wide: allow for the
-    for name, hasSnap in SWTaught {                  ; slots not being exact twelfths of the HOTBAR box
-        file := SWDir "\taught\" name ".png"
-        try found := ImageSearch(&fx, &fy, r.x - m, r.y - m, r.x + r.w + m, r.y + r.h + m, "*60 *TransFF00FF " file)
-        catch
-            found := false
-        if found {
-            sz := SWImgArea(file)
-            if sz > bestA && SWSpells.Has(StrLower(name))
-                best := name, bestA := sz
-        }
-    }
-    if best = "" {                                   ; no exact match: by the text's shape (ShapeMatch.ahk)
-        files := Map()
-        for name in SWTaught
-            if SWSpells.Has(StrLower(name))
-                files[name] := [SWDir "\taught\" name ".png"]
-        best := SWShapeFind(r, files)
-    }
-    ; only the snaps you have show (EDIT: SNAPS on the global preset; user, 2026-11-30)
-    return best = "" ? "" : {name: best, sp: SWSpells[StrLower(best)], hasSnap: SWTaught[best] && SWSnapHave(best)}
-}
-
-; which taught potion's picture is in this slot (the biggest that matches), or ""
-SWIsPotion(r) {
-    best := "", bestA := 0, m := r.w // 3
-    for name, files in SWPotionPics
-        for file in files {
-            found := false
-            try found := ImageSearch(&fx, &fy, r.x - m, r.y - m, r.x + r.w + m, r.y + r.h + m, "*60 *TransFF00FF " file)
-            if found && (a := SWImgArea(file)) > bestA
-                best := name, bestA := a
-        }
-    return best != "" ? best : SWShapeFind(r, SWPotionPics)
-}
-
-; which picture's text shape the slot's cream box shows best (names -> [files]); "" if none clearly. At most every
-; 400 ms for the same slot (Selection Watching asks again and again while nothing is found).
-SWShapeFind(r, files) {
-    static last := Map()
-    k := r.x "," r.y "|" files.Count
-    if last.Has(k) && A_TickCount - last[k].t < 400
-        return last[k].v
-    gr := RLTGrab(r.x, r.y, r.w, r.h)
-    cb := SWCreamBox(gr.w, gr.h, (px, py) => RLTGrabPix(gr, px, py))
-    best := "", top := 0, second := 0
-    if IsObject(cb) {
-        cap := SMInk(gr)
-        for name, list in files
-            for file in list {
-                if !IsObject(pic := SWPicInk(file))
-                    continue
-                s := SMBest(cap, pic, cb.x, cb.y + 6, 3)
-                if s > top
-                    second := Max(second, top), top := s, best := name
-                else if name != best
-                    second := Max(second, s)
-            }
-    }
-    v := top >= 0.55 && top - second >= 0.15 ? best : ""
-    last[k] := {t: A_TickCount, v: v}
-    return v
-}
-
-; a taught picture's text pixels (ShapeMatch), kept until the file changes
-SWPicInk(file) {
-    static cache := Map()
-    if !FileExist(file)
-        return ""
-    key := file FileGetTime(file)
-    if !cache.Has(key) {
-        if !(b := RLTLoadImage(file))
-            return ""
-        cache[key] := SMPoints(RLTBitmapPixels(b))
-        DllCall("gdiplus\GdipDisposeImage", "ptr", b)
-    }
-    return cache[key]
 }
 
 ; crop a taught picture's top and bottom rows (SWCropRows); keep: a copy of the original goes to keepDir
@@ -406,19 +238,6 @@ SWTrimAllTaught() {
         loop files SWDir "\taught" sub "\*.png"
             if A_LoopFileName != "_new.png"
                 SWTrimPic(A_LoopFileFullPath, SWDir "\taught\_before-crop" sub)
-}
-
-SWImgArea(file) {
-    static cache := Map()
-    key := file FileGetTime(file)                    ; a picture taught again is measured again
-    if cache.Has(key)
-        return cache[key]
-    w := 0, h := 0, bmp := 0
-    DllCall("gdiplus\GdipCreateBitmapFromFile", "wstr", file, "ptr*", &bmp)
-    DllCall("gdiplus\GdipGetImageWidth", "ptr", bmp, "uint*", &w)
-    DllCall("gdiplus\GdipGetImageHeight", "ptr", bmp, "uint*", &h)
-    DllCall("gdiplus\GdipDisposeImage", "ptr", bmp)
-    return cache[key] := w * h
 }
 
 ; ------------------------------------------------------------------ teach
@@ -512,8 +331,8 @@ SWTeachSave(name, hasSnap) {
     FileMove SWNewPic, SWDir "\taught\" name ".png", 1
     SWTrimPic(SWDir "\taught\" name ".png")
     IniWrite hasSnap ? 1 : 0, RLTINI, "SpellWatch", "Taught_" name
-    SWTaught[name] := hasSnap, SWSeen.Clear()                 ; a new picture: everything looked at again
-    global SWNextLook := 0
+    SWTaught[name] := hasSnap
+    SWChanged()                                      ; a new picture: everything looked at again
     try MORenderPanel()
 }
 
@@ -521,8 +340,9 @@ SWForget(name) {
     try FileDelete SWDir "\taught\" name ".png"
     try IniDelete RLTINI, "SpellWatch", "Taught_" name
     if SWTaught.Has(name)
-        SWTaught.Delete(name), SWSeen.Clear()                 ; a new picture: everything looked at again
-    global SWCur := "", SWNextLook := 0
+        SWTaught.Delete(name)
+    global SWCur := ""
+    SWChanged()
     try MORenderPanel()
 }
 
@@ -553,14 +373,16 @@ SWPotionSave(name) {
             try FileDelete old
     FileMove SWNewPic, SWDir "\taught\potions\" name ".png", 1
     SWTrimPic(SWDir "\taught\potions\" name ".png")
-    global SWPotionPics := SWLoadPotions(), SWNextLook := 0
+    global SWPotionPics := SWLoadPotions()
+    SWChanged()
 }
 
 SWForgetPotion(name) {
     if SWPotionPics.Has(name)
         for f in SWPotionPics[name]
             try FileDelete f
-    global SWPotionPics := SWLoadPotions(), SWPotionSel := "", SWNextLook := 0
+    global SWPotionPics := SWLoadPotions(), SWPotionSel := ""
+    SWChanged()
 }
 
 ; ------------------------------------------------------------------ the picker panel (RL-styled)
