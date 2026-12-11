@@ -15,7 +15,7 @@ SendMode "Event"
 SetKeyDelay 40, 40
 SetMouseDelay 15
 
-global RLTVersion := "0.2.36"
+global RLTVersion := "0.2.37"
 ; --preview never shows an error box (it runs while the user plays): the error goes to a file and stdout, then it quits
 if A_Args.Length && A_Args[1] = "--preview"
     OnError((e, *) => (FileAppend("PREVIEW ERROR " e.Message " " e.Extra " (" e.What ", line " e.Line " in " e.File ")`n"
@@ -85,32 +85,43 @@ for name, h in RLTHotkeyFns
     RLTBindHotkey(name, h.fn, h.def)
 global RLTCapturing := ""                                  ; hotkey row waiting for a key press
 ; Settings > Options rows: on/off settings that belong to a feature
-global RLTOptions := Map("GAAutoEnter", {label: "Gate Autofill: press Enter after filling", get: GAGetAutoEnter, set: GASetAutoEnter}
-    , "GASlash", {label: "Gate: press / by itself", get: GAGetSlash, set: GASetSlash
+global RLTOptions := Map("GAAutoEnter", {label: "Press Enter after filling", get: GAGetAutoEnter, set: GASetAutoEnter}
+    , "GASlash", {label: "Press / by itself", get: GAGetSlash, set: GASetSlash
         , mode: {get: GAGetSpeed, set: GASetSpeed, names: ["NORMAL", "FAST", "INSTANT"]}
         , note: ["Needs Gate Autofill's SET UP once (Gate Autofill itself can be off).", "NORMAL and FAST wait until you let go of the movement keys and the mouse.", "INSTANT doesn't wait: you keep moving, and held keys don't type (the most CPU)."]}
-    , "GATypeIt", {label: "Gate Autofill: type the name (not paste)", get: GAGetTypeIt, set: GASetTypeIt}
-    , "CDMatchFrame", {label: "Cd indicators: same colour as the General Overlay's DEF. FRAME", get: CDGetMatch, set: CDSetMatch}
-    , "ExternalOnlyRoblox", {label: "EXTERNAL macros only work while Roblox is active", get: EXGetOnlyRoblox, set: EXSetOnlyRoblox}
-    , "HideOutOfGame", {label: "Hide overlays out of game (no Menu or health bar)", get: RLTGetHideOutOfGame, set: RLTSetHideOutOfGame}
-    , "HotbarSpeed", {label: "General Overlay: hotbar recolour speed", mode: {get: BLGetSpeed, set: BLSetSpeed, names: ["NORMAL", "FAST", "ULTRA"]}
+    , "GATypeIt", {label: "Type the name (not paste)", get: GAGetTypeIt, set: GASetTypeIt}
+    , "CDMatchFrame", {label: "Cd indicators: DEF. FRAME colour", get: CDGetMatch, set: CDSetMatch
+        , note: ["The Cd indicators take the colour of the General Overlay's DEF. FRAME."]}
+    , "ExternalOnlyRoblox", {label: "Only work while Roblox is active", get: EXGetOnlyRoblox, set: EXSetOnlyRoblox}
+    , "HideOutOfGame", {label: "Hide overlays out of game", get: RLTGetHideOutOfGame, set: RLTSetHideOutOfGame
+        , note: ["In menus and loading screens (no Menu button, health bar or lives counters), overlays hide."]}
+    , "HotbarSpeed", {label: "Hotbar recolour speed", mode: {get: BLGetSpeed, set: BLSetSpeed, names: ["NORMAL", "FAST", "ULTRA"]}
         , note: ["How fast the recoloured hotbar follows the game.", "ULTRA: at every screen frame (the most CPU)."]}
-    , "InventoryHide", {label: "General Overlay: hidden in the inventory", get: BLGetInvHide, set: BLSetInvHide
+    , "InventoryHide", {label: "Hidden in the inventory", get: BLGetInvHide, set: BLSetInvHide
         , note: ["In the inventory the General Overlay is hidden completely instead of faded. The hotbar recolour stays."]}
-    , "HotbarHold", {label: "General Overlay: hotbar selection colour never late", get: BLGetHold, set: BLSetHold
+    , "HotbarHold", {label: "Hotbar selection never late", get: BLGetHold, set: BLSetHold
         , note: ["Holds a hotbar key back for a few milliseconds, until your selection colour is in, then lets the game have it.",
         "So the game's white never shows first. Off: the key goes to the game at once (now and then a flash)."]}
-    , "ShowInRecordings", {label: "General Overlay: live recolours show in recordings", get: BLGetRec, set: BLSetRec
+    , "ShowInRecordings", {label: "Live recolours in recordings", get: BLGetRec, set: BLSetRec
         , note: ["On: screenshots and recordings show the recoloured bars and hotbar.", "They're read from a copy of the Roblox window then (a little more CPU)."]}
-    , "FadeSpeed", {label: "General Overlay: fade back speed", mode: {get: RLTGetFade, set: RLTSetFade, names: ["NORMAL", "FAST", "ULTRA"]}
+    , "FadeSpeed", {label: "Fade back speed", mode: {get: RLTGetFade, set: RLTSetFade, names: ["NORMAL", "FAST", "ULTRA"]}
         , note: ["How fast the General Overlay is bright again when you close the inventory.", "FAST and ULTRA use more CPU, only while it's faded."]}
     , "SelectionWatching", {label: "Selection Watching", get: SWGetOn, set: SWSetOn, mode: {get: SWGetSpeed, set: SWSetSpeed}
         , note: ["Off disables the potion cooldown. The spell mana overlay then only counts", "spells in hotbar slots (the keys you press). On costs a little speed (fine on most PCs).", "HIGH spots a newly selected spell faster and retries until it's found (a bit more CPU).", "ULTRA: nearly instant, for dynamic ranges (the most CPU)."]}
-    , "AutoUpdate", {label: "Auto-update: check online at start, ask before updating", get: UPGetAuto, set: UPSetAuto
-        , note: ["WARNING: an update installs new RLTools code that you haven't checked yourself yet."
+    , "AutoUpdate", {label: "Auto-update", get: UPGetAuto, set: UPSetAuto
+        , note: ["Checks online when RLTools starts and asks before updating.", "WARNING: an update installs new RLTools code that you haven't checked yourself yet."
             , "With any program, that could be dangerous if its download page were ever hacked."
             , "RLTools will never be used maliciously and stays open source: every file is plain text"
             , "you can read. It always asks before an auto-update; nothing updates without your OK."]})
+
+; Settings > Options, in groups (a name missing here still shows, under OTHER)
+global RLTOptionGroups := [
+    ["OVERLAYS", ["HideOutOfGame", "FadeSpeed", "CDMatchFrame"]],
+    ["GENERAL OVERLAY", ["InventoryHide", "HotbarSpeed", "HotbarHold", "ShowInRecordings"]],
+    ["SPELLS & POTIONS", ["SelectionWatching"]],
+    ["GATE AUTOFILL", ["GAAutoEnter", "GATypeIt", "GASlash"]],
+    ["EXTERNAL MACROS", ["ExternalOnlyRoblox"]],
+    ["UPDATES", ["AutoUpdate"]]]
 
 ; each built-in feature: name, one-line blurb, and its on/off functions ("" = coming soon)
 global RLTFeatures := [
@@ -594,19 +605,27 @@ RLTInGame() {
     if RLTHudFresh() {
         b := RLTHud.bits
         count := b & 1, inv := !count && b & 2
-        seen := count || inv || b & 4 || b & 8 && !RLTFrameCovered     ; (our own frame picture over it proves nothing)
+        seen := count || inv || b & 4 || b & 8                       ; (HudRun reads the frame from the Roblox window: no overlays)
     } else {
         count := RLTCountersSeen(), inv := !count && RLTInventorySeen()
         seen := count || inv || RLTMenuButtonSeen() || RLTHealthBarSeen()
     }
     RLTOverlaySetDim(inv)
     SetTimer RLTP(RLTFadeTick), RLTOverlayDim && RLTFade ? [50, 15][RLTFade] : 0
-    if seen {
-        RLTInGameMiss := 0
-        return true
-    }
-    RLTInGameMiss += 1
-    return RLTInGameMiss < 2
+    ; steady: hidden after 2 misses in a row; shown again only after 3 sightings in a row (0.45 s), or 20 (3 s) once it
+    ; went back and forth 3 times in 20 s (a friend's overlay flashed on and off while loading in, 2026-12-10)
+    static showing := true, run := 0, flips := []
+    if seen
+        RLTInGameMiss := 0, run += 1
+    else
+        RLTInGameMiss += 1, run := 0
+    while flips.Length && A_TickCount - flips[1] > 20000
+        flips.RemoveAt(1)
+    if showing && RLTInGameMiss >= 2
+        showing := false, flips.Push(A_TickCount)
+    else if !showing && run >= (flips.Length >= 3 ? 20 : 3)
+        showing := true, flips.Push(A_TickCount)
+    return showing
 }
 
 ; the health bar's copper frame at the bottom centre (core/HealthBar.ahk): in game even when the Menu button
@@ -1104,11 +1123,22 @@ RLTRenderTab(bmp, g, y) {
                 : "Click the key box, then press a key. Works in Roblox, not while typing."
                 , 24, y, RLTW - 48, 20, 12, 0xFFC9B79C, 0)
             y += 32
-            RLHeader(g, "OPTIONS", 22, y, RLTW - 44)
-            y += 24
+            done := Map()
+            for grp in RLTOptionGroups {
+                RLHeader(g, "OPTIONS: " grp[1], 22, y, RLTW - 44)
+                y += 24
+                for name in grp[2]
+                    if RLTOptions.Has(name)
+                        y += RLTOptionRow(g, y, name, RLTOptions[name]), done[name] := 1
+                y += 8
+            }
+            first := true
             for name, o in RLTOptions
-                y += RLTOptionRow(g, y, name, o)
-            y += 8
+                if !done.Has(name) {
+                    if first
+                        RLHeader(g, "OPTIONS: OTHER", 22, y, RLTW - 44), y += 24, first := false
+                    y += RLTOptionRow(g, y, name, o)
+                }
             y += UPRender(g, y, RLTW, RLTHz)                 ; version, UPDATE, DISCORD (user, 2026-12-01)
             RLText(g, "Settings file: " RLTINI, 24, y, RLTW - 48, 24, 12, 0xFFC9B79C, 0)
             RLTContentEnd := y + 30
@@ -1142,6 +1172,23 @@ RLTRenderTab(bmp, g, y) {
     RLTShow(bmp, g, RLTMenuPic)
 }
 
+; lines of text broken at spaces so each fits w pixels at size (the tips under options: none cut off with "...")
+RLTWrap(g, lines, w, size) {
+    out := []
+    for line in lines {
+        cur := ""
+        for word in StrSplit(line, " ") {
+            try_ := cur = "" ? word : cur " " word
+            if cur != "" && RLTextWidth(g, try_, size) > w
+                out.Push(cur), cur := word
+            else
+                cur := try_
+        }
+        out.Push(cur)
+    }
+    return out
+}
+
 ; the mouse wheel over the menu scrolls the open tab (EXTERNAL has its own, EXWheel)
 RLTMenuWheel(wParam, lParam, msg, hwnd) {
     if hwnd != RLTMenu.Hwnd && hwnd != RLTMenuPic.Hwnd || RLTTab = "EXTERNAL"
@@ -1156,9 +1203,10 @@ RLTMenuWheel(wParam, lParam, msg, hwnd) {
 ; one Settings > Options row: label and an ON/OFF switch, and a small note line under it if it has one.
 ; Returns the height it used.
 RLTOptionRow(g, y, name, o) {
-    note := o.HasProp("note") ? o.note : [], h := 48 + 16 * note.Length
+    note := RLTWrap(g, o.HasProp("note") ? o.note : [], RLTW - 64, 11), h := 48 + 16 * note.Length
     RLBox(g, 16, y, RLTW - 32, h)
-    RLText(g, o.label, 30, y, 380, 48, 15, RL.ink, 0)
+    btns := (o.HasProp("get") ? 84 : 0) + (o.HasProp("mode") ? 84 : 0)
+    RLTextFit(g, o.label, 30, y, RLTW - 32 - btns - 40, 48, 15, RL.ink, 0, 11)
     for i, line in note
         RLText(g, line, 30, y + 34 + 16 * (i - 1), RLTW - 60, 18, 11, RL.sub, 0)
     sx := RLTW - 32 - 84

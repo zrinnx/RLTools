@@ -182,7 +182,7 @@ GENERAL OVERLAY
   BAR RANGE   a see-through band on a bar from one % to another: click its 0-20 % button and type yours.
   RECOLOUR    the health, hunger or toxicity bar, the temperature, or the lives or days number, in your own colour or
               gradient. It follows the game by itself. TILE = the colour behind a number. It isn't in screenshots or
-              recordings, unless Settings > Options > "live recolours show in recordings" is on.
+              recordings, unless Settings > Options > GENERAL OVERLAY > "Live recolours in recordings" is on.
   HOTBAR      (under RECOLOUR) all 12 slots, with a panel of its own (later: EDIT on its row). Click a part of the
               sample slots or its box, then a colour: CARD, NAME, BORDER, KEY TEXT and KEY TAB (the 1 2 3 on top),
               the same for the SELECTED slot, and a card per gem. GRADIENT, READY-MADE LOOKS and UNDO are there
@@ -209,16 +209,16 @@ INVENTORY HIGHLIGHTING
 -----------
 HOTKEYS   Click a key's box, then press the new key within 8 seconds. Esc cancels, Backspace clears it. They work in Roblox, and
           not while you're typing in chat.
-OPTIONS:
-- EXTERNAL macros only work while Roblox is active: pauses their hotkeys outside Roblox.
+OPTIONS (in groups: OVERLAYS, GENERAL OVERLAY, SPELLS & POTIONS, GATE AUTOFILL, EXTERNAL MACROS, UPDATES):
+- External macros: only work while Roblox is active: pauses their hotkeys outside Roblox.
   (While you type in chat or the Gate box they're always paused.)
 - Hide overlays out of game: no overlays in the menus and loading screens.
 - Fade back speed: how fast the overlays are bright again when you close the inventory.
-- Live recolours show in recordings: the recoloured bars and hotbar show in screenshots and recordings too. RLTools
+- Live recolours in recordings: the recoloured bars and hotbar show in screenshots and recordings too. RLTools
   then reads them from a copy of the Roblox window (a little more CPU).
 - Hidden in the inventory: with the inventory open the General Overlay is hidden completely instead of faded to 20 %.
   The hotbar recolour stays.
-- Hotbar selection colour never late: RLTools holds a hotbar key (1-9, 0, -, =) back for a moment, puts your selection
+- Hotbar selection never late: RLTools holds a hotbar key (1-9, 0, -, =) back for a moment, puts your selection
   colour in, then lets the game have the key. So the game's own selection never shows first. The key reaches the game a
   few milliseconds later. Only in Roblox, not while typing in chat, and only once RLTools has seen that key's slot.
 - Hotbar recolour speed: how fast a recoloured hotbar follows the game. ULTRA uses the most CPU.
@@ -280,7 +280,7 @@ An ingredient count is wrong
     Click it and type the real number.
 The recolours or highlight frames aren't in my screenshots
     That's normal. They're left out of captures so that RLTools can still see the game under them. For the bar and
-    hotbar recolours, turn on Settings > Options > "live recolours show in recordings".
+    hotbar recolours, turn on Settings > Options > GENERAL OVERLAY > "Live recolours in recordings".
 Subclass Automation clicks the wrong place
     You or the camera moved. Set the two spots again.
 It can't pull the handle or hit with the hammer

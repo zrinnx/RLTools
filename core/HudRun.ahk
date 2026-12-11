@@ -51,9 +51,15 @@ HRTick() {
             if !(bits & 3) {
                 if HRMenuSeen(wx, wy, ww, wh)
                     bits |= 4
-                b := RLTHealthLookBox(wx, wy, ww, wh)
-                if RLTHealthFrameIn(RLTGrab(b.x, b.y, b.w, b.h), 1)
-                    bits |= 8
+                else {                               ; the health frame, from a copy of the Roblox window: never our own
+                    static fAt := 0, fSeen := 0      ; pictures (a General Overlay picture over it flashed it on and off
+                    if A_TickCount - fAt >= 300 {    ; while loading in, 2026-12-10); every 0.3 s (a copy takes ~15 ms)
+                        b := RLTHealthLookBox(wx, wy, ww, wh), fAt := A_TickCount
+                        fSeen := RLTHealthFrameIn(RLTGrabWindow("ahk_group Roblox", b.x, b.y, b.w, b.h), 1)
+                    }
+                    if fSeen
+                        bits |= 8
+                }
             }
         }
     }
