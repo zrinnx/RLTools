@@ -15,6 +15,7 @@
 ;  Settings: [InvHighlight] Item<n>=name|colour|fill|on|frame. Pictures: features\InvHighlight\items\<name>.png.
 ; ============================================================================
 #Include %A_LineFile%\..\InvHighlightLogic.ahk
+#Include %A_LineFile%\..\InvHighlightLook.ahk
 
 global IHDir := RegExReplace(A_LineFile, "\\[^\\]+$") "\items"
 global IHEnabled := IniRead(RLTINI, "Features", "InvHighlight", 0) = 1
@@ -22,37 +23,49 @@ global IHItems := IHLoad()
 for it in IHItems
     if !IsObject(it.frame)
         IHMigrate(it)
-global IHWin := RLTOverlayNew()
-SetTimer(() => RLTExclude(IHWin), -1)               ; WDA_EXCLUDEFROMCAPTURE, once RLTools has loaded
 global IHLast := ""
 global IHW := 420, IHH := 200, IHZones := Map()
 global IHPanel := Gui("+AlwaysOnTop -Caption +ToolWindow -DPIScale +E0x02000000", "Inventory Highlighting")
 IHPanel.BackColor := "2A1F14", IHPanel.MarginX := 0, IHPanel.MarginY := 0
 global IHPic := IHPanel.AddPicture("x0 y0 w" IHW " h600 +0xE")
 OnMessage(0x201, IHClick)
-SetTimer IHTick, 400
+; the looking and drawing is InvHighlightRun.ahk, a small program of its own (2026-12-10, why: see there): this file starts
+; it, tells it when to keep still and when the items change (IHSave), and passes on the inventory key
+global IHRunFile := RegExReplace(A_LineFile, "\\[^\\]+$") "\InvHighlightRun.ahk", IHRun := {hwnd: 0, sent: "", at: 0}
+if !(A_Args.Length && A_Args[1] = "--preview") {
+    OnMessage(0x8061, IHRunHello)
+    SetTimer IHRunSync, 200
+}
 ; the inventory key (`, vkC0) shows / hides it at once (user, 2026-12-04: it took half a second each way). I1: it
 ; also hears a ` sent by another script or a rebind (another AutoHotkey script's keys come in at level 0).
-global IHBurst := 0, IHHoldUntil := 0
 HotIf IHKeyHI
 Hotkey "~*vkC0", IHInvKey, "I1"
 HotIf
 IHKeyHI(*) => IHEnabled && RLTRobloxActive()
-IHInvKey(*) {
-    global IHBurst, IHHoldUntil, IHLast
-    if IHWin.shown {                                 ; it's showing, so the inventory is open: this closes it
-        RLTOverlayHide(IHWin), IHLast := ""
-        IHHoldUntil := A_TickCount + 500             ; (while it closes, the items are still on screen)
+IHInvKey(*) => IHRun.hwnd && DllCall("PostMessage", "ptr", IHRun.hwnd, "uint", 0x8065, "ptr", 0, "ptr", 0)
+IHRunPaused() => SABusy() || !IHEnabled || !RLTOverlayNow || !IHItems.Length ? 1 : 0
+IHRunSync() {
+    if IHRun.hwnd && !DllCall("IsWindow", "ptr", IHRun.hwnd)
+        IHRun.hwnd := 0
+    if !IHEnabled {
+        if IHRun.hwnd
+            DllCall("PostMessage", "ptr", IHRun.hwnd, "uint", 0x8063, "ptr", 0, "ptr", 0), IHRun.hwnd := 0
         return
     }
-    IHHoldUntil := 0, IHBurst := 10                  ; opening: look every 50 ms until it's there (half a second)
-    SetTimer IHBurstTick, 50
+    if !IHRun.hwnd {
+        if A_TickCount - IHRun.at > 5000 || !IHRun.at {
+            IHRun.at := A_TickCount
+            try Run '"' A_AhkPath '" "' IHRunFile '" ' A_ScriptHwnd ' "' RLTINI '"'
+        }
+        return
+    }
+    if (st := IHRunPaused()) "" != IHRun.sent
+        IHRun.sent := st "", DllCall("PostMessage", "ptr", IHRun.hwnd, "uint", 0x8062, "ptr", st, "ptr", 0)
 }
-IHBurstTick() {
-    global IHBurst
-    IHTick()
-    if --IHBurst <= 0 || IHWin.shown
-        SetTimer IHBurstTick, 0
+IHRunHello(wParam, *) {
+    IHRun.hwnd := wParam, IHRun.sent := ""
+    SetTimer IHRunSync, -1
+    return 0
 }
 
 IHLoad() {
@@ -63,22 +76,23 @@ IHSave() {
     try IniDelete RLTINI, "InvHighlight"
     if IHItems.Length
         IniWrite IHIniText(IHItems), RLTINI, "InvHighlight"
+    if IHRun.hwnd                                    ; the looking program reads them again
+        DllCall("PostMessage", "ptr", IHRun.hwnd, "uint", 0x8064, "ptr", 0, "ptr", 0)
 }
-IHFile(name) => IHDir "\" name ".png"
-IHCardFile(name) => IHDir "\" name ".card.png"      ; the whole boxed card: its outline for the highlight
 
 IHIsOn() => IHEnabled
 IHOn() {
     global IHEnabled := true, IHLast := ""
+    SetTimer IHRunSync, -1
 }
 IHOff() {
     global IHEnabled := false
-    RLTOverlayHide(IHWin), IHPanel.Hide()
+    IHPanel.Hide()
+    SetTimer IHRunSync, -1
 }
 IHView(show) {
     global IHLast := ""
-    if !show
-        RLTOverlayHide(IHWin)
+    SetTimer IHRunSync, -1
 }
 IHExtras() => [{zone: "x:InvHighlight:open", label: "OPEN"}]
 IHExtra(action) {
@@ -88,210 +102,6 @@ IHExtra(action) {
 IHBlurb() => IHItems.Length ? IHItems.Length " item" (IHItems.Length = 1 ? "" : "s") " taught" : "Teach items to frame them in the inventory."
 
 ; ---- looking
-IHArea() {
-    try {
-        hb := SWBox("Hotbar")
-        if IsObject(hb)
-            return SWInvArea(hb)
-    }
-    try {
-        WinGetClientPos &cx, &cy, &cw, &ch, "ahk_group Roblox"
-        return {x: cx, y: cy, w: cw, h: ch}
-    }
-    return ""
-}
-
-; every copy of one picture in area a (at most 40)
-IHFindAll(file, a) {
-    w := 0, h := 0
-    if !IsObject(sz := IHPicSize(file))
-        return []
-    hits := [], todo := [a]
-    while todo.Length && hits.Length < 40 {
-        r := todo.Pop()
-        try found := ImageSearch(&fx, &fy, r.x, r.y, r.x + r.w - 1, r.y + r.h - 1, "*50 *TransFF00FF " file)
-        catch
-            found := false
-        if !found
-            continue
-        hits.Push({x: fx, y: fy, w: sz.w, h: sz.h})
-        for nr in IHRest(r, {x: fx, y: fy}, sz.w, sz.h)
-            todo.Push(nr)
-    }
-    return hits
-}
-
-IHPicSize(file) {
-    static cache := Map()
-    if !FileExist(file)
-        return ""
-    key := file FileGetTime(file)
-    if !cache.Has(key) {
-        bmp := RLTLoadImage(file), w := 0, h := 0
-        if !bmp
-            return ""
-        DllCall("gdiplus\GdipGetImageWidth", "ptr", bmp, "uint*", &w)
-        DllCall("gdiplus\GdipGetImageHeight", "ptr", bmp, "uint*", &h)
-        DllCall("gdiplus\GdipDisposeImage", "ptr", bmp)
-        cache[key] := {w: w, h: h}
-    }
-    return cache[key]
-}
-
-IHTick() {
-    global IHLast
-    if SABusy() || !IHEnabled || !RLTOverlayNow || !IHItems.Length || A_TickCount < IHHoldUntil || !IsObject(a := IHArea()) {
-        if IHWin.shown
-            RLTOverlayHide(IHWin)
-        return
-    }
-    boxes := [], key := ""
-    for it in IHItems
-        if it.on && (IsObject(tp := IHTemplate(it)) || IsObject(it.frame))
-            for h in IHFindAll(IHFile(it.name), a) {
-                if IsObject(tp) && !IHSameCard(tp, h.x, h.y)
-                    continue
-                bd := IsObject(tp) ? IHBadgeAt(tp, h.x, h.y) : ""
-                if IsObject(bd)                      ; with a count tab: the outline that goes round it
-                    tp := IHTemplate(it, bd)
-                boxes.Push({x: h.x, y: h.y, it: it, tp: tp})
-                key .= h.x "," h.y "," it.color it.fill (IsObject(bd) ? "b" bd.w : "") ";"
-                tp := IHTemplate(it)
-            }
-    if !boxes.Length {
-        if IHWin.shown
-            RLTOverlayHide(IHWin)
-        IHLast := ""
-        return
-    }
-    if key = IHLast && IHWin.shown
-        return
-    IHLast := key
-    m := 16                                          ; room round the area for frames outside its cards
-    bmp := RLTCanvas(a.w + 2 * m, a.h + 2 * m, &g, 0)
-    for b in boxes
-        if IsObject(b.tp)                            ; the outline of the taught card (+ its count tab)
-            DllCall("gdiplus\GdipDrawImageI", "ptr", g, "ptr", b.tp.bmp, "int", b.x + b.tp.x - a.x + m, "int", b.y + b.tp.y - a.y + m)
-        else                                         ; no card picture: a plain frame round its frame box
-            f := b.it.frame, IHDrawFrame(g, b.x + f.x - a.x + m, b.y + f.y - a.y + m, f.w, f.h, b.it.color | 0xFF000000, b.it.fill)
-    DllCall("gdiplus\GdipDeleteGraphics", "ptr", g)
-    RLTOverlayDraw(IHWin, bmp, a.x - m, a.y - m, 1)
-    DllCall("gdiplus\GdipDisposeImage", "ptr", bmp)
-}
-
-; an item's highlight picture, made from its card (IHShape) in its colour; {bmp, x, y}: where it goes from the
-; found name's top-left. "" without a card picture. Kept until the colour, the fill or the picture changes.
-IHTemplate(it, badge := "") {
-    static cache := Map(), asset := ""
-    file := IHCardFile(it.name)
-    if !FileExist(file)
-        return ""
-    if !IsObject(asset) {                            ; the one card outline every item uses (user, 2026-12-04: an
-        if !(ab := RLTLoadImage(A_LineFile "\..\card-frame.png"))   ; outline traced from each taught box leaked
-            return ""                                ; into the scene behind the inventory)
-        apx := RLTBitmapPixels(ab)
-        DllCall("gdiplus\GdipDisposeImage", "ptr", ab)
-        if !IsObject(acp := IHCardParts(apx))
-            return ""
-        asset := {px: apx, cp: acp}
-    }
-    k := it.name "|" it.color "|" it.fill "|" FileGetTime(file) "|" (IsObject(badge) ? badge.x "," badge.y "," badge.w "," badge.h : "")
-    if cache.Has(k)
-        return cache[k]
-    if !(src := RLTLoadImage(file))
-        return ""
-    px := RLTBitmapPixels(src)
-    DllCall("gdiplus\GdipDisposeImage", "ptr", src)
-    cp := IHCardParts(px)                            ; this item's card: only where its tan inside and name are
-    if !IsObject(cp)
-        return cache[k] := ""
-    dx := cp.inner.x - asset.cp.inner.x, dy := cp.inner.y - asset.cp.inner.y     ; this card = the asset moved by dx, dy
-    ab := IsObject(badge) ? {x: badge.x - dx, y: badge.y - dy, w: badge.w, h: badge.h} : ""
-    sh := IHShape(asset.px, , , ab)                  ; the asset's outline (+ the count tab when it has one)
-    loop sh.cells.Length                             ; the fill: one solid box, the card's whole inside (user,
-        if sh.cells[A_Index] = 5                     ; 2026-12-04: it went round the letters)
-            sh.cells[A_Index] := 0
-    inr := asset.cp.inner                            ; (not "in": a reserved word)
-    loop inr.h {
-        y := inr.y + A_Index - 1 - sh.y
-        loop inr.w
-            sh.cells[y * sh.w + inr.x + A_Index - 1 - sh.x + 1] := 5
-    }
-    return cache[k] := {bmp: IHShapeBitmap(sh, it.color, it.fill), x: sh.x + dx - cp.text.x, y: sh.y + dy - cp.text.y
-        , inner: cp.inner, text: cp.text, ink: IHOtherInk(px, cp.inner, cp.text)
-        , card: {x: -cp.text.x, y: -cp.text.y, w: px.w, h: px.h, sx: cp.inner.x + 3 - cp.text.x, sy: cp.inner.y + 3 - cp.text.y}}
-}
-
-; an IHShape as a picture: dark / colour / lighter colour / dark rings, the fill inside
-IHSameCard(tp, hx, hy) {                             ; the name found at hx, hy: is it all the card says?
-    n := tp.inner, t := tp.text
-    gr := RLTGrab(hx - t.x + n.x, hy - t.y + n.y, n.w, n.h)
-    return IHOtherInk(gr, {x: 0, y: 0, w: n.w, h: n.h}, {x: t.x - n.x, y: t.y - n.y, w: t.w, h: t.h}) <= tp.ink + 12
-}
-
-IHShapeBitmap(sh, color, fill) {
-    c := color | 0xFF000000, light := 0xFF000000
-    for s in [16, 8, 0]
-        light |= Round((c >> s & 255) * 0.55 + 255 * 0.45) << s
-    cols := [0xFF2A1F14, c, light, 0xFF2A1F14, fill ? (c & 0xFFFFFF) | 0x38000000 : 0]       ; fill: see-through
-    buf := Buffer(sh.w * sh.h * 4, 0)
-    for i, v in sh.cells
-        if v > 0
-            NumPut("uint", cols[v], buf, (i - 1) * 4)
-    bmp := 0                                         ; its own memory (a bitmap made over buf would outlive buf)
-    DllCall("gdiplus\GdipCreateBitmapFromScan0", "int", sh.w, "int", sh.h, "int", 0, "int", 0x26200A, "ptr", 0, "ptr*", &bmp)
-    rect := Buffer(16, 0), NumPut("int", 0, "int", 0, "int", sh.w, "int", sh.h, rect)
-    bd := Buffer(16 + 2 * A_PtrSize, 0)
-    DllCall("gdiplus\GdipBitmapLockBits", "ptr", bmp, "ptr", rect, "uint", 2, "int", 0x26200A, "ptr", bd)   ; write
-    stride := NumGet(bd, 8, "int"), scan := NumGet(bd, 16, "ptr")
-    loop sh.h
-        DllCall("RtlMoveMemory", "ptr", scan + (A_Index - 1) * stride, "ptr", buf.Ptr + (A_Index - 1) * sh.w * 4, "uptr", sh.w * 4)
-    DllCall("gdiplus\GdipBitmapUnlockBits", "ptr", bmp, "ptr", bd)
-    return bmp
-}
-
-; does the card found at (hx, hy) (its name's top-left) have a count tab ("x4")? Subclass Automation's check: its
-; light orange under the name (user, 2026-12-04: tracing the card from the screen leaked into the scene behind the
-; inventory). Returns the tab's rect in the taught card picture's pixels (1 px more all round: its border), or "".
-IHBadgeAt(tp, hx, hy) {
-    cd := tp.card
-    gx := hx + cd.x, gy := hy + cd.y + cd.h // 2, gw := cd.w, gh := cd.h // 2 + 20     ; the card's lower half and below
-    gr := RLTGrab(gx, gy, gw, gh)
-    x1 := gw, y1 := gh, x2 := -1, y2 := -1, n := 0
-    loop gh {
-        y := A_Index - 1
-        loop gw
-            if IHBadgeFill(RLTGrabPix(gr, A_Index - 1, y))
-                n++, x1 := Min(x1, A_Index - 1), x2 := Max(x2, A_Index - 1), y1 := Min(y1, y), y2 := Max(y2, y)
-    }
-    if n < 40 || x2 - x1 < 8 || x2 - x1 > 50 || y2 - y1 < 5 || y2 - y1 > 24
-        return ""
-    return {x: x1 - 1, y: y1 + cd.h // 2 - 1, w: x2 - x1 + 3, h: y2 - y1 + 3}
-}
-
-; a frame round a card's frame (x, y, w, h), 1 px away: dark / 2 px colour / dark, with knots on the corners and
-; the middle of each side like the game's card frames; fill: the card's inside tinted
-global IHKnot := [".KKKKKKK.", "KCCCCCCCK", "KCLLLLLCK", "KCLKKKLCK", "KCLKCKLCK", "KCLKKKLCK", "KCLLLLLCK", "KCCCCCCCK", ".KKKKKKK."]
-global IHBump := ["..K..", ".KCK.", "KCLCK", ".KCK.", "..K.."]
-IHDrawFrame(g, x, y, w, h, c, fill) {
-    light := 0xFF000000
-    for sh in [16, 8, 0]                             ; the colour, lighter (mixed with white)
-        light |= Round((c >> sh & 255) * 0.55 + 255 * 0.45) << sh
-    if fill                                          ; the card's inside, inside its own frame
-        RLChamfer(g, x + 7, y + 7, w - 14, h - 14, 2, (c & 0xFFFFFF) | 0x50000000)
-    Ring(rx, ry, rw, rh, col) {                      ; a 1 px outline (four strips: never over the card)
-        for s in [[rx, ry, rw, 1], [rx, ry + rh - 1, rw, 1], [rx, ry, 1, rh], [rx + rw - 1, ry, 1, rh]]
-            RLChamfer(g, s[1], s[2], s[3], s[4], 0, col)
-    }
-    ox := x - 5, oy := y - 5, ow := w + 10, oh := h + 10  ; the ring's outside
-    Ring(ox, oy, ow, oh, 0xFF2A1F14), Ring(ox + 1, oy + 1, ow - 2, oh - 2, c), Ring(ox + 2, oy + 2, ow - 4, oh - 4, c)
-    Ring(ox + 3, oy + 3, ow - 6, oh - 6, 0xFF2A1F14)
-    pal := Map("K", 0xFF2A1F14, "C", c, "L", light)
-    for p in [[ox - 2, oy - 2], [ox + ow - 7, oy - 2], [ox - 2, oy + oh - 7], [ox + ow - 7, oy + oh - 7]]
-        RLPixelArt(g, IHKnot, p[1], p[2], 1, pal)
-    for p in [[ox + ow // 2 - 2, oy - 1], [ox + ow // 2 - 2, oy + oh - 4], [ox - 1, oy + oh // 2 - 2], [ox + ow - 4, oy + oh // 2 - 2]]
-        RLPixelArt(g, IHBump, p[1], p[2], 1, pal)
-}
 
 ; a picture taught before 2026-12-04 (the whole boxed card): cut down to the name, and its frame remembered
 IHMigrate(it) {

@@ -347,8 +347,8 @@ SWPicSamples(file) {
         pts.Push(all[1 + (A_Index - 1) * all.Length // n])
     return cache[key] := pts
 }
-; is the picture (SWPicSamples) in the copy with its top-left at (ox, oy), or a pixel off? Like ImageSearch's *60.
-SWPicAt(gr, pts, ox, oy) {
+; is the picture (SWPicSamples) in the copy with its top-left at (ox, oy), or a pixel off? Like ImageSearch's *60 (tol).
+SWPicAt(gr, pts, ox, oy, tol := 60) {
     if !IsObject(pts) || !pts.Length
         return false
     for d in [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]] {
@@ -360,7 +360,7 @@ SWPicAt(gr, pts, ox, oy) {
                 break
             }
             c := RLTGrabPix(gr, x, y), e := p[3]
-            if Abs((c >> 16) - (e >> 16)) > 60 || Abs((c >> 8 & 255) - (e >> 8 & 255)) > 60 || Abs((c & 255) - (e & 255)) > 60 {
+            if Abs((c >> 16) - (e >> 16)) > tol || Abs((c >> 8 & 255) - (e >> 8 & 255)) > tol || Abs((c & 255) - (e & 255)) > tol {
                 ok := false
                 break
             }
