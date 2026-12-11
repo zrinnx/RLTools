@@ -28,9 +28,9 @@ global MOHidden := IniRead(RLTINI, "ManaOverlay", "Hidden", 0) = 1
 #Include %A_LineFile%\..\Builder\OBEditor.ahk
 #Include %A_LineFile%\..\Builder\OBPixel.ahk
 #Include %A_LineFile%\..\Builder\OBScreenPick.ahk
-OnMessage(0x201, MOClick)
-SetTimer MOWatch, 1000
-SetTimer MOAnimTick, 50
+OnMessage(0x201, RLTP(MOClick))
+SetTimer RLTP(MOWatch), 1000
+SetTimer RLTP(MOAnimTick), 50
 global MOAnimFrame := 0
 ; an animated GIF overlay: redraw when its frame changes
 MOAnimTick() {
@@ -198,7 +198,7 @@ MOClick(wParam, lParam, msg, hwnd) {
         return MOPanelClick()
     if hwnd != MOWin.hwnd || !MOEditing
         return
-    SetTimer MODragLoop, -1
+    SetTimer RLTP(MODragLoop), -1
     return 0
 }
 

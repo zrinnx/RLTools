@@ -17,9 +17,9 @@ global BOLayers := BOLoad(), BOWins := [], BOEditing := false, BOLast := "", BOS
 ; BOAnims (file -> {img, dim, delays}, pictures kept loaded) and BOAnimT0 are made in core/Overlay.ahk: the mana
 ; overlay and its builder draw pictures (timers) before this file is reached at start (2026-11-30)
 global BOAnimKey := ""
-OnMessage(0x201, BOClick)
-OnMessage(0x20A, BOWheel)
-OnMessage(0x14, BONoErase)                            ; WM_ERASEBKGND: the picture covers it all (no flicker)
+OnMessage(0x201, RLTP(BOClick))
+OnMessage(0x20A, RLTP(BOWheel))
+OnMessage(0x14, RLTP(BONoErase))                            ; WM_ERASEBKGND: the picture covers it all (no flicker)
 BONoErase(wParam, lParam, msg, hwnd) {
     try if hwnd = BOPanel.Hwnd || hwnd = BOPanelPic.Hwnd || hwnd = BOTkPanel.Hwnd || hwnd = BOTkPic.Hwnd || hwnd = HEWin.Hwnd || hwnd = HEPic.Hwnd
         return 1
@@ -27,8 +27,8 @@ BONoErase(wParam, lParam, msg, hwnd) {
 #Include %A_LineFile%\..\BarLive.ahk
 #Include %A_LineFile%\..\HotbarEditor.ahk
 #Include %A_LineFile%\..\BarName.ahk
-SetTimer BOWatch, 1000
-SetTimer BOAnimTick, 50
+SetTimer RLTP(BOWatch), 1000
+SetTimer RLTP(BOAnimTick), 50
 
 BOLoad() {
     try layers := BOParse(IniRead(RLTINI, "BarOverlay"))
@@ -956,14 +956,14 @@ BOAddMenuShow() {
         RLTextFit(g, it[2], 6, 6 + (i - 1) * 34, 128, 30, 12, RL.ink)
     }
     RLTShow(bmp, g, BOAddMenuPic)
-    SetTimer BOAddMenuWatch, 100
+    SetTimer RLTP(BOAddMenuWatch), 100
 }
 
 BOAddMenuWatch() {
     if !DllCall("IsWindowVisible", "ptr", BOAddMenu.Hwnd)
-        return SetTimer(BOAddMenuWatch, 0)
+        return SetTimer(RLTP(BOAddMenuWatch), 0)
     if WinExist("A") != BOAddMenu.Hwnd                ; clicked elsewhere: close
-        BOAddMenu.Hide(), SetTimer(BOAddMenuWatch, 0)
+        BOAddMenu.Hide(), SetTimer(RLTP(BOAddMenuWatch), 0)
 }
 
 BOAddMenuClick(wParam, lParam, msg, hwnd) {
@@ -977,7 +977,7 @@ BOAddMenuClick(wParam, lParam, msg, hwnd) {
         SetTimer(BODoZone.Bind(BOAddMenuItems[i][1]), -1)
     return 0
 }
-OnMessage(0x201, BOAddMenuClick)
+OnMessage(0x201, RLTP(BOAddMenuClick))
 
 ; ------------------------------------------------------------------ the tick editor (a bar ticks layer's EDIT)
 ; one row per tick: ASSET (its own picture, GIFs play), W and H (- / +; AUTO = as tall as the bar, as wide as keeps
@@ -987,7 +987,7 @@ global BOTkPanel := Gui("+AlwaysOnTop -Caption +ToolWindow -DPIScale +E0x0200000
 BOTkPanel.BackColor := "2A1F14"
 BOTkPanel.MarginX := 0, BOTkPanel.MarginY := 0
 global BOTkPic := BOTkPanel.AddPicture("x0 y0 w1600 h1600 +0xE")
-OnMessage(0x201, BOTkClick)
+OnMessage(0x201, RLTP(BOTkClick))
 
 BOTicksOpen(i) {
     global BOTkLayer := i, BOTkScroll := 0

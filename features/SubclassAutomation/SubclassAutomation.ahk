@@ -198,8 +198,8 @@ gx := IniRead(INI, "Main", "WinX", ""), gy := IniRead(INI, "Main", "WinY", "")
 G.Show("w" W " h" H (gx != "" ? " x" gx " y" gy : "") (SAEnabled ? "" : " Hide"))
 ApplyRegion()
 OnExit(Cleanup)
-OnMessage(0x201, OnClick)        ; WM_LBUTTONDOWN
-OnMessage(0x204, OnRClick)       ; WM_RBUTTONDOWN
+OnMessage(0x201, RLTP(OnClick))        ; WM_LBUTTONDOWN
+OnMessage(0x204, RLTP(OnRClick))       ; WM_RBUTTONDOWN
 
 global EyeMenu := Menu()
 EyeMenu.Add("Default Mode", (*) => SetEyeMode("Default"))
@@ -266,8 +266,8 @@ Hotkey "*Esc", EscDown, "Off"
 
 RefreshMarkers()
 ShowRecipeSummary()
-SetTimer HoverCheck, 40
-SetTimer KeepRestored, 300
+SetTimer RLTP(HoverCheck), 40
+SetTimer RLTP(KeepRestored), 300
 
 ; ------------------------------ Hotkeys -------------------------------------
 ; (no start key: user, 2026-12-04: MAKE only; F6 is the Kill Counter's)
@@ -291,7 +291,7 @@ OnClick(wParam, lParam, msg, hwnd) {
     z := ZoneUnderMouse()            ; buttons always win over dragging
     Sink.Focus()
     if z = "Eye" {
-        SetTimer(EyePress, -1)       ; click = toggle, drag = move
+        SetTimer(RLTP(EyePress), -1)       ; click = toggle, drag = move
         return 0
     }
     if z != "" {
@@ -314,7 +314,7 @@ OnRClick(wParam, lParam, msg, hwnd) {
         return
     if ZoneUnderMouse() != "Eye"
         return 0
-    SetTimer(ShowEyeMenu, -1)
+    SetTimer(RLTP(ShowEyeMenu), -1)
     return 0
 }
 
@@ -734,7 +734,7 @@ StartSet(which) {
     ; the inventory opens while making: a spot it covers can't be clicked (user, 2026-11-30)
     ToolTip "Click the " (which = Wd.A ? Wd.clickA : Wd.clickB) ". Pick a spot the OPEN INVENTORY won't cover:`n"
         . "open it now (``) and check.  Esc cancels."
-    SetTimer FollowMouse, 10
+    SetTimer RLTP(FollowMouse), 10
     Hotkey "*LButton", "On"
     Hotkey "*Esc", "On"
 }
@@ -748,7 +748,7 @@ FollowMouse() {
 
 LockMarker() {
     global SetMode
-    SetTimer FollowMouse, 0
+    SetTimer RLTP(FollowMouse), 0
     MouseGetPos &x, &y
     which := SetMode, SetMode := ""
     HotkeysOff()
@@ -868,7 +868,7 @@ TeachItems() {
     Hotkey "*LButton", "On"
     Hotkey "*Esc", "On"
     cancelled := false
-    SetTimer TeachTip, 15
+    SetTimer RLTP(TeachTip), 15
     for i, name in names {
         TeachName := name, TeachDone := false
         global TeachStep := i "/" names.Length
@@ -914,7 +914,7 @@ TeachDrag() {
 TeachTip() {
     if TeachName = "" {
         ToolTip
-        return SetTimer(TeachTip, 0)
+        return SetTimer(RLTP(TeachTip), 0)
     }
     if TeachDragging {                     ; hidden while dragging and capturing
         ToolTip
@@ -938,7 +938,7 @@ LDown(*) {
 EscDown(*) {
     global SetMode, TeachName
     if SetMode != "" {
-        SetTimer FollowMouse, 0
+        SetTimer RLTP(FollowMouse), 0
         SetMode := ""
         RefreshMarkers()
         HotkeysOff()
@@ -975,15 +975,15 @@ ShowRecipeMenu() {
         py := Max(0, gy + 58 - PopH)
     Pop.Show("x" (gx + 54) " y" py " w" PopW " h" PopH)
     DllCall("SetWindowRgn", "ptr", Pop.Hwnd, "ptr", RLRgn(0, 0, PopW, PopH, 2), "int", 1)
-    SetTimer PopWatch, 100
+    SetTimer RLTP(PopWatch), 100
 }
 
 PopWatch() {
     if !WinExist("ahk_id " Pop.Hwnd)
-        return SetTimer(PopWatch, 0)
+        return SetTimer(RLTP(PopWatch), 0)
     if !WinActive("ahk_id " Pop.Hwnd) {
         Pop.Hide()
-        SetTimer PopWatch, 0
+        SetTimer RLTP(PopWatch), 0
     }
 }
 
@@ -1212,13 +1212,13 @@ SAOff() {
     }
     if Running
         StopReq := true
-    SetTimer SAHideWhenIdle, 100
+    SetTimer RLTP(SAHideWhenIdle), 100
 }
 
 SAHideWhenIdle() {
     if Running || TeachDragging
         return
-    SetTimer SAHideWhenIdle, 0
+    SetTimer RLTP(SAHideWhenIdle), 0
     if SAEnabled                      ; switched back on in the meantime
         return
     Pop.Hide()

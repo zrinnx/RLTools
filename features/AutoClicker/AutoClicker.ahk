@@ -54,9 +54,9 @@ global ACEdit := ACEditGui.AddEdit("x0 y0 w30 h20 Number Center Limit2 -E0x200 B
 global ACEditKey := ""
 ACEditGui.AddButton("Default x0 y0 w0 h0").OnEvent("Click", (*) => ACEditEnd(true))  ; Enter keeps it
 ACEditGui.OnEvent("Escape", (*) => ACEditEnd(false))
-OnMessage(0x201, ACClick)
-OnMessage(0x232, ACIndMoved)                         ; WM_EXITSIZEMOVE: the indicator was dragged
-OnMessage(0x3, ACIndMoving)                           ; WM_MOVE: the open panel follows it
+OnMessage(0x201, RLTP(ACClick))
+OnMessage(0x232, RLTP(ACIndMoved))                         ; WM_EXITSIZEMOVE: the indicator was dragged
+OnMessage(0x3, RLTP(ACIndMoving))                           ; WM_MOVE: the open panel follows it
 
 ACIsOn() => ACEnabled
 ACEnable() {
@@ -133,7 +133,7 @@ ACToggle(*) {
 ACStart() {
     global ACActive := true
     DllCall("winmm\timeBeginPeriod", "uint", 1)      ; timers to the millisecond while it clicks (high CPS)
-    SetTimer ACTick, -1
+    SetTimer RLTP(ACTick), -1
     ACRefresh()
 }
 
@@ -142,7 +142,7 @@ ACStop() {
     if ACActive
         DllCall("winmm\timeEndPeriod", "uint", 1)
     ACActive := false
-    SetTimer ACTick, 0
+    SetTimer RLTP(ACTick), 0
     ACRefresh()
 }
 
@@ -163,11 +163,11 @@ ACTick() {
     ours := false
     try ours := WinGetPID("ahk_id " under) = DllCall("GetCurrentProcessId")
     if !RLTCanAct() || ACMode() = "hold" && !GetKeyState(key, "P") || ours {
-        SetTimer ACTick, -10
+        SetTimer RLTP(ACTick), -10
         return
     }
     SendInput "{Click " btn "}"
-    SetTimer ACTick, -ACDelay(ACMin(), ACMax(), Random(0.0, 1.0))
+    SetTimer RLTP(ACTick), -ACDelay(ACMin(), ACMax(), Random(0.0, 1.0))
 }
 
 ; ---- the panel: attached to the indicator's right (its left near the screen's right edge), kept on the screen,
@@ -340,13 +340,13 @@ ACEditStart(k) {
     WinActivate ACEditGui
     ACEdit.Focus()
     SendMessage 0xB1, 0, -1, ACEdit                  ; EM_SETSEL: all selected, so typing replaces it
-    SetTimer ACEditWatch, 100
+    SetTimer RLTP(ACEditWatch), 100
 }
 
 ; clicking anywhere else keeps what was typed
 ACEditWatch() {
     if ACEditKey = ""
-        return SetTimer(ACEditWatch, 0)
+        return SetTimer(RLTP(ACEditWatch), 0)
     if !WinActive("ahk_id " ACEditGui.Hwnd)
         ACEditEnd(true)
 }
@@ -356,7 +356,7 @@ ACEditEnd(keep) {
     if ACEditKey = ""
         return
     k := ACEditKey, ACEditKey := "", v := ACEdit.Value
-    SetTimer ACEditWatch, 0
+    SetTimer RLTP(ACEditWatch), 0
     ACEditGui.Hide()
     if keep && v != ""
         ACTyped(k, v)

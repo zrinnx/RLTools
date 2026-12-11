@@ -22,7 +22,7 @@ global TRW := 400, TRH := 600, TRZones := Map()
 global TRPanel := Gui("+AlwaysOnTop -Caption +ToolWindow -DPIScale +E0x02000000", "Subclass Training")
 TRPanel.BackColor := "2A1F14", TRPanel.MarginX := 0, TRPanel.MarginY := 0
 global TRPic := TRPanel.AddPicture("x0 y0 w" TRW " h" TRH " +0xE")
-OnMessage(0x201, TRClick)
+OnMessage(0x201, RLTP(TRClick))
 if !TRSkills.Has(TRClass)
     TRClass := "Alchemist"
 TRSkill := Max(1, Min(4, TRSkill))

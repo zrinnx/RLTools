@@ -37,8 +37,8 @@ global CDList := [{key: "Dash", icon: CDArrow, secs: Number(IniRead(RLTINI, "Coo
     , ov: RLTOverlayNew(true)}
     , {key: "Potion", icon: CDBottleIcon, secs: Number(IniRead(RLTINI, "Cooldowns", "Potion", 6)), until: 0
     , ov: RLTOverlayNew(true)}]
-OnMessage(0x201, CDClick)
-SetTimer CDWatch, 500
+OnMessage(0x201, RLTP(CDClick))
+SetTimer RLTP(CDWatch), 500
 
 CDIsOn() => CDEnabled
 CDOn() {
@@ -64,7 +64,7 @@ CDInit() {
     ; version. To bring it back, put the Snap entry back in CDList and this line back:
     ; Hotkey "~*RButton", (*) => CDSnapClick()
     HotIf
-    SetTimer CDClickPoll, 30
+    SetTimer RLTP(CDClickPoll), 30
 }
 
 ; potion clicks: the left button is watched, not hooked. A ~*LButton hotkey here next to the teach box's
@@ -87,24 +87,24 @@ CDPotionClicked() {
     ; a click in the open inventory counts too (user, test run 9); if it picks another item, the change of
     ; selection cancels the drink (CDPotionWatch)
     if onBar && CDPotion.pending {                   ; a hotbar click while drinking selects / puts it away
-        CDPotionCancel(CDPotion), SetTimer(CDPotionWatch, 0)
+        CDPotionCancel(CDPotion), SetTimer(RLTP(CDPotionWatch), 0)
         return
     }
     if CDPotionClick(CDPotion, A_TickCount, isPotion, slot, onBar, !CDCanStart(CDFind("Potion").until, A_TickCount))
-        SetTimer CDPotionWatch, 50
+        SetTimer RLTP(CDPotionWatch), 50
 }
 
 ; while drinking: a change of the selected item cancels; 1.5 s without one = drunk, start the cooldown
 CDPotionWatch() {
     global CDPotion
     if !CDPotion.pending
-        return SetTimer(CDPotionWatch, 0)
+        return SetTimer(RLTP(CDPotionWatch), 0)
     slot := 0
     try slot := SWCurSlot()
     if CDPotionSelection(CDPotion, slot)
-        return SetTimer(CDPotionWatch, 0)
+        return SetTimer(RLTP(CDPotionWatch), 0)
     if CDPotionTick(CDPotion, A_TickCount) {
-        SetTimer CDPotionWatch, 0
+        SetTimer RLTP(CDPotionWatch), 0
         CDStart("Potion")
     }
 }
@@ -113,7 +113,7 @@ CDPotionWatch() {
 CDPotionKeyPressed() {
     global CDPotion
     if CDPotionKey(CDPotion)
-        SetTimer CDPotionWatch, 0
+        SetTimer RLTP(CDPotionWatch), 0
 }
 
 CDSnapClick() {
@@ -127,7 +127,7 @@ CDStart(key) {
     for c in CDList
         if c.key = key && CDCanStart(c.until, A_TickCount) {   ; pressing again during the cooldown doesn't restart it
             c.until := A_TickCount + c.secs * 1000
-            SetTimer CDTick, 33
+            SetTimer RLTP(CDTick), 33
             CDTick()
         }
 }
@@ -151,7 +151,7 @@ CDTick() {
         return
     CDRefresh()
     if !CDCooling()
-        SetTimer CDTick, 0
+        SetTimer RLTP(CDTick), 0
 }
 
 ; the indicators are always there while the feature is on; this keeps them placed if the window changes
@@ -177,8 +177,8 @@ CDRefresh() {
 }
 
 CDHideAll() {
-    SetTimer CDTick, 0
-    SetTimer CDPotionWatch, 0
+    SetTimer RLTP(CDTick), 0
+    SetTimer RLTP(CDPotionWatch), 0
     CDPotionCancel(CDPotion)
     for c in CDList {
         c.until := 0
@@ -302,12 +302,12 @@ CDExtra(action) {
 
 CDStartMoving() {
     global CDMoving := true
-    SetTimer CDTick, 0
+    SetTimer RLTP(CDTick), 0
     for slot, c in CDList {                           ; draw them once where they are now, then let them be dragged
         CDDrawAt(c, slot, c.secs)
         RLTOverlayClickThrough(c.ov, false)
     }
-    SetTimer CDFollow, 15
+    SetTimer RLTP(CDFollow), 15
     ToolTip "Drag the cooldowns where you want them, then click DONE in the menu."
     SetTimer () => ToolTip(), -3000
 }
@@ -316,7 +316,7 @@ CDStartMoving() {
 global CDLead := 1
 CDFollow() {
     if !CDMoving
-        return SetTimer(CDFollow, 0)
+        return SetTimer(RLTP(CDFollow), 0)
     try {
         WinGetPos &x, &y, , , CDList[CDLead].ov.hwnd
         for slot, c in CDList

@@ -127,7 +127,7 @@ DMBracketPick(key, item) {
 }
 
 global DMStatus := ""                                ; where it stops: shown in CUSTOMIZE, written to status.txt
-SetTimer DMTick, 50
+SetTimer RLTP(DMTick), 50
 
 DMHide(why := "") {
     if why != ""
@@ -150,7 +150,7 @@ DMSetStatus(s) {
         f.Close()
     }
     if DllCall("IsWindowVisible", "ptr", MOPanel.Hwnd)
-        SetTimer MORenderPanel, -1
+        SetTimer RLTP(MORenderPanel), -1
 }
 
 ; (also run at once when the selection changes, SWDrawNow: never twice at the same time)

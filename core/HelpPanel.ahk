@@ -7,7 +7,7 @@ global HPBox := {x: 236, y: 56, w: 548, h: 566}      ; where the text goes
 global HPWin := Gui("+AlwaysOnTop -Caption +ToolWindow -DPIScale +E0x02000000", "RLTools help")
 HPWin.BackColor := "2A1F14", HPWin.MarginX := 0, HPWin.MarginY := 0
 global HPPic := HPWin.AddPicture("x0 y0 w" HPW " h" HPH " +0xE")
-OnMessage(0x201, HPClick), OnMessage(0x20A, HPWheel)
+OnMessage(0x201, RLTP(HPClick)), OnMessage(0x20A, RLTP(HPWheel))
 
 HPOpen() {
     global HPTopics
@@ -25,7 +25,7 @@ HPOpen() {
         DllCall("SetWindowRgn", "ptr", HPWin.Hwnd, "ptr", RLRgn(0, 0, HPW, HPH), "int", 1)
     }
     RLTFront(HPWin)
-    SetTimer HPHover, 60
+    SetTimer RLTP(HPHover), 60
     HPGo(Min(HPAt, HPTopics.Length))
 }
 HPGo(i) {
@@ -132,7 +132,7 @@ HPZoneAt(x, y) {
 HPHover() {
     global HPHz
     if !DllCall("IsWindowVisible", "ptr", HPWin.Hwnd)
-        return SetTimer(HPHover, RLTParkedHas(HPWin) ? 60 : 0)
+        return SetTimer(RLTP(HPHover), RLTParkedHas(HPWin) ? 60 : 0)
     MouseGetPos &mx, &my, &win
     z := ""
     if win = HPWin.Hwnd {

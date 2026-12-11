@@ -27,6 +27,8 @@ You need Windows and AutoHotkey v2 (https://www.autohotkey.com). Double-click RL
 - The button, the windows and the overlays hide while Roblox isn't the active window.
 - The tray icon (next to the Windows clock), right-clicked: open the menu, put the button back in its default
   place, hide the button, make it see-through, or exit RLTools.
+  "Lag check (60 s)" restarts RLTools and times what it does for a minute (play and use it as usual meanwhile).
+  It then opens lag-report.txt; with Roblox open it also saves window-copy-test.png. Send both if RLTools feels slow.
 
 The icons next to the RLTOOLS title:
   Arrow    update RLTools

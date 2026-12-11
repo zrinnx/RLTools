@@ -57,17 +57,17 @@ MMOpenMenu(retry := true) {
 global MMCheckUntil := 0
 MMCheckStart() {
     global MMCheckUntil := A_TickCount + 2000
-    SetTimer MMCheck, 200
+    SetTimer RLTP(MMCheck), 200
 }
 
 MMCheck() {
     if !MMEnabled || !RLTMenuButtonSeen() {         ; gone: the menu opened
-        SetTimer MMCheck, 0
+        SetTimer RLTP(MMCheck), 0
         return
     }
     if A_TickCount < MMCheckUntil
         return
-    SetTimer MMCheck, 0
+    SetTimer RLTP(MMCheck), 0
     if MMInCombat()
         return MMStartWaiting()
     MMOpenMenu(false)
@@ -75,15 +75,15 @@ MMCheck() {
 
 MMStartWaiting() {
     global MMWaiting := true, MMGoneSince := 0
-    SetTimer MMWatch, 100
-    SetTimer MMAnimate, 300
+    SetTimer RLTP(MMWatch), 100
+    SetTimer RLTP(MMAnimate), 300
     MMAnimate()
 }
 
 MMStopWaiting() {
     global MMWaiting := false
-    SetTimer MMWatch, 0
-    SetTimer MMAnimate, 0
+    SetTimer RLTP(MMWatch), 0
+    SetTimer RLTP(MMAnimate), 0
     RLTOverlayHide(MMDot)
 }
 

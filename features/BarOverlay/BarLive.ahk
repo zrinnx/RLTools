@@ -20,8 +20,8 @@ global BLRunFile := RegExReplace(A_LineFile, "\\[^\\]+$") "\BarLiveRun.ahk"
 ; the two programs, bars and counters / hotbar: its window, the last state sent, when it was started; and their layers' windows
 global BLRuns := [{hwnd: 0, sent: "", at: 0}, {hwnd: 0, sent: "", at: 0}], BLWins := Map()
 if !(A_Args.Length && A_Args[1] = "--preview") {
-    OnMessage(0x8021, BLHello), OnMessage(0x8022, BLWindow), OnMessage(0x8024, BLMoved)
-    SetTimer BLSync, 50
+    OnMessage(0x8021, RLTP(BLHello)), OnMessage(0x8022, RLTP(BLWindow)), OnMessage(0x8024, RLTP(BLMoved))
+    SetTimer RLTP(BLSync), 50
 }
 
 ; SETTINGS > OPTIONS: how fast the hotbar recolour looks, 0 NORMAL, 1 FAST, 2 ULTRA (user, 2026-12-08)
@@ -84,7 +84,7 @@ BLHello(wParam, lParam, *) {
 }
 BLWindow(wParam, lParam, *) {                        ; the window for its wParam-th live layer (+ 1000: the hotbar's) was just shown
     BLWins[wParam] := lParam
-    SetTimer BOStack, -10                            ; (back in the layers' order)
+    SetTimer RLTP(BOStack), -10                            ; (back in the layers' order)
     return 0
 }
 BLMoved(wParam, *) {                                 ; the HUD sits wParam - 1 px lower: the frame, ticks and name go along (BOSnaps)
@@ -92,7 +92,7 @@ BLMoved(wParam, *) {                                 ; the HUD sits wParam - 1 p
     if wParam - 1 != BLOff {
         BLOff := wParam - 1
         if !BOEditing                                ; (while editing: at its next draw)
-            SetTimer BODraw, -1
+            SetTimer RLTP(BODraw), -1
     }
     return 0
 }

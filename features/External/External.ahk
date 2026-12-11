@@ -14,8 +14,8 @@
 global EXSeen := ""                                  ; running state last drawn (to redraw only on a change)
 global EXDemo := ""                                  ; --preview only: a made-up list instead of settings.ini
 global EXScroll := 0                                 ; rows scrolled off the top
-OnMessage(0x20A, EXWheel)
-SetTimer EXWatch, 2000
+OnMessage(0x20A, RLTP(EXWheel))
+SetTimer RLTP(EXWatch), 2000
 ; only while Roblox is the active window (user, 2026-11-30): out of Roblox, running macros get their hotkeys
 ; suspended (like their tray's "Suspend Hotkeys"), and un-suspended when you're back. Only the ones RLTools
 ; suspended are un-suspended, so a macro you suspended yourself stays that way. Timers inside a macro keep
@@ -24,10 +24,10 @@ global EXOnlyRoblox := IniRead(RLTINI, "RLTools", "ExternalOnlyRoblox", 1) = 1
 global EXHeld := Map()                               ; hwnd -> when: macros RLTools suspended
 global EXHoldWant := false, EXHoldNext := 0
 if !(A_Args.Length && A_Args[1] = "--preview")       ; --preview never touches your macros
-    SetTimer EXFocusWatch, 200
+    SetTimer RLTP(EXFocusWatch), 200
 ; ... and not while you type in chat or the Gate box (user, 2026-12-08), whatever that option says
 if !(A_Args.Length && A_Args[1] = "--preview")
-    RLTTypingFns.Push((on) => SetTimer(EXFocusWatch, -1))
+    RLTTypingFns.Push((on) => SetTimer(RLTP(EXFocusWatch), -1))
 OnExit((*) => EXRelease())                           ; never leave a macro suspended behind us
 
 EXList() {
@@ -116,7 +116,7 @@ EXToggleSuspend(hwnd) {
 
 EXFocusWatch() {
     global EXHoldWant, EXHoldNext
-    SetTimer EXFocusWatch, 200                       ; (also called at once when typing starts / ends)
+    SetTimer RLTP(EXFocusWatch), 200                       ; (also called at once when typing starts / ends)
     want := RLTTyping || EXOnlyRoblox && !RLTRobloxActive()       ; true = macros should be held (suspended)
     if want = EXHoldWant && (want ? A_TickCount < EXHoldNext : !EXHeld.Count)
         return

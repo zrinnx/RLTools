@@ -23,9 +23,9 @@ global GRReady := [["GOLD", "linear,90,100,0,0,1,0~0,FF8A5A1E~45,FFFFE29A~55,FFF
     , ["FOREST", "linear,0,100,0,0,1,0~0,FF1F4A1A~50,FF8AD45A~100,FF1F4A1A"]
     , ["RAINBOW", "linear,0,100,0,0,1,0~0,FFFF4040~20,FFFFB030~40,FFF4F040~60,FF50D860~80,FF4A90FF~100,FFB060FF"]
     , ["STEEL", "mirror,0,100,0,0,1,0~0,FFF4F8FC~60,FF9AA6B2~100,FF4A545E"]]
-OnMessage(0x201, GRDown)
-OnMessage(0x200, GRMove)
-OnMessage(0x202, GRUp)
+OnMessage(0x201, RLTP(GRDown))
+OnMessage(0x200, RLTP(GRMove))
+OnMessage(0x202, RLTP(GRUp))
 
 GREdit(title, text, onChange, onEnd) {
     global
@@ -58,7 +58,7 @@ GRParkedOpen() {                                     ; hidden for a moment becau
 GRClose(how) {
     global GRDrag := false, GROnEnd, GROnChange
     DllCall("ReleaseCapture")
-    SetTimer GRTellLate, 0
+    SetTimer RLTP(GRTellLate), 0
     GRWin.Hide()
     fn := GROnEnd, GROnEnd := "", GROnChange := ""
     if IsObject(fn)
@@ -69,7 +69,7 @@ GRClose(how) {
 GRTell(now := false) {
     global GRTellAt
     if !now && A_TickCount < GRTellAt
-        return SetTimer(GRTellLate, -Max(80, GRTellAt - A_TickCount))
+        return SetTimer(RLTP(GRTellLate), -Max(80, GRTellAt - A_TickCount))
     t0 := A_TickCount
     if IsObject(GROnChange)
         GROnChange.Call(GRText(GRNow))

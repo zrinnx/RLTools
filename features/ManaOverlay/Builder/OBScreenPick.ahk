@@ -16,16 +16,16 @@ global OBEyeSwatch := Gui("+AlwaysOnTop -Caption +ToolWindow -DPIScale +E0x20 +B
 OBEyeSwatch.BackColor := "000000"
 OBEyeSwatch.MarginX := 0, OBEyeSwatch.MarginY := 0
 RLTStayOnTop.Push(OBEyeCover.Hwnd)                   ; overlays never slide over it (RLTKeepPanelsOnTop)
-OnMessage(0x201, OBEyeClick)
-OnMessage(0x204, OBEyeCancelMsg)
-OnMessage(0x20, OBEyeCursor)
+OnMessage(0x201, RLTP(OBEyeClick))
+OnMessage(0x204, RLTP(OBEyeCancelMsg))
+OnMessage(0x20, RLTP(OBEyeCursor))
 
 OBScreenPick(onPick) {
     global OBEyeDone := onPick, OBEyeOn := true
     x := SysGet(76), y := SysGet(77), w := SysGet(78), h := SysGet(79)     ; the whole virtual screen
     OBEyeCover.Show("NA x" x " y" y " w" w " h" h)
     DllCall("SetWindowPos", "ptr", OBEyeCover.Hwnd, "ptr", -1, "int", 0, "int", 0, "int", 0, "int", 0, "uint", 0x13)
-    SetTimer OBEyeTick, 30
+    SetTimer RLTP(OBEyeTick), 30
 }
 
 OBEyeColor(&rgb) {
@@ -40,7 +40,7 @@ OBEyeTick() {
     Critical                                         ; a click can't end the picking halfway through this: the text
                                                      ; would come back after it (user, 2026-12-06)
     if !OBEyeOn
-        return SetTimer(OBEyeTick, 0)
+        return SetTimer(RLTP(OBEyeTick), 0)
     if GetKeyState("Esc", "P")
         return OBEyeEnd()
     p := OBEyeColor(&rgb)
@@ -58,7 +58,7 @@ OBEyeClick(wParam, lParam, msg, hwnd) {
     if !OBEyeOn || hwnd != OBEyeCover.Hwnd
         return
     OBEyeOn := false
-    SetTimer OBEyeTick, 0
+    SetTimer RLTP(OBEyeTick), 0
     OBEyeCover.Hide(), OBEyeSwatch.Hide()            ; read the screen itself, not through the cover
     Sleep 30
     OBEyeColor(&rgb)
@@ -85,11 +85,11 @@ OBEyeCursor(wParam, lParam, msg, hwnd) {
 
 OBEyeEnd() {
     global OBEyeOn := false, OBEyeDone := ""
-    SetTimer OBEyeTick, 0
+    SetTimer RLTP(OBEyeTick), 0
     OBEyeCover.Hide()
     OBEyeSwatch.Hide()
     ToolTip
-    SetTimer OBEyeSweep, -80                         ; once more, whatever was still drawing it
+    SetTimer RLTP(OBEyeSweep), -80                         ; once more, whatever was still drawing it
 }
 OBEyeSweep() {
     if !OBEyeOn

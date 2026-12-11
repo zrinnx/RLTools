@@ -13,7 +13,7 @@ global HLHeld := 0                                   ; hidden for a box setup: 1
 global HLWin := Gui("+AlwaysOnTop -Caption +ToolWindow -DPIScale +E0x02000000", "RLTools tutorial")
 HLWin.BackColor := "2A1F14", HLWin.MarginX := 0, HLWin.MarginY := 0
 global HLPic := HLWin.AddPicture("x0 y0 w" HLW " h" HLH " +0xE")
-OnMessage(0x201, HLClick)
+OnMessage(0x201, RLTP(HLClick))
 
 HLOpen() => IsSet(HLWin) && DllCall("IsWindowVisible", "ptr", HLWin.Hwnd)
 HLSaved() => HLClamp(IniRead(RLTINI, "Tutorial", "Step", 1))
@@ -40,7 +40,7 @@ HLStart(n) {
         DllCall("SetWindowRgn", "ptr", HLWin.Hwnd, "ptr", RLRgn(0, 0, HLW, HLH), "int", 1)
     }
     RLTFront(HLWin)
-    SetTimer HLWatch, 400
+    SetTimer RLTP(HLWatch), 400
     HLGo(n)
 }
 
@@ -136,7 +136,7 @@ HLWatch() {
         return
     }
     if !HLOpen()
-        return SetTimer(HLWatch, RLTParkedHas(HLWin) ? 400 : 0)
+        return SetTimer(RLTP(HLWatch), RLTParkedHas(HLWin) ? 400 : 0)
     MouseGetPos &mx, &my, &win
     HLHz := ""
     if win = HLWin.Hwnd {
@@ -243,7 +243,7 @@ HLClose(ended := false) {
     if ended
         try IniDelete RLTINI, "Tutorial"
     HLWin.Hide()
-    SetTimer HLWatch, 0
+    SetTimer RLTP(HLWatch), 0
     if RLTMenuOpen()
         RLTRenderMenu()                              ; without the outline
 }

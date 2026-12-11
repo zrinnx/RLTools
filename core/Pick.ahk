@@ -22,11 +22,11 @@ RLTPickCover.BackColor := "000000"
 RLTPickCover.Show("NA x-100 y-100 w1 h1")
 DllCall("SetLayeredWindowAttributes", "ptr", RLTPickCover.Hwnd, "uint", 0, "uchar", 1, "uint", 2)
 RLTPickCover.Hide()
-OnMessage(0x201, RLTPickMsgDown)                    ; WM_LBUTTONDOWN
-OnMessage(0x200, RLTPickMsgMove)                    ; WM_MOUSEMOVE
-OnMessage(0x202, RLTPickMsgUp)                      ; WM_LBUTTONUP
-OnMessage(0x204, RLTPickMsgCancel)                  ; WM_RBUTTONDOWN: right-click cancels
-OnMessage(0x20, RLTPickMsgCursor)                   ; WM_SETCURSOR: a crosshair over the cover
+OnMessage(0x201, RLTP(RLTPickMsgDown))                    ; WM_LBUTTONDOWN
+OnMessage(0x200, RLTP(RLTPickMsgMove))                    ; WM_MOUSEMOVE
+OnMessage(0x202, RLTP(RLTPickMsgUp))                      ; WM_LBUTTONUP
+OnMessage(0x204, RLTP(RLTPickMsgCancel))                  ; WM_RBUTTONDOWN: right-click cancels
+OnMessage(0x20, RLTP(RLTPickMsgCursor))                   ; WM_SETCURSOR: a crosshair over the cover
 
 RLTPickBox(prompt, done) {
     global RLTPickDone := done, RLTPickPrompt := prompt, RLTPickArmed := false, RLTPickStart := ""
@@ -36,7 +36,7 @@ RLTPickBox(prompt, done) {
     HotIf RLTPicking
     Hotkey "*Esc", RLTPickCancel, "On"
     HotIf
-    SetTimer RLTPickTip, 50
+    SetTimer RLTP(RLTPickTip), 50
 }
 
 RLTPickTip() {
@@ -66,7 +66,7 @@ RLTPickArm(*) {
 RLTPickEnd() {
     global RLTPickPrompt := "", RLTPickArmed := false, RLTPickStart := ""
     DllCall("ReleaseCapture")
-    SetTimer RLTPickTip, 0
+    SetTimer RLTP(RLTPickTip), 0
     ToolTip
     RLTPickSel.Hide()
     RLTPickCover.Hide()

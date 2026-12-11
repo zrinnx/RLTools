@@ -51,8 +51,8 @@ SWSetSpeed(n) {
 ; tells it when to keep still, and takes what it finds (SWRunTake). The keys mode (OFF) looks only once a second: here.
 global SWRunFile := SWDir "\SpellWatchRun.ahk", SWRun := {hwnd: 0, sent: "", at: 0}
 if !(A_Args.Length && A_Args[1] = "--preview") {
-    OnMessage(0x8051, SWRunHello), OnMessage(0x4A, SWRunTake)
-    SetTimer SWTick, 100
+    OnMessage(0x8051, RLTP(SWRunHello)), OnMessage(0x4A, RLTP(SWRunTake))
+    SetTimer RLTP(SWTick), 100
 }
 SWKeysInit()
 
@@ -200,7 +200,7 @@ SWRunSync() {
 SWRunHello(wParam, *) {
     SWRun.hwnd := wParam, SWRun.sent := ""
     DllCall("PostMessage", "ptr", wParam, "uint", 0x8054, "ptr", 0, "ptr", 0)   ; (says it all again: one sent before this was dropped)
-    SetTimer SWRunSync, -1
+    SetTimer RLTP(SWRunSync), -1
     return 0
 }
 ; what it found: "<id>|<slot>|<spell>|<potion>", or "" (nothing selected)
@@ -216,7 +216,7 @@ SWRunTake(wParam, lParam, *) {
         SWCur := "", SWSlot := 0, SWPotionSel := "", SWSelId := ""
     else
         SWSelId := f[1], SWSlot := Integer(f[2]), SWCur := SWSpellInfo(f[3]), SWPotionSel := f[4]
-    SetTimer SWDrawNow, -1                           ; the ranges change now, not at the next 50 ms tick
+    SetTimer RLTP(SWDrawNow), -1                           ; the ranges change now, not at the next 50 ms tick
     if f.Length >= 6
         SWSeenAt := Integer(f[5]), SWLookMs := Integer(f[6])
     return true
@@ -272,7 +272,7 @@ SWTeachStart(name, kind := "spell") {
     SWPinPos := {x: px, y: py}
     SWPicker.Hide()
     if SWPickPin
-        SetTimer SWPinWatch, 200
+        SetTimer RLTP(SWPinWatch), 200
     RLTPickBox("Teaching " name ". FIRST SELECT IT: press its hotbar key so its slot turns CREAM.`n"
         . "Then box that cream slot. (A slot that isn't cream can't be taught.)", SWTeachBoxed)
 }
@@ -281,7 +281,7 @@ SWPinWatch() {
     global SWPickFrame
     if RLTPickPrompt != ""                           ; still boxing
         return
-    SetTimer SWPinWatch, 0
+    SetTimer RLTP(SWPinWatch), 0
     if !SWPickPin || !IsObject(SWPinPos) || DllCall("IsWindowVisible", "ptr", SWPicker.Hwnd)
         return
     SWPickFrame := 4
@@ -408,8 +408,8 @@ global SWPicker := Gui("+AlwaysOnTop -Caption +ToolWindow -DPIScale", "Teach")
 SWPicker.BackColor := "2A1F14"
 SWPicker.MarginX := 0, SWPicker.MarginY := 0
 global SWPickerPic := SWPicker.AddPicture("x0 y0 w" (SWPW + SWSideW) " h" SWPH " +0xE")
-OnMessage(0x201, SWPickerClick)
-OnMessage(0x204, SWPickerRClick)
+OnMessage(0x201, RLTP(SWPickerClick))
+OnMessage(0x204, RLTP(SWPickerRClick))
 
 ; the buttons of the open list: [{zone, label, taught}] (all tabs' spells in spell mode)
 SWPickerItems() {
@@ -453,7 +453,7 @@ SWPickerOpen(mode := "spell") {
     MouseGetPos &mx, &my
     MonitorGetWorkArea(MonitorUnder(mx, my), &l, &t, &r, &b)
     SWPickerResize(l + (r - l - SWPW) // 2, t + (b - t - SWPickerLayout().h) // 2)
-    SetTimer SWPickerAnim, 70
+    SetTimer RLTP(SWPickerAnim), 70
 }
 
 ; the spell list's tabs stick up out of the panel's top (user, 2026-11-30): the panel starts this far down
@@ -484,7 +484,7 @@ SWPickerResize(x := "", y := "") {
 SWPickerAnim() {
     global SWPickFrame
     if SWPickFrame >= 4 || !DllCall("IsWindowVisible", "ptr", SWPicker.Hwnd)
-        return SetTimer(SWPickerAnim, 0)
+        return SetTimer(RLTP(SWPickerAnim), 0)
     SWPickFrame++
     SWRenderPicker()
 }
@@ -589,6 +589,6 @@ SWPickerZone(z) {
     else if SubStr(z, 1, 4) = "tab:" {
         global SWPickTab := SubStr(z, 5), SWPickFrame := 1
         SWPickerResize()
-        SetTimer SWPickerAnim, 70
+        SetTimer RLTP(SWPickerAnim), 70
     }
 }

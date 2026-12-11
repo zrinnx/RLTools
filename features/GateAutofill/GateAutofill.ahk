@@ -47,9 +47,9 @@ GASetSpeed(n) {
 }
 global GASlashRunFile := GADir "\GateSlashRun.ahk", GSRun := {hwnd: 0, sent: "", at: 0}
 if !(A_Args.Length && A_Args[1] = "--preview") {
-    OnMessage(0x8041, GASlashHello), OnMessage(0x8045, GASlashPressed), OnMessage(0x8046, GAQuickClick)
+    OnMessage(0x8041, RLTP(GASlashHello)), OnMessage(0x8045, RLTP(GASlashPressed)), OnMessage(0x8046, RLTP(GAQuickClick))
     RLTTypingFns.Push((on) => GASlashSync()), RLTSuspendFns.Push((on) => GASlashSync())
-    SetTimer GASlashSync, 100
+    SetTimer RLTP(GASlashSync), 100
 }
 RLTSlashFns.Push(GAOnSlash)
 RLTSuspendFns.Push((on) => on ? GAStopHooks() : 0)
@@ -302,7 +302,7 @@ GAOnSlash() {
 }
 GABegin(soft) {
     global GAOpen := true, GABuf := "", GAMore := 0, GASlashAt := A_TickCount, GASoft := soft, GAGate := false
-    SetTimer GACheckGate, -10
+    SetTimer RLTP(GACheckGate), -10
 }
 GAOnChar(ih, ch) {
     Critical
@@ -326,7 +326,7 @@ GAOnChar(ih, ch) {
     if StrLen(GABuf) > 40
         GAOpen := false
     else if GAMatchStart(GADict, GABuf) != ""
-        GAGate ? GAStartFill() : SetTimer(GACheckGate, -1)
+        GAGate ? GAStartFill() : SetTimer(RLTP(GACheckGate), -1)
 }
 GAOnKey(ih, vk, sc) {
     Critical
@@ -351,7 +351,7 @@ GACheckGate() {
     if !GAOpen || GAFilling
         return
     if at != GASlashAt                               ; a new "/" meanwhile
-        return SetTimer(GACheckGate, -30)
+        return SetTimer(RLTP(GACheckGate), -30)
     if seen {
         GAGate := true
         if GAMatchStart(GADict, GABuf) != ""
@@ -359,7 +359,7 @@ GACheckGate() {
     } else if A_TickCount - at > 1500
         GAOpen := false                              ; chat
     else
-        SetTimer GACheckGate, -15
+        SetTimer RLTP(GACheckGate), -15
 }
 ; a match in the Gate box: from here on your keys are held back; the rest from a timer, out of the listener's callback
 GAStartFill() {

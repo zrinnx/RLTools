@@ -23,10 +23,10 @@ ECWin.BackColor := "2A1F14", ECWin.MarginX := 0, ECWin.MarginY := 0
 global ECPic := ECWin.AddPicture("x0 y0 w" ECW " h" ECH " +0xE")
 global ECZones := Map(), ECHz := "", ECLists := [], ECSel := 1, ECTabScroll := 0, ECRowScroll := 0, ECOpenSpells := false
 global ECMsg := "", ECContentH := 0
-OnMessage(0x201, ECDown)
-OnMessage(0x200, ECMove)
-OnMessage(0x20A, ECWheel)
-OnMessage(0x232, ECMoved)                            ; WM_EXITSIZEMOVE: a drag of the window ended
+OnMessage(0x201, RLTP(ECDown))
+OnMessage(0x200, RLTP(ECMove))
+OnMessage(0x20A, RLTP(ECWheel))
+OnMessage(0x232, RLTP(ECMoved))                            ; WM_EXITSIZEMOVE: a drag of the window ended
 
 ECIsOn() => ECEnabled
 ECEnable() {
@@ -144,7 +144,7 @@ ECPlace(x, y) {
     w := ECShown ? ECW : ECSmall, h := ECShown ? ECH : ECSmall
     ECWin.Show("x" x " y" y " w" w " h" h)
     DllCall("SetWindowRgn", "ptr", ECWin.Hwnd, "ptr", RLRgn(0, 0, w, h), "int", 1)
-    SetTimer ECHoverWatch, 120
+    SetTimer RLTP(ECHoverWatch), 120
     ECRender()
 }
 
@@ -357,7 +357,7 @@ ECMove(wParam, lParam, msg, hwnd) {
 ECHoverWatch() {                                     ; the mouse left the window: no row stays lit
     global ECHz
     if !DllCall("IsWindowVisible", "ptr", ECWin.Hwnd)
-        return SetTimer(ECHoverWatch, 0)
+        return SetTimer(RLTP(ECHoverWatch), 0)
     MouseGetPos , , &win
     if win != ECWin.Hwnd && ECHz != ""
         ECHz := "", ECRender()

@@ -13,7 +13,7 @@ global MBChanged := false                            ; saved only when the lines
                                                      ; (user, 2026-12-04: opening it at a new size and closing
                                                      ; CUSTOMIZE saved the guess as if it were set up)
 global MBMargin := 40                                ; room around the lines so their ends can be grabbed
-OnMessage(0x201, MBClick)
+OnMessage(0x201, RLTP(MBClick))
 
 ; MANA BAR: FIND IT puts the lines where the bar is (RLTManaBarRule) for a look and DONE; BY HAND starts from the
 ; saved box (2026-12-04)
@@ -84,7 +84,7 @@ MBDraw() {
 MBClick(wParam, lParam, msg, hwnd) {
     if hwnd != MBWin.hwnd || !MBEditing
         return
-    SetTimer MBDragLoop, -1
+    SetTimer RLTP(MBDragLoop), -1
     return 0
 }
 

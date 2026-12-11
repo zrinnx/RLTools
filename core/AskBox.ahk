@@ -34,13 +34,13 @@ RLTAsk(title, value, onDone, x := "", y := "", w := 200) {
     RLTFront(RLTAskGui, true)
     RLTAskEdit.Focus()
     SendMessage 0xB1, 0, -1, RLTAskEdit                                ; EM_SETSEL: all selected
-    SetTimer RLTAskWatch, 100
+    SetTimer RLTP(RLTAskWatch), 100
 }
 
 ; clicking away keeps what was typed
 RLTAskWatch() {
     if !RLTAskOpen
-        return SetTimer(RLTAskWatch, 0)
+        return SetTimer(RLTP(RLTAskWatch), 0)
     try if !WinActive("ahk_id " RLTAskGui.Hwnd)
         RLTAskEnd(true)
 }
@@ -50,7 +50,7 @@ RLTAskEnd(keep) {
     if !RLTAskOpen
         return
     RLTAskOpen := false
-    SetTimer RLTAskWatch, 0
+    SetTimer RLTP(RLTAskWatch), 0
     text := RLTAskEdit.Value
     RLTAskGui.Hide()
     if keep && IsObject(RLTAskDone)
@@ -94,15 +94,15 @@ RLTDropdown(items, x, y, w, onPick, cur := "") {
         RLTDrop := Gui("+AlwaysOnTop -Caption +ToolWindow -DPIScale", "RLTools list")
         RLTDrop.BackColor := "2A1F14", RLTDrop.MarginX := 0, RLTDrop.MarginY := 0
         RLTDropPic := RLTDrop.AddPicture("x0 y0 w1600 h1600 +0xE")
-        OnMessage(0x201, RLTDropClick, -1)           ; first, before the panels' own click handlers
-        OnMessage(0x204, RLTDropClick, -1)
-        OnMessage(0x20A, RLTDropWheel)
+        OnMessage(0x201, RLTP(RLTDropClick), -1)           ; first, before the panels' own click handlers
+        OnMessage(0x204, RLTP(RLTDropClick), -1)
+        OnMessage(0x20A, RLTP(RLTDropWheel))
     }
     h := Min(12, items.Length) * 26 + 8
     RLTDrop.Show("x" x " y" y " w" w " h" h)
     RLTFront(RLTDrop)
     RLTDropRender()
-    SetTimer RLTDropWatch, 100
+    SetTimer RLTP(RLTDropWatch), 100
 }
 
 RLTDropRender() {
@@ -163,7 +163,7 @@ RLTDropClick(wParam, lParam, msg, hwnd) {
     MouseGetPos &mx, &my
     WinGetPos &px, &py, , , RLTDrop
     if IsObject(b := RLTDropBar()) && mx - px >= b.x - 3 {
-        SetTimer RLTDropSlide, -1
+        SetTimer RLTP(RLTDropSlide), -1
         return 0
     }
     i := RLTDropTop + (my - py - 4) // 26 + 1
@@ -185,7 +185,7 @@ RLTDropWheel(wParam, lParam, msg, hwnd) {
 ; a click anywhere else closes it
 RLTDropWatch() {
     if !IsObject(RLTDrop) || !DllCall("IsWindowVisible", "ptr", RLTDrop.Hwnd)
-        return SetTimer(RLTDropWatch, 0)
+        return SetTimer(RLTP(RLTDropWatch), 0)
     global RLTDropArmed
     if RLTDropDrag                                   ; sliding its bar: the mouse can leave the list
         return

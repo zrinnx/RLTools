@@ -9,7 +9,7 @@ global HESample := RegExReplace(A_LineFile, "\\[^\\]+$") "\hotbar-sample.png"
 global HEWin := Gui("+AlwaysOnTop -Caption +ToolWindow -DPIScale +E0x02000000", "Hotbar colours")
 HEWin.BackColor := "2A1F14", HEWin.MarginX := 0, HEWin.MarginY := 0
 global HEPic := HEWin.AddPicture("x0 y0 w" HEW " h" HEH " +0xE")
-OnMessage(0x201, HEClick)
+OnMessage(0x201, RLTP(HEClick))
 global HEShot := {x: 64, y: 48}                       ; the three slots, twice their size (432 x 156)
 global HEColours := [0xFFFFFFFF, 0xFFFFF8EE, 0xFFF4D4AC, 0xFFFFDDA2, 0xFFE6AB71, 0xFF8A6A4A, 0xFF423529, 0xFF2A1F14, 0xFF000000, 0xFF808890
     , 0xFF4A0A10, 0xFFBA0000, 0xFFFF5040, 0xFFFF9030, 0xFFFFD34D, 0xFF3E8E3E, 0xFF163A1A, 0xFF40C0C0, 0xFF6F8FE0, 0xFF1A6AFF

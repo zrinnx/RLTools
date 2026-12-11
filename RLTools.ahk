@@ -15,7 +15,7 @@ SendMode "Event"
 SetKeyDelay 40, 40
 SetMouseDelay 15
 
-global RLTVersion := "0.2.28"
+global RLTVersion := "0.2.29"
 ; --preview never shows an error box (it runs while the user plays): the error goes to a file and stdout, then it quits
 if A_Args.Length && A_Args[1] = "--preview"
     OnError((e, *) => (FileAppend("PREVIEW ERROR " e.Message " " e.Extra " (" e.What ", line " e.Line " in " e.File ")`n"
@@ -24,6 +24,8 @@ global RLTStayOnTop := []                           ; windows of ours that overl
 global RLTPreviewFile := ""                           ; set only by --preview (see RLTPreview)
 global RLTINI := A_ScriptDir "\settings.ini"          ; RLTools' own settings (features have their own)
 global RLTFresh := !FileExist(RLTINI)                 ; the very first start (an update keeps settings.ini)
+global RLTLagOn := IniRead(RLTINI, "RLTools", "LagCheck", 0) = 1 && !(A_Args.Length && A_Args[1] = "--preview")   ; core/LagCheck.ahk
+#Include %A_LineFile%\..\core\LagCheck.ahk
 #Include %A_LineFile%\..\core\RLStyle.ahk
 global GdipToken := RLGdipStart()
 #Include %A_LineFile%\..\features\Presets\Presets.ahk
@@ -39,7 +41,7 @@ global RLTOverlayNow := true                          ; in-game overlays: RLTSho
 global RLTHideOutOfGame := IniRead(RLTINI, "RLTools", "HideOutOfGame", 1) = 1
 global RLTHud := {hwnd: 0, bits: 0, at: 0, started: 0}            ; core/HudRun.ahk: the in-game looks (RLTInGame)
 if !(A_Args.Length && A_Args[1] = "--preview")
-    OnMessage(0x8071, RLTHudSaw), OnExit((*) => (RLTHud.hwnd && DllCall("PostMessage", "ptr", RLTHud.hwnd, "uint", 0x8073, "ptr", 0, "ptr", 0), 0))    ; (0: a non-zero answer would stop the exit)
+    OnMessage(0x8071, RLTP(RLTHudSaw)), OnExit((*) => (RLTHud.hwnd && DllCall("PostMessage", "ptr", RLTHud.hwnd, "uint", 0x8073, "ptr", 0, "ptr", 0), 0))    ; (0: a non-zero answer would stop the exit)
 global RLTInGameMiss := 0
 #Include %A_LineFile%\..\features\SubclassAutomation\SubclassAutomation.ahk
 #Include %A_LineFile%\..\core\Input.ahk
@@ -166,7 +168,7 @@ if RLTBtnHidden
 global RLTW := 560, RLTH := 616
 ; every tab scrolls with the mouse wheel (user, 2026-11-30), except EXTERNAL, which scrolls its own rows
 global RLTScrolledAt := -1000, RLTScroll := Map(), RLTContentEnd := 0, RLTTop := 90
-OnMessage(0x20A, RLTMenuWheel)
+OnMessage(0x20A, RLTP(RLTMenuWheel))
 global RLTTabs := ["GUI", "FEATURES", "SETTINGS", "EXTERNAL", "PRESETS"]
 global RLTTab := IniRead(RLTINI, "RLTools", "Tab", "FEATURES")
 global RLTZones := Map(), RLTHz := ""
@@ -175,11 +177,11 @@ RLTMenu.BackColor := "2A1F14"
 RLTMenu.MarginX := 0, RLTMenu.MarginY := 0
 global RLTMenuPic := RLTMenu.AddPicture("x0 y0 w" RLTW " h" RLTH " +0xE")
 
-OnMessage(0x201, RLTClick)          ; after the features' own handlers (they ignore our windows)
-OnMessage(0x232, RLTPanelMoved)     ; WM_EXITSIZEMOVE: a panel remembers where it was dragged
-OnMessage(0x18, RLTPanelShown)      ; WM_SHOWWINDOW: and is put back there when shown
-SetTimer RLTHoverCheck, 40
-SetTimer RLTVisCheck, 150
+OnMessage(0x201, RLTP(RLTClick))          ; after the features' own handlers (they ignore our windows)
+OnMessage(0x232, RLTP(RLTPanelMoved))     ; WM_EXITSIZEMOVE: a panel remembers where it was dragged
+OnMessage(0x18, RLTP(RLTPanelShown))      ; WM_SHOWWINDOW: and is put back there when shown
+SetTimer RLTP(RLTHoverCheck), 40
+SetTimer RLTP(RLTVisCheck), 150
 A_TrayMenu.Insert("1&", "Open RLTools menu", (*) => RLTOpenFromTray())
 A_TrayMenu.Insert("2&", "Reset to default position", (*) => RLTResetPositions())
 HotIf RLTEscHI
@@ -190,7 +192,9 @@ global RLTAlphaMenu := Menu()
 for pct in [100, 75, 50, 25]
     RLTAlphaMenu.Add(pct " %", RLTSetBtnAlpha.Bind(pct))
 A_TrayMenu.Insert("4&", "Button transparency", RLTAlphaMenu)
-A_TrayMenu.Insert("5&")
+A_TrayMenu.Insert("5&", "Lag check (60 s)", (*) => RLTLagBegin())
+A_TrayMenu.Insert("6&")
+SetTimer RLTLagStart, -3000                          ; (only when the lag check is on)
 RLTTrayChecks()
 A_IconTip := "RLTools"
 try TraySetIcon(A_LineFile "\..\core\img\rltools.png")      ; the RL logo (drawn by --preview, button-normal.png)
@@ -547,10 +551,10 @@ RLTSetFade(n) {
 }
 RLTFadeTick() {
     if !RLTOverlayDim || !RLTFade || !RLTOverlayNow
-        return SetTimer(RLTFadeTick, 0)
+        return SetTimer(RLTP(RLTFadeTick), 0)
     if SABusy() || (RLTHudFresh() ? RLTHud.bits & 3 = 2 : !RLTCountersSeen() && RLTInventorySeen())
         return
-    RLTOverlaySetDim(false), SetTimer(RLTFadeTick, 0)
+    RLTOverlaySetDim(false), SetTimer(RLTP(RLTFadeTick), 0)
     BLSync()                                         ; the live recolours too, at once
 }
 
@@ -583,7 +587,7 @@ RLTInGame() {
         seen := count || inv || RLTMenuButtonSeen() || RLTHealthBarSeen()
     }
     RLTOverlaySetDim(inv)
-    SetTimer RLTFadeTick, RLTOverlayDim && RLTFade ? [50, 15][RLTFade] : 0
+    SetTimer RLTP(RLTFadeTick), RLTOverlayDim && RLTFade ? [50, 15][RLTFade] : 0
     if seen {
         RLTInGameMiss := 0
         return true
@@ -860,7 +864,7 @@ RLTToggleMenu() {
 ; ------------------------------ input ---------------------------------------
 RLTClick(wParam, lParam, msg, hwnd) {
     if hwnd = RLTBtn.Hwnd || hwnd = RLTBtnPic.Hwnd {
-        SetTimer(RLTBtnPress, -1)
+        SetTimer(RLTP(RLTBtnPress), -1)
         return 0
     }
     if hwnd = RLTMenu.Hwnd || hwnd = RLTMenuPic.Hwnd {
@@ -1132,7 +1136,7 @@ RLTMenuWheel(wParam, lParam, msg, hwnd) {
     sc := RLTScroll.Has(RLTTab) ? RLTScroll[RLTTab] : 0
     RLTScroll[RLTTab] := Max(0, sc + ((wParam << 32 >> 48) > 0 ? -48 : 48))
     global RLTScrolledAt := A_TickCount              ; (Selection Watching waits a moment: smoother)
-    SetTimer RLTRenderMenu, -1                       ; a fast wheel: one redraw for several steps
+    SetTimer RLTP(RLTRenderMenu), -1                       ; a fast wheel: one redraw for several steps
     return 0
 }
 

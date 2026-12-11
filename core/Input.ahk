@@ -78,9 +78,9 @@ RLTCaptureKey(mouse := true) {
     }
     ih.Start()
     if mouse
-        SetTimer Watch, 20
+        SetTimer RLTP(Watch), 20
     ih.Wait()
-    SetTimer Watch, 0
+    SetTimer RLTP(Watch), 0
     if btn != ""
         return btn
     if ih.EndReason != "EndKey" || ih.EndKey = "Escape"

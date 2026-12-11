@@ -29,12 +29,12 @@ global OBEyeShut := ["...............", "...............", "K.............K", ".
 global OBPalette := [["COPPER", 0xFFE6AB71], ["PEACH", 0xFFF4D4AC], ["CREAM", 0xFFFFF8EE], ["GOLD", 0xFFFFDDA2]
     , ["INK", 0xFF2F2912], ["DARK", 0xFF423529], ["MANA PURPLE", 0xFF9370DB], ["RED", 0xFFBA0000]
     , ["GREEN", 0xFF3E8E3E], ["WHITE", 0xFFFFFFFF], ["BLACK", 0xFF000000]]
-OnMessage(0x201, OBEdDown)
-OnMessage(0x203, OBEdDown)                           ; a quick second click counts as a click
-OnMessage(0x200, OBEdMove)
-OnMessage(0x202, OBEdUp)
-OnMessage(0x20A, OBEdWheel)
-OnMessage(0x100, OBEdKey)
+OnMessage(0x201, RLTP(OBEdDown))
+OnMessage(0x203, RLTP(OBEdDown))                           ; a quick second click counts as a click
+OnMessage(0x200, RLTP(OBEdMove))
+OnMessage(0x202, RLTP(OBEdUp))
+OnMessage(0x20A, RLTP(OBEdWheel))
+OnMessage(0x100, RLTP(OBEdKey))
 
 OBEdOpen() => IsSet(OBEd) && DllCall("IsWindowVisible", "ptr", OBEd.Hwnd)
 
@@ -1066,11 +1066,11 @@ OBEdKey(wParam, lParam, msg, hwnd) {
         return
     ctrl := GetKeyState("Ctrl"), shift := GetKeyState("Shift")
     switch wParam {
-        case 0x1B: SetTimer(OBCloseEditor, -1)
+        case 0x1B: SetTimer(RLTP(OBCloseEditor), -1)
         case 0x5A: if ctrl
-                SetTimer(OBUndo, -1)
+                SetTimer(RLTP(OBUndo), -1)
         case 0x59: if ctrl
-                SetTimer(OBRedo, -1)
+                SetTimer(RLTP(OBRedo), -1)
         case 0x44: if ctrl
                 SetTimer(() => OBDuplicate(OBSel), -1)
         case 0x2E: SetTimer(() => OBDelete(OBSel), -1)

@@ -22,11 +22,11 @@ KCPanel.BackColor := "2A1F14", KCPanel.MarginX := 0, KCPanel.MarginY := 0
 global KCPic := KCPanel.AddPicture("x0 y0 w" KCW " h" KCH " +0xE")
 global KCBox := RLTOverlayNew()
 WinSetExStyle "+0x08000000", KCBox.hwnd              ; dragging it never takes the focus from Roblox
-OnMessage(0x232, KCBoxMoved)                         ; WM_EXITSIZEMOVE: the drag ended
+OnMessage(0x232, RLTP(KCBoxMoved))                         ; WM_EXITSIZEMOVE: the drag ended
 global KCLast := ""
-OnMessage(0x201, KCClick)
-SetTimer KCWatch, 400
-SetTimer KCSaveToPreset, 300000                      ; the counts into the open global preset every 5 minutes,
+OnMessage(0x201, RLTP(KCClick))
+SetTimer RLTP(KCWatch), 400
+SetTimer RLTP(KCSaveToPreset), 300000                      ; the counts into the open global preset every 5 minutes,
 OnExit((*) => KCSaveToPreset())                      ;   when RLTools closes, and when it's turned off (user)
 KCSaveToPreset() {
     if PRLeaving                                     ; a preset is being loaded (or one was imported over the open one)

@@ -28,13 +28,13 @@ global IHW := 420, IHH := 200, IHZones := Map()
 global IHPanel := Gui("+AlwaysOnTop -Caption +ToolWindow -DPIScale +E0x02000000", "Inventory Highlighting")
 IHPanel.BackColor := "2A1F14", IHPanel.MarginX := 0, IHPanel.MarginY := 0
 global IHPic := IHPanel.AddPicture("x0 y0 w" IHW " h600 +0xE")
-OnMessage(0x201, IHClick)
+OnMessage(0x201, RLTP(IHClick))
 ; the looking and drawing is InvHighlightRun.ahk, a small program of its own (2026-12-10, why: see there): this file starts
 ; it, tells it when to keep still and when the items change (IHSave), and passes on the inventory key
 global IHRunFile := RegExReplace(A_LineFile, "\\[^\\]+$") "\InvHighlightRun.ahk", IHRun := {hwnd: 0, sent: "", at: 0}
 if !(A_Args.Length && A_Args[1] = "--preview") {
-    OnMessage(0x8061, IHRunHello)
-    SetTimer IHRunSync, 200
+    OnMessage(0x8061, RLTP(IHRunHello))
+    SetTimer RLTP(IHRunSync), 200
 }
 ; the inventory key (`, vkC0) shows / hides it at once (user, 2026-12-04: it took half a second each way). I1: it
 ; also hears a ` sent by another script or a rebind (another AutoHotkey script's keys come in at level 0).
@@ -64,7 +64,7 @@ IHRunSync() {
 }
 IHRunHello(wParam, *) {
     IHRun.hwnd := wParam, IHRun.sent := ""
-    SetTimer IHRunSync, -1
+    SetTimer RLTP(IHRunSync), -1
     return 0
 }
 
@@ -83,16 +83,16 @@ IHSave() {
 IHIsOn() => IHEnabled
 IHOn() {
     global IHEnabled := true, IHLast := ""
-    SetTimer IHRunSync, -1
+    SetTimer RLTP(IHRunSync), -1
 }
 IHOff() {
     global IHEnabled := false
     IHPanel.Hide()
-    SetTimer IHRunSync, -1
+    SetTimer RLTP(IHRunSync), -1
 }
 IHView(show) {
     global IHLast := ""
-    SetTimer IHRunSync, -1
+    SetTimer RLTP(IHRunSync), -1
 }
 IHExtras() => [{zone: "x:InvHighlight:open", label: "OPEN"}]
 IHExtra(action) {

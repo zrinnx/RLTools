@@ -21,13 +21,13 @@ global SDcw := 0, SDch := 0, SDShot := "", SDShotBmp := 0, SDBuf := "", SDBmp :=
 global SDZoom := 400, SDPanX := 0, SDPanY := 0, SDTool := "pencil", SDSize := 1, SDColor := 0xFFE6AB71, SDDim := false
 global SDLayer := "", SDUndo := [], SDStroke := "", SDLast := "", SDPanning := "", SDZones := Map(), SDNext := 0, SDCell := "", SDFr := "", SDDirty := false
 global SDNoOv := IniRead(RLTINI, "BarOverlay_Draw", "HideOverlays", 0) = 1     ; the close-up without RLTools' overlays (user, 2026-12-06)
-OnMessage(0x201, SDDown)
-OnMessage(0x200, SDMove)
-OnMessage(0x202, SDUp)
-OnMessage(0x204, SDRDown)
-OnMessage(0x205, SDRUp)
-OnMessage(0x20A, SDWheel)
-OnMessage(0x100, SDKey)
+OnMessage(0x201, RLTP(SDDown))
+OnMessage(0x200, RLTP(SDMove))
+OnMessage(0x202, RLTP(SDUp))
+OnMessage(0x204, RLTP(SDRDown))
+OnMessage(0x205, RLTP(SDRUp))
+OnMessage(0x20A, RLTP(SDWheel))
+OnMessage(0x100, RLTP(SDKey))
 
 ; l = a picture layer to change in place, "" = a new one
 SDOpen(l := "") {
@@ -138,7 +138,7 @@ SDPiece(cells, w, h, r) {
 }
 SDPlay() {
     if !IsObject(SDFr) || !SDFr.play
-        return SetTimer(SDPlay, 0)
+        return SetTimer(RLTP(SDPlay), 0)
     if !DllCall("IsWindowVisible", "ptr", SDWin.Hwnd)          ; tabbed out: goes on when you're back
         return
     if PFStep(SDFr, SDPut)
@@ -158,7 +158,7 @@ SDClose(save) {
     DllCall("ReleaseCapture")
     SDEndStroke()
     PFStop(SDFr, SDPut), PFKeep(SDFr, SDTake)
-    SetTimer SDPlay, 0
+    SetTimer RLTP(SDPlay), 0
     if !save && SDDirty
         && MsgBox("Close without saving your drawing?", "Draw on screen", "YesNo Icon? 0x40000 Owner" SDWin.Hwnd) != "Yes"
         return
@@ -477,7 +477,7 @@ SDZone(z) {
         case "pf":
             if PFAct(SDFr, p[2], SDTake, SDPut, SDBlank, SDCopyPiece, SDRender)
                 SDDirty := true
-            SetTimer SDPlay, SDFr.play ? 15 : 0
+            SetTimer RLTP(SDPlay), SDFr.play ? 15 : 0
         case "tool": SDTool := p[2]
         case "str-", "str", "str+": return PFStrengthAct(p[1], SDRender)
         case "size-": SDSetSize(SDSize - 1)

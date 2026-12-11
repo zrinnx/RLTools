@@ -11,7 +11,7 @@ global FBSign := ["......D......", ".....DWD.....", "....DWLBD....", "....DLNBD.
     , "..DLLLLLLBD..", ".DWLLLNLLLBD.", ".DLWLLLLLWBD.", "DWWLWWLWWLWWD", "DDBDDDBDDDBDD", "..D...B...D..", "......D......"]
 global FBPal := Map("D", 0xFF14304F, "W", 0xFFFFFFFF, "L", 0xFFB5E8FF, "B", 0xFF63B7EE, "N", 0xFF14304F)
 global FBOv := RLTOverlayNew(), FBIs := false, FBMiss := 0, FBTest := 0
-SetTimer FBTick, 250
+SetTimer RLTP(FBTick), 250
 
 FBIsOn() => FBEnabled
 FBOn() {

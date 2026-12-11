@@ -21,13 +21,13 @@ global OBPxLayer := "", OBPxZones := Map(), OBPxPainting := false, OBPxDirty := 
 global OBPxZoom := 32, OBPxPanX := 0, OBPxPanY := 0, OBPxPanning := "", OBPxNext := 0
 global OBPxZooms := [1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48]
 global OBPxFr := PFNew([{d: OBPxBuf, ms: 100}]), OBPxDone := ""
-OnMessage(0x201, OBPxDown)
-OnMessage(0x200, OBPxMove)
-OnMessage(0x202, OBPxUp)
-OnMessage(0x204, OBPxRDown)
-OnMessage(0x205, OBPxRUp)
-OnMessage(0x20A, OBPxWheel)
-OnMessage(0x100, OBPxKey)
+OnMessage(0x201, RLTP(OBPxDown))
+OnMessage(0x200, RLTP(OBPxMove))
+OnMessage(0x202, RLTP(OBPxUp))
+OnMessage(0x204, RLTP(OBPxRDown))
+OnMessage(0x205, RLTP(OBPxRUp))
+OnMessage(0x20A, RLTP(OBPxWheel))
+OnMessage(0x100, RLTP(OBPxKey))
 
 OBPxGet(x, y) => NumGet(OBPxBuf, (y * OBPxCols + x) * 4, "uint")
 OBPxSet(x, y, c) => NumPut("uint", c, OBPxBuf, (y * OBPxCols + x) * 4)
@@ -59,7 +59,7 @@ OBPixelClose(save) {
     global OBPxPainting := false, OBPxPanning := ""
     DllCall("ReleaseCapture")
     PFStop(OBPxFr, OBPxPut), PFKeep(OBPxFr, OBPxTake)
-    SetTimer OBPxPlay, 0
+    SetTimer RLTP(OBPxPlay), 0
     if save && IsObject(OBPxLayer) {
         l := IsObject(OBPxDone) ? OBPxLayer : OBPxFindLayer(OBPxLayer)
         base := OBPxNewBase(l.name)                  ; a new file each SAVE: undo keeps the old picture, and a
@@ -149,7 +149,7 @@ OBPxCopy(d) {
 }
 OBPxPlay() {
     if !OBPxFr.play
-        return SetTimer(OBPxPlay, 0)
+        return SetTimer(RLTP(OBPxPlay), 0)
     if !DllCall("IsWindowVisible", "ptr", OBPx.Hwnd)           ; tabbed out: goes on when you're back
         return
     if PFStep(OBPxFr, OBPxPut)
@@ -443,7 +443,7 @@ OBPxZone(z) {
     switch p[1] {
         case "pf":
             PFAct(OBPxFr, p[2], OBPxTake, OBPxPut, OBPxBlank, OBPxCopy, OBPxRender)
-            SetTimer OBPxPlay, OBPxFr.play ? 15 : 0
+            SetTimer RLTP(OBPxPlay), OBPxFr.play ? 15 : 0
         case "tool": OBPxTool := p[2]
         case "str-", "str", "str+": return PFStrengthAct(p[1], OBPxRender)
         case "pal": return OBPxSetColor(OBPalette[Integer(p[2])][2])

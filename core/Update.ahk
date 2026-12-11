@@ -20,10 +20,10 @@ UPSetAuto(on) {
     global UPAuto := on
     IniWrite on ? 1 : 0, RLTINI, "RLTools", "AutoUpdate"
     if on
-        SetTimer UPAutoCheck, -1000
+        SetTimer RLTP(UPAutoCheck), -1000
 }
 if UPAuto && !(A_Args.Length && A_Args[1] = "--preview")
-    SetTimer UPAutoCheck, -8000                      ; a little after start, once
+    SetTimer RLTP(UPAutoCheck), -8000                      ; a little after start, once
 global UPIcons := Map(
     "upd", ["...KK...", "...KK...", "...KK...", ".KKKKKK.", "..KKKK..", "...KK...", "K......K", "KKKKKKKK"],
     "backup", ["..CCCCCC..", ".CDDDDDDC.", "CDDDDDDDDC", "CCCCGGCCCC", "CDDDGGDDDC", "CDDDDDDDDC", "CDDDDDDDDC", "CCCCCCCCCC"],

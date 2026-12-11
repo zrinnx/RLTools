@@ -17,7 +17,7 @@ global OBFill := Map("Reg", IniRead(RLTINI, "ManaOverlay", "FillReg", ""), "Snap
 ; their opacity % (user, 2026-11-30: changeable, default 40; never above OBCap so the reader sees through)
 global OBFillAlpha := Map("Reg", Integer(IniRead(RLTINI, "ManaOverlay", "FillRegAlpha", 40))
     , "Snap", Integer(IniRead(RLTINI, "ManaOverlay", "FillSnapAlpha", 40)))
-SetTimer OBTick, 50
+SetTimer RLTP(OBTick), 50
 
 OBAdvanced() => OBMode = "advanced"
 
