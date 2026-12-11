@@ -25,7 +25,8 @@ GroupAdd "Roblox", "ahk_exe Windows10Universal.exe"
 global BLHost := A_Args.Length ? Integer(A_Args[1]) : 0, BODefFrame := A_Args.Length > 1 ? A_Args[2] : ""
 global BLPart := A_Args.Length > 2 && A_Args[3] = "1" ? 1 : 0
 global BLNow := {on: 0, dim: 0, speed: 0, rec: 0, live: []}, BLWins := [], BLOff := 0, BLSaid := "", BLArt := Map(), BLVer := 0
-global HBGr := "", HBHold := Map(), HBBurst := 0, HBKeysDown := Map()
+global HBGr := "", HBHold := Map(), HBBurst := 0, HBKeysDown := Map(), HBKeyCell := Map(), HBLastKey := {k: 0, t: 0}
+global HBLooks := Map()                               ; cell -> {sig, on, off}: its real recoloured looks, selected and not (HBKeyDown)
 global HBOff := 0, HBPh := 0, HBTurn := 0, HBWas := "", HBOut := Buffer(864 * 78 * 4, 0), HBInks := Map(), HBKinds := [], HBDc := 0, HBBits := 0
 if !DllCall("IsWindow", "ptr", BLHost)
     ExitApp
@@ -38,8 +39,7 @@ OnMessage(0x4A, BLTake)
 OnMessage(0x8023, (*) => ExitApp())
 DllCall("PostMessage", "ptr", BLHost, "uint", 0x8021, "ptr", A_ScriptHwnd, "ptr", BLPart)
 SetTimer () => DllCall("IsWindow", "ptr", BLHost) ? 0 : ExitApp(), 500
-if BLPart
-    ProcessSetPriority "BelowNormal"                  ; the game and the bars go first
+; (the hotbar's part used to run BelowNormal; since 0.2.33 it paints on hotbar keys, which mustn't wait for the game)
 SetTimer BLTick, 15
 if BLPart                                            ; the hotbar keys: the selection is painted at once (HBKey)
     HBKeysHook()
@@ -152,12 +152,7 @@ BLPut(i, l, s, show, key, off, now, ver) {
 }
 
 ; one look at the hotbar (two hotbar layers take turns recolouring it all: there's one by design)
-HBTick() {
-    Critical "On"                                    ; (a hotbar key's paint waits for the look to end, not lands in its middle)
-    try return HBTickNow()
-    finally Critical "Off"
-}
-HBTickNow() {
+HBTick() {                                           ; (not Critical: a hotbar key's paint must not wait for a look)
     now := BLNow, ver := BLVer, s := BLSpots()["hotbar"]
     global HBGr := gr := BLGrab(now.cx + now.cw // 2 + s.dx - 2, now.cy + now.ch - s.yb - 2, s.w + 4, s.h + 4)
     moved := false
@@ -218,17 +213,55 @@ HBLook(gr, x, y, text) {
                 continue
             loop 78
                 DllCall("RtlZeroMemory", "ptr", HBOut.Ptr + ((A_Index - 1) * w + cx) * 4, "uptr", HBW * 4)
-        } else
+        } else {
             HBPaint(gr, x + cx, y, HBPick(HBInks, sel, sel ? "" : HBGem(gr, x + cx, y)), sel, HBOut, w, cx)
+            HBKeep(i, cx, sel, w)
+        }
+        was := HBKinds.Length >= i ? HBKinds[i] : ""
         while HBKinds.Length < i
             HBKinds.Push("")
         HBKinds[i] := sel, did := true
+        if sel = 1 && was != 1 && HBLastKey.k && A_TickCount - HBLastKey.t < 600     ; (a slot newly selected right after a key)
+            HBKeyCell[HBLayout() "|" HBLastKey.k] := i, HBLastKey.k := 0     ; learnt: this key is this slot
     }
     if !IsObject(HBWas)
         HBWas := Buffer(size)
     DllCall("RtlMoveMemory", "ptr", HBWas, "ptr", HBBits, "uptr", size)
     if did
         HBTurn++
+}
+; which layout the slots are in (the grid, and which cells hold cards): a key's slot is learnt per layout
+HBLayout() {
+    t := HBPh ":"
+    for v in HBKinds
+        t .= v = -1 ? "." : "c"
+    return t
+}
+; cell i was just painted for real: keep its look (as selected or not), with what the slot holds (its picture, not selected)
+HBKeep(i, cx, sel, w) {
+    static colours := ""
+    if colours != HBInksKey()                        ; other colours: the kept looks are old
+        HBLooks.Clear(), colours := HBInksKey()
+    if !HBLooks.Has(i)
+        HBLooks[i] := {sig: "", on: "", off: ""}
+    k := HBLooks[i], buf := Buffer(HBW * 78 * 4)
+    loop 78
+        DllCall("RtlMoveMemory", "ptr", buf.Ptr + (A_Index - 1) * HBW * 4, "ptr", HBOut.Ptr + ((A_Index - 1) * w + cx) * 4, "uptr", HBW * 4)
+    if sel {
+        k.on := buf, k.onSig := k.sig                ; (selected: the item is the one last seen there)
+    } else {
+        crc := 0
+        loop 44                                      ; what the slot holds: its middle (rows 19-62, columns 8-61), never the edges a
+            crc := DllCall("ntdll\RtlComputeCrc32", "uint", crc, "ptr", HBBits + ((A_Index + 18) * w + cx + 8) * 4, "uint", 54 * 4, "uint")   ; selected neighbour's bigger frame reaches
+        if crc != k.sig
+            k.on := ""                               ; another item: its selected look is unknown again
+        k.sig := crc, k.off := buf
+    }
+}
+HBInksKey() => HBInks.Count ":" ObjPtr(HBInks)
+HBPut(i, cx, buf, w) {
+    loop 78
+        DllCall("RtlMoveMemory", "ptr", HBOut.Ptr + ((A_Index - 1) * w + cx) * 4, "ptr", buf.Ptr + (A_Index - 1) * HBW * 4, "uptr", HBW * 4)
 }
 HBSame(cx, w) {
     static cmp := DllCall("GetProcAddress", "ptr", DllCall("GetModuleHandle", "str", "ntdll", "ptr"), "astr", "RtlCompareMemory", "ptr")
@@ -351,7 +384,7 @@ HBKeysHook() {
     ih.Start()
 }
 HBKeyDown(ih, vk, sc) {
-    global HBBurst, HBTurn
+    global HBBurst, HBTurn, HBLastKey
     if HBKeysDown.Has(vk)                            ; (held: the key's repeats)
         return
     HBKeysDown[vk] := 1
@@ -359,25 +392,29 @@ HBKeyDown(ih, vk, sc) {
         return
     HBBurst := A_TickCount + 400
     k := InStr("1234567890-=", Chr(DllCall("MapVirtualKey", "uint", vk, "uint", 2)))
-    if !k || !IsObject(HBGr) || !HBKinds.Length
+    if !k || !HBKinds.Length
         return
-    cells := [], old := 0
+    old := 0
     for i, sel in HBKinds
-        if sel != -1 && sel != ""
-            cells.Push(i), old := sel = 1 ? i : old
-    if k > cells.Length
+        if sel = 1
+            old := i
+    lk := HBLayout() "|" k
+    HBLastKey := {k: k, t: A_TickCount, cell: old}   ; (the next look learns which slot this key is, if it isn't known)
+    if !HBKeyCell.Has(lk)
         return
-    new := cells[k], x := 2, y := 2 + HBOff, w := 864
+    new := HBKeyCell[lk], w := 864
     states := Map(new, old = new ? 0 : 1)            ; the same key again puts it away
     if old && old != new
         states[old] := 0
-    for i, want in states {
-        cx := HBPh + (i - 1) * HBW, now := HBKinds[i]
-        HBPaint(HBGr, x + cx, y, HBPick(HBInks, want, want ? "" : HBGem(HBGr, x + cx, y)), now, HBOut, w, cx)
+    for i, want in states {                          ; only with the slot's real look, kept from before: never a guess
+        if !HBLooks.Has(i) || !IsObject(look := want ? HBLooks[i].on : HBLooks[i].off)
+            || want && HBLooks[i].onSig != HBLooks[i].sig
+            continue
+        HBPut(i, HBPh + (i - 1) * HBW, look, w)
         HBKinds[i] := want, HBHold[i] := want, HBHold[i "t"] := A_TickCount + 250
     }
     HBTurn++
     s := BLSpots()["hotbar"]
-    for i, l in BLNow.live
-        BLPut(i, l, s, true, HBTurn, HBOff, BLNow, BLVer)
+    for j, l in BLNow.live
+        BLPut(j, l, s, true, HBTurn, HBOff, BLNow, BLVer)
 }
