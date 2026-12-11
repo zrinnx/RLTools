@@ -5,18 +5,27 @@
 ;  SWSpells, SWTaught, SWPotionPics, and the window group Roblox.
 ; ============================================================================
 global SWSeen := Map()                               ; slot looks -> what was found there (SWLook)
+global SWLearned := []                              ; how recognised slots looked (SWLearn), newest last
+global SWQuickAt := Map()                            ; "<spell>|<h or i>" -> [dx, dy]: where its picture was last found in a slot
 
 ; what's in this slot: {cur: a taught spell's name or "", pot: a potion's name or ""}. Each picture search waits for a screen
 ; frame, one per taught spell: on a slower PC that took long (Windows 10, 2026-12-09). So a slot that looks the same as
 ; before (one copy, compared) gets the same answer; a miss is looked for again after 1 s.
-SWLook(rect) {
+; kind: "h" a hotbar slot, "i" an inventory slot
+SWLook(rect, kind := "h") {
     k := SWLookKey(rect), seen := k != "" && SWSeen.Has(k) ? SWSeen[k] : ""
     if IsObject(seen) && (seen.found || A_TickCount - seen.t < 1000)
         return seen
-    cur := SWRecogniseName(rect)
-    pot := cur = "" ? SWIsPotion(rect) : ""
-    if cur = "" && pot = ""
-        SWSaveMiss(rect)
+    if IsObject(q := SWLearnedFind(rect, kind))       ; it looks (nearly) like a slot recognised before
+        cur := q.cur, pot := q.pot
+    else {
+        cur := SWRecogniseName(rect, kind)
+        pot := cur = "" ? SWIsPotion(rect) : ""
+        if cur = "" && pot = ""
+            SWSaveMiss(rect)
+        else
+            SWLearn(rect, kind, cur, pot)
+    }
     r := {cur: cur, pot: pot, found: cur != "" || pot != "", t: A_TickCount}
     if k != "" {
         if SWSeen.Count > 300
@@ -83,6 +92,80 @@ SWIniText(refresh := false) {
     return text
 }
 
+; Learned looks (2026-12-10): the exact look (SWLookKey) changes with the smallest thing, and on the user's Windows 10 PC
+; the picture searches often miss, so the slower text-shape match was what found the spell. So a recognised slot's
+; middle is remembered: ~120 of its text pixels and ~40 others. A slot whose middle matches one (a pixel off at most,
+; nearly every pixel within 50) is that spell or potion at once.
+SWLearnArea(r) => {x: r.x + 9, y: r.y + 19, w: r.w - 18, h: r.h - 33}
+SWLearn(r, kind, cur, pot) {
+    if r.w < 30 || r.h < 40
+        return
+    a := SWLearnArea(r), gr := RLTGrab(a.x, a.y, a.w, a.h)
+    if !IsObject(pts := SWLearnPts(gr))              ; no name to tell it by
+        return
+    if SWLearned.Length >= 60
+        SWLearned.RemoveAt(1)
+    SWLearned.Push({kind: kind, cur: cur, pot: pot, w: gr.w, h: gr.h, pts: pts})
+}
+; a copy's points to remember (inside a 1 px border, so a look a pixel off still fits): [[x, y, colour], ...], or ""
+SWLearnPts(gr) {
+    ink := [], other := []
+    loop gr.h - 2 {
+        y := A_Index
+        loop gr.w - 2 {
+            c := RLTGrabPix(gr, A_Index, y)
+            if SMIsInk(c)
+                ink.Push([A_Index - 1, y - 1, c])
+            else
+                other.Push([A_Index - 1, y - 1, c])
+        }
+    }
+    if ink.Length < 15
+        return ""
+    pts := []
+    for list in [[ink, 120], [other, 40]]
+        loop n := Min(list[2], list[1].Length)
+            pts.Push(list[1][1 + (A_Index - 1) * list[1].Length // n])
+    return pts
+}
+; the learned look this slot matches best, or ""
+SWLearnedFind(r, kind) {
+    if !SWLearned.Length || r.w < 30 || r.h < 40
+        return ""
+    a := SWLearnArea(r), gr := RLTGrab(a.x, a.y, a.w, a.h), best := "", fewest := 0
+    for e in SWLearned {
+        if e.kind != kind || Abs(e.w - gr.w) > 2 || Abs(e.h - gr.h) > 2
+            continue
+        n := SWLookMisses(gr, e.pts, e.pts.Length // 25)
+        if n >= 0 && (!IsObject(best) || n < fewest)
+            best := e, fewest := n
+    }
+    return best
+}
+; how many of the points are off (more than 50 in a colour) at the best of 9 spots a pixel apart; -1 = more than most
+SWLookMisses(gr, pts, most) {
+    low := -1
+    for d in [[1, 1], [0, 1], [2, 1], [1, 0], [1, 2], [0, 0], [2, 2], [0, 2], [2, 0]] {
+        n := 0
+        for p in pts {
+            x := p[1] + d[1], y := p[2] + d[2]
+            if x >= gr.w || y >= gr.h {
+                n := most + 1
+                break
+            }
+            c := RLTGrabPix(gr, x, y), e := p[3]
+            if Abs((c >> 16) - (e >> 16)) > 50 || Abs((c >> 8 & 255) - (e >> 8 & 255)) > 50 || Abs((c & 255) - (e & 255)) > 50
+                if ++n > most
+                    break
+        }
+        if n <= most && (low < 0 || n < low)
+            low := n
+        if low = 0
+            break
+    }
+    return low
+}
+
 ; what the middle of a slot looks like (its card and name: no scenery), as a number, with what's taught; "" = can't tell
 SWLookKey(r) {
     if r.w < 30 || r.h < 40
@@ -127,16 +210,35 @@ SWFindInvSlot(hb, &rect) {
 }
 
 ; which taught spell's picture is in this slot (the biggest one that matches): its name, or ""
-SWRecogniseName(r) {
+; Quick first (2026-12-10, the Windows 10 PC was still slow): each picture search waits for a screen frame, one per taught
+; spell. A spell found before is checked where it was found (its spot in the slot): one screen copy for all of them, a few
+; of its pixels compared. Only what that can't settle is searched for: every spell when none was found, else only bigger
+; ones not yet seen in this kind of slot (a picture inside a bigger one's: the bigger wins, as before).
+SWRecogniseName(r, kind := "h") {
     best := "", bestA := 0, m := r.w // 3           ; a taught picture is nearly a whole slot wide: allow for the
-    for name, hasSnap in SWTaught {                  ; slots not being exact twelfths of the HOTBAR box
+    gr := ""                                         ; slots not being exact twelfths of the HOTBAR box
+    for name in SWTaught {
+        if !SWSpells.Has(StrLower(name)) || !SWQuickAt.Has(name "|" kind)
+            continue
+        if !IsObject(gr)
+            gr := RLTGrab(r.x - m, r.y - m, r.w + 2 * m, r.h + 2 * m)
+        file := SWDir "\taught\" name ".png", at := SWQuickAt[name "|" kind]
+        if SWPicAt(gr, SWPicSamples(file), at[1] + m, at[2] + m) && (sz := SWImgArea(file)) > bestA
+            best := name, bestA := sz
+    }
+    for name, hasSnap in SWTaught {
+        if !SWSpells.Has(StrLower(name)) || SWQuickAt.Has(name "|" kind) && best != ""
+            continue
         file := SWDir "\taught\" name ".png"
+        if best != "" && SWImgArea(file) <= bestA
+            continue
         try found := ImageSearch(&fx, &fy, r.x - m, r.y - m, r.x + r.w + m, r.y + r.h + m, "*60 *TransFF00FF " file)
         catch
             found := false
         if found {
+            SWQuickAt[name "|" kind] := [fx - r.x, fy - r.y]
             sz := SWImgArea(file)
-            if sz > bestA && SWSpells.Has(StrLower(name))
+            if sz > bestA
                 best := name, bestA := sz
         }
     }
@@ -204,6 +306,56 @@ SWPicInk(file) {
         DllCall("gdiplus\GdipDisposeImage", "ptr", b)
     }
     return cache[key]
+}
+
+; a picture's pixels to compare (SWPicAt): up to 160 of its non-transparent ones, spread evenly; kept until the file changes
+SWPicSamples(file) {
+    static cache := Map()
+    if !FileExist(file)
+        return ""
+    key := file FileGetTime(file)
+    if cache.Has(key)
+        return cache[key]
+    if !(b := RLTLoadImage(file))
+        return ""
+    px := RLTBitmapPixels(b)
+    DllCall("gdiplus\GdipDisposeImage", "ptr", b)
+    all := []
+    loop px.h {
+        y := A_Index - 1
+        loop px.w {
+            c := NumGet(px.buf, (y * px.w + A_Index - 1) * 4, "uint") & 0xFFFFFF
+            if c != 0xFF00FF
+                all.Push([A_Index - 1, y, c])
+        }
+    }
+    pts := [], n := Min(160, all.Length)
+    loop n
+        pts.Push(all[1 + (A_Index - 1) * all.Length // n])
+    return cache[key] := pts
+}
+; is the picture (SWPicSamples) in the copy with its top-left at (ox, oy), or a pixel off? Like ImageSearch's *60.
+SWPicAt(gr, pts, ox, oy) {
+    if !IsObject(pts) || !pts.Length
+        return false
+    for d in [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]] {
+        x0 := ox + d[1], y0 := oy + d[2], ok := true
+        for p in pts {
+            x := x0 + p[1], y := y0 + p[2]
+            if x < 0 || y < 0 || x >= gr.w || y >= gr.h {
+                ok := false
+                break
+            }
+            c := RLTGrabPix(gr, x, y), e := p[3]
+            if Abs((c >> 16) - (e >> 16)) > 60 || Abs((c >> 8 & 255) - (e >> 8 & 255)) > 60 || Abs((c & 255) - (e & 255)) > 60 {
+                ok := false
+                break
+            }
+        }
+        if ok
+            return true
+    }
+    return false
 }
 
 SWImgArea(file) {

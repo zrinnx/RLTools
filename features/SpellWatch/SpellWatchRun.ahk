@@ -7,7 +7,7 @@
 ;    It finds the selected (cream) slot, on the hotbar (either layout) or in the open inventory, and which taught spell or
 ;    potion is in it (Watch.ahk), and tells RLTools whenever that changes.
 ;  Started with RLTools' window and settings.ini as its arguments. Messages: it sends 0x8051 (its window) and WM_COPYDATA
-;  ("<id>|<slot>|<spell>|<potion>", or "" for nothing selected) to RLTools.
+;  ("<id>|<slot>|<spell>|<potion>|<when it was seen (A_TickCount)>|<ms it took>"; an empty id: nothing selected) to RLTools.
 ;  RLTools sends 0x8052 (wParam: 1 = paused, 2 = a hotbar key was pressed; lParam: the speed, 0-2), 0x8054 (what's taught or a setup changed:
 ;  read it again) and 0x8053 (exit). It ends by itself with RLTools.
 ; ============================================================================
@@ -49,25 +49,28 @@ SRState(wParam, lParam, *) {
 }
 SRReload() {
     global SWTaught := SWLoadTaught(), SWPotionPics := SWLoadPotions(), SRNextLook := 0, SRSaid := "-"
-    SWIniText(true), SWSeen.Clear()
+    SWIniText(true), SWSeen.Clear(), SWQuickAt.Clear(), SWLearned.Length := 0
 }
 SRLookAgainMs(found) => SRSpeed = 0 ? 1000 : SRSpeed = 1 ? (found ? 500 : 150) : (found ? 100 : 30)
 
-; tells RLTools, only when it changed (it waits at most 300 ms for a busy RLTools; not heard = told again next time)
-SRSay(text) {
+; tells RLTools, only when it changed (it waits at most 300 ms for a busy RLTools; not heard = told again next time).
+; t0: when this tick began (the change was seen then), so RLTools can show how long things took
+SRSay(said, t0 := 0) {
     global SRSaid
-    if text == SRSaid
+    if said == SRSaid
         return
+    text := (said = "" ? "||||" : said "|") t0 "|" (t0 ? A_TickCount - t0 : 0)
     buf := Buffer(StrPut(text, "UTF-16") * 2), StrPut(text, buf, "UTF-16")
     cds := Buffer(A_PtrSize * 3, 0)
     NumPut("uptr", 0x5357, cds, 0), NumPut("uint", buf.Size, cds, A_PtrSize), NumPut("ptr", buf.Ptr, cds, A_PtrSize * 2)
     res := 0
     if DllCall("SendMessageTimeout", "ptr", SRHost, "uint", 0x4A, "ptr", A_ScriptHwnd, "ptr", cds, "uint", 0x2, "uint", 300, "ptr*", &res)
-        SRSaid := text
+        SRSaid := said
 }
 
 SRTick() {
     global SRSelId, SRNextLook, SRKeyCleared
+    t0 := A_TickCount
     if SRPaused || !SWTaught.Count && !SWPotionPics.Count
         return (SRSelId := "", SRSay(""))
     hb := SWBox("Hotbar")
@@ -104,11 +107,11 @@ SRTick() {
         case "keep":                                 ; inventory closed: the last item is still equipped
             return
         default:
-            return (SRSelId := "", SRSay(""))
+            return (SRSelId := "", SRSay("", t0))
     }
     if id != SRSelId || A_TickCount >= SRNextLook {
-        SRSelId := id, r := SWLook(rect)
+        SRSelId := id, r := SWLook(rect, SubStr(id, 1, 1) = "i" ? "i" : "h")
         SRNextLook := A_TickCount + SRLookAgainMs(r.found)
-        SRSay(id "|" slot "|" r.cur "|" r.pot)
+        SRSay(id "|" slot "|" r.cur "|" r.pot, t0)
     }
 }

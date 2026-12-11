@@ -28,6 +28,7 @@ SWTrimAllTaught()
 global SWTaught := SWLoadTaught()                    ; Name -> has snap (true/false)
 global SWCur := "", SWSlot := 0, SWNextLook := 0
 global SWSelId := ""                                 ; the selection's id ("3", "h3" (the odd layout) or "i<x>,<y>")
+global SWSeenAt := 0, SWLookMs := 0                  ; when the watcher saw the last change (A_TickCount), and how long its look took
 global SWKeySel := 0                                 ; Selection Watching off: the slot from the keys pressed
 global SWNewPic := SWDir "\taught\_new.png"
 DirCreate SWDir "\taught\potions"
@@ -81,10 +82,19 @@ SWSetOn(on) {
 SWSpellInfo(name) => name = "" || !SWSpells.Has(StrLower(name)) ? ""
     : {name: name, sp: SWSpells[StrLower(name)], hasSnap: SWTaught.Has(name) && SWTaught[name] && SWSnapHave(name)}
 SWRecognise(r) => SWSpellInfo(SWRecogniseName(r))
+; how long the last change took, for the NOW: line: "" when not known (Selection Watching off)
+SWTimingText() {
+    static seen := -1, lag := 0
+    if !SWEnabled || !SWSeenAt
+        return ""
+    if SWSeenAt != seen                              ; (measured once, the first time it's shown after a change)
+        seen := SWSeenAt, lag := Max(0, A_TickCount - SWSeenAt)
+    return " · seen in " SWLookMs " ms, shown " lag " ms later"
+}
 ; what's taught, a setup or the snaps changed: everything is looked at again
 SWChanged() {
     global SWNextLook := 0
-    SWSeen.Clear(), SWIniText(true)
+    SWSeen.Clear(), SWQuickAt.Clear(), SWLearned.Length := 0, SWIniText(true)
     if IsObject(SWCur)
         global SWCur := SWSpellInfo(SWCur.name)
     if SWRun.hwnd
@@ -194,17 +204,19 @@ SWRunHello(wParam, *) {
 }
 ; what it found: "<id>|<slot>|<spell>|<potion>", or "" (nothing selected)
 SWRunTake(wParam, lParam, *) {
-    global SWCur, SWSlot, SWPotionSel, SWSelId
+    global SWCur, SWSlot, SWPotionSel, SWSelId, SWSeenAt, SWLookMs
     if NumGet(lParam, 0, "uptr") != 0x5357 || wParam != SWRun.hwnd
         return
     text := StrGet(NumGet(lParam, A_PtrSize * 2, "ptr"), "UTF-16")
     if !SWEnabled || SWRunPaused()
         return true
     f := StrSplit(text, "|")
-    if f.Length < 4
+    if f.Length < 6 || f[1] = ""
         SWCur := "", SWSlot := 0, SWPotionSel := "", SWSelId := ""
     else
         SWSelId := f[1], SWSlot := Integer(f[2]), SWCur := SWSpellInfo(f[3]), SWPotionSel := f[4]
+    if f.Length >= 6
+        SWSeenAt := Integer(f[5]), SWLookMs := Integer(f[6])
     return true
 }
 

@@ -170,9 +170,9 @@ DMTick() {
         return DMHide("No spells taught yet.")
     sel := SWSelected()
     if !IsObject(sel)
-        return DMHide(SWCurSlot() = "" ? (SWOn() ? "No selected (cream) slot found (hotbar or inventory)." : "Press a hotbar key to pick a slot.")
+        return DMHide((SWCurSlot() = "" ? (SWOn() ? "No selected (cream) slot found (hotbar or inventory)." : "Press a hotbar key to pick a slot.")
             : SWSelectedIsPotion() ? SWSelectedPotion() " (potion) in " SWWhere() "."
-            : "In " SWWhere() ": no taught spell or potion recognised there.")
+            : "In " SWWhere() ": no taught spell or potion recognised there.") SWTimingText())
     if sel.name != DMLastSpell                       ; another spell: its check draws in fresh
         DMCheckReset(DMStates), DMLastSpell := sel.name
     global DMLastMana, DMLastManaAt
@@ -183,7 +183,7 @@ DMTick() {
         mana := DMLastMana
     if mana < 0
         return DMHide(sel.name " in " SWWhere() ": the mana bar can't be read.")
-    DMSetStatus(sel.name " in " SWWhere() " · mana " mana " %")
+    DMSetStatus(sel.name " in " SWWhere() " · mana " mana " %" SWTimingText())
     try WinGetClientPos &wcx, , , , "ahk_group Roblox"
     catch
         wcx := -100000
