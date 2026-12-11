@@ -58,7 +58,8 @@ RLTPlainAlpha(o) => DllCall("SetLayeredWindowAttributes", "ptr", o.hwnd
     , "uint", (RLTKey & 0xFF) << 16 | (RLTKey & 0xFF00) | RLTKey >> 16, "uchar", RLTOverlayAlphaOf(o), "uint", 3)   ; COLORKEY | ALPHA
 
 ; o.alpha (0..255, optional) = its own opacity; dimmed = 20 % of that (user, test run 10)
-RLTOverlayAlphaOf(o) => Round((o.HasOwnProp("alpha") ? o.alpha : 255) * (o.dim && RLTOverlayDim ? 0.2 : 1))
+; (o.dimTo: its own dimmed share instead of 20 %: 0 = hidden in the inventory, General Overlay option)
+RLTOverlayAlphaOf(o) => Round((o.HasOwnProp("alpha") ? o.alpha : 255) * (o.dim && RLTOverlayDim ? (o.HasOwnProp("dimTo") ? o.dimTo : 0.2) : 1))
 
 RLTOverlaySetDim(on) {
     global RLTOverlayDim
@@ -66,11 +67,20 @@ RLTOverlaySetDim(on) {
         return
     RLTOverlayDim := on
     for o in RLTDimmable                             ; only the blend changes (no new picture needed)
-        if o.HasOwnProp("pic")
-            RLTPlainAlpha(o)
-        else if o.shown
-            DllCall("UpdateLayeredWindow", "ptr", o.hwnd, "ptr", 0, "ptr", 0, "ptr", 0, "ptr", 0, "ptr", 0
-                , "uint", 0, "uint*", 0x01000000 | (RLTOverlayAlphaOf(o) << 16), "uint", 2)
+        RLTOverlayReblend(o)
+}
+RLTOverlayReblend(o) {
+    if o.HasOwnProp("pic")
+        RLTPlainAlpha(o)
+    else if o.shown
+        DllCall("UpdateLayeredWindow", "ptr", o.hwnd, "ptr", 0, "ptr", 0, "ptr", 0, "ptr", 0, "ptr", 0
+            , "uint", 0, "uint*", 0x01000000 | (RLTOverlayAlphaOf(o) << 16), "uint", 2)
+}
+; every given window's dimmed share set (0 hidden, 0.2 faded) and its blend redone
+RLTOverlaySetDimTo(wins, to) {
+    for o in wins
+        if !o.HasOwnProp("dimTo") || o.dimTo != to
+            o.dimTo := to, RLTOverlayReblend(o)
 }
 
 RLTOverlayDraw(o, pBmp, x, y, s := 1) {

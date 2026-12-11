@@ -15,7 +15,7 @@ SendMode "Event"
 SetKeyDelay 40, 40
 SetMouseDelay 15
 
-global RLTVersion := "0.2.34"
+global RLTVersion := "0.2.35"
 ; --preview never shows an error box (it runs while the user plays): the error goes to a file and stdout, then it quits
 if A_Args.Length && A_Args[1] = "--preview"
     OnError((e, *) => (FileAppend("PREVIEW ERROR " e.Message " " e.Extra " (" e.What ", line " e.Line " in " e.File ")`n"
@@ -95,6 +95,8 @@ global RLTOptions := Map("GAAutoEnter", {label: "Gate Autofill: press Enter afte
     , "HideOutOfGame", {label: "Hide overlays out of game (no Menu or health bar)", get: RLTGetHideOutOfGame, set: RLTSetHideOutOfGame}
     , "HotbarSpeed", {label: "General Overlay: hotbar recolour speed", mode: {get: BLGetSpeed, set: BLSetSpeed, names: ["NORMAL", "FAST", "ULTRA"]}
         , note: ["How fast the recoloured hotbar follows the game.", "ULTRA: at every screen frame (the most CPU)."]}
+    , "InventoryHide", {label: "General Overlay: hidden in the inventory", get: BLGetInvHide, set: BLSetInvHide
+        , note: ["In the inventory the General Overlay is hidden completely instead of faded. The hotbar recolour stays."]}
     , "HotbarHold", {label: "General Overlay: hotbar selection colour never late", get: BLGetHold, set: BLSetHold
         , note: ["Holds a hotbar key back for a few milliseconds, until your selection colour is in, then lets the game have it.",
         "So the game's white never shows first. Off: the key goes to the game at once (now and then a flash)."]}

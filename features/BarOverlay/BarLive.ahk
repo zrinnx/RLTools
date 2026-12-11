@@ -39,6 +39,15 @@ BLSetHold(on) {
     global BLHold := on
     IniWrite on ? 1 : 0, RLTINI, "RLTools", "HotbarHold"
 }
+; in the inventory the General Overlay (not the hotbar) is hidden instead of faded to 20 % (user, 2026-12-10); off by default
+global BLInvHide := IniRead(RLTINI, "RLTools", "InventoryHide", 0) = 1
+BLGetInvHide() => BLInvHide
+BLSetInvHide(on) {
+    global BLInvHide := on
+    IniWrite on ? 1 : 0, RLTINI, "RLTools", "InventoryHide"
+    RLTOverlaySetDimTo(BOWins, on ? 0 : 0.2)
+    BLSync()
+}
 BLSetRec(on) {
     global BLRec := on
     IniWrite on ? 1 : 0, RLTINI, "RLTools", "ShowInRecordings"
@@ -150,7 +159,7 @@ BLSyncPart(part, run_) {
     cx := cy := cw := ch := 0, on := RLTOverlayNow && WinExist("ahk_group Roblox")
     if on
         BOClient(&cx, &cy, &cw, &ch)
-    if (t := BLStateText({on: on ? 1 : 0, cx: cx, cy: cy, cw: cw, ch: ch, dim: RLTOverlayDim ? 1 : 0, speed: BLSpeed, rec: BLRec ? 1 : 0, typing: RLTTyping ? 1 : 0, hold: BLHold ? 1 : 0, live: live})) = run_.sent
+    if (t := BLStateText({on: on ? 1 : 0, cx: cx, cy: cy, cw: cw, ch: ch, dim: RLTOverlayDim ? 1 : 0, speed: BLSpeed, rec: BLRec ? 1 : 0, typing: RLTTyping ? 1 : 0, hold: BLHold ? 1 : 0, hide: BLInvHide ? 1 : 0, live: live})) = run_.sent
         return
     b := Buffer(StrPut(t, "UTF-16")), StrPut(t, b, "UTF-16")
     cds := Buffer(3 * A_PtrSize, 0), NumPut("ptr", 0x524C, "ptr", b.Size, "ptr", b.Ptr, cds), r := 0

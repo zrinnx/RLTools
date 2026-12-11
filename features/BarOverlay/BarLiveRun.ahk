@@ -24,7 +24,7 @@ GroupAdd "Roblox", "ahk_exe Windows10Universal.exe"
 
 global BLHost := A_Args.Length ? Integer(A_Args[1]) : 0, BODefFrame := A_Args.Length > 1 ? A_Args[2] : ""
 global BLPart := A_Args.Length > 2 && A_Args[3] = "1" ? 1 : 0
-global BLNow := {on: 0, dim: 0, speed: 0, rec: 0, live: []}, BLWins := [], BLOff := 0, BLSaid := "", BLArt := Map(), BLVer := 0
+global BLNow := {on: 0, dim: 0, speed: 0, rec: 0, typing: 0, hold: 0, hide: 0, live: []}, BLWins := [], BLOff := 0, BLSaid := "", BLArt := Map(), BLVer := 0
 global HBGr := "", HBHold := Map(), HBBurst := 0, HBKeysDown := Map(), HBKeyCell := Map(), HBLastKey := {k: 0, t: 0}
 global HBHook := "", HBHolding := false, HBTypedAt := 0
 global HBLooks := Map()                               ; cell -> {sig, on, off}: its real recoloured looks, selected and not (HBKeyDown)
@@ -66,6 +66,7 @@ BLTick() {
         return
     busy := true
     try {
+        RLTOverlaySetDimTo(BLWins, BLNow.hide ? 0 : 0.2)
         RLTOverlaySetDim(BLNow.dim != 0)
         if BLPart
             HBHoldSync()

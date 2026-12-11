@@ -216,6 +216,8 @@ OPTIONS:
 - Fade back speed: how fast the overlays are bright again when you close the inventory.
 - Live recolours show in recordings: the recoloured bars and hotbar show in screenshots and recordings too. RLTools
   then reads them from a copy of the Roblox window (a little more CPU).
+- Hidden in the inventory: with the inventory open the General Overlay is hidden completely instead of faded to 20 %.
+  The hotbar recolour stays.
 - Hotbar selection colour never late: RLTools holds a hotbar key (1-9, 0, -, =) back for a moment, puts your selection
   colour in, then lets the game have the key. So the game's own selection never shows first. The key reaches the game a
   few milliseconds later. Only in Roblox, not while typing in chat, and only once RLTools has seen that key's slot.

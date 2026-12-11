@@ -380,7 +380,7 @@ BODraw() {
         DllCall("gdiplus\GdipSetInterpolationMode", "ptr", g, "int", 7)
         DllCall("gdiplus\GdipSetPixelOffsetMode", "ptr", g, "int", 4)
         keep := l.HasProp("keep") && l.keep
-        BOWins[i].dim := !keep
+        BOWins[i].dim := !keep, BOWins[i].dimTo := BLInvHide ? 0 : 0.2
         if l.HasProp("hidden") && l.hidden || !keep && !RLTOverlayNow && !BOEditing {   ; eye shut (user, 2026-12-01)
             DllCall("gdiplus\GdipDeleteGraphics", "ptr", g), DllCall("gdiplus\GdipDisposeImage", "ptr", bmp)
             if i <= BOWins.Length && BOWins[i].shown

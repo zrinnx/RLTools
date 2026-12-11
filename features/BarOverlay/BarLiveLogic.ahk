@@ -38,7 +38,7 @@ BLGet(key) {
     return all.Has(key) ? all[key] : all[key] := {level: "", cover: "", row: BLSpots()[key].h // 2, sig: "", pix: ""}
 }
 BLStateText(o) {
-    t := o.on "|" o.cx "|" o.cy "|" o.cw "|" o.ch "|" o.dim "|" o.speed "|" (o.HasOwnProp("rec") ? o.rec : 0) "|" (o.HasOwnProp("typing") ? o.typing : 0) "|" (o.HasOwnProp("hold") ? o.hold : 0)
+    t := o.on "|" o.cx "|" o.cy "|" o.cw "|" o.ch "|" o.dim "|" o.speed "|" (o.HasOwnProp("rec") ? o.rec : 0) "|" (o.HasOwnProp("typing") ? o.typing : 0) "|" (o.HasOwnProp("hold") ? o.hold : 0) "|" (o.HasOwnProp("hide") ? o.hide : 0)
     for l in o.live
         t .= "`n" l.kind "|" l.file "|" l.tint "|" l.div "|" l.alpha "|" l.grad "|" l.row "|" l.cover
     return t
@@ -51,7 +51,7 @@ BLStateRead(t) {
     }
     return {on: Integer(p[1]), cx: Integer(p[2]), cy: Integer(p[3]), cw: Integer(p[4]), ch: Integer(p[5]), dim: Integer(p[6]), speed: Integer(p[7])
         , rec: p.Length >= 8 ? Integer(p[8]) : 0, typing: p.Length >= 9 ? Integer(p[9]) : 0
-        , hold: p.Length >= 10 ? Integer(p[10]) : 0, live: live}
+        , hold: p.Length >= 10 ? Integer(p[10]) : 0, hide: p.Length >= 11 ? Integer(p[11]) : 0, live: live}
 }
 
 BLIsFill(key, c) {
