@@ -30,6 +30,7 @@ global GSPng := RegExReplace(A_LineFile, "\\[^\\]+$") "\gate-title.png"
 global GSPaused := true, GSTyping := false, GSSpeed := 0, GSTitle := "", GSAt := "", GSNextLook := 0, GSNextFind := 0
 global GSSt := {seen: 0, done: false}
 global GSSlashOn := false, GSQuickOn := false, GSQuick := {slots: [], color: 0}, GSMenu := "", GSMenuKey := "", GSRects := [], GSDown := false
+global GSMenuBmp := 0, GSMenuBmpKey := ""             ; the buttons, drawn once (shown at once when the box opens)
 if !DllCall("IsWindow", "ptr", GSHost)
     ExitApp
 DllCall("LoadLibrary", "str", "gdiplus")
@@ -48,7 +49,8 @@ GSState(wParam, lParam, *) {
     global GSPaused, GSTyping, GSSpeed, GSSlashOn, GSQuickOn
     GSPaused := (wParam & 1) != 0, GSTyping := (wParam & 2) != 0, GSSlashOn := (wParam & 4) != 0, GSQuickOn := (wParam & 8) != 0
     if lParam != GSSpeed
-        GSSpeed := Max(0, Min(2, lParam)), SetTimer(GSTick, [40, 20, 10][GSSpeed + 1])
+        GSSpeed := Max(0, Min(2, lParam))
+    SetTimer GSTick, GSQuickOn ? [16, 12, 8][GSSpeed + 1] : [40, 20, 10][GSSpeed + 1]   ; (the menu: shown as soon as the box is)
     return 0
 }
 GSReload() {
@@ -61,6 +63,7 @@ GSReload() {
     loop n
         GSQuick.slots.Push(IniRead(GSIni, "GateAutofill", "Quick" A_Index, ""))
     GSQuick.color := Integer(IniRead(GSIni, "GateAutofill", "QuickColor", 0))
+    GSMenuPaint()                                    ; (now, not when the box opens)
 }
 GSRoblox() => WinActive("ahk_group Roblox")
 
@@ -124,7 +127,7 @@ GSBoxSeen() {
     }
     if A_TickCount < GSNextLook
         return false
-    GSNextLook := A_TickCount + (IsObject(GSAt) ? [1000, 600, 300][GSSpeed + 1] : 600)
+    GSNextLook := A_TickCount + (IsObject(GSAt) ? (GSQuickOn ? [300, 200, 150] : [1000, 600, 300])[GSSpeed + 1] : 600)
     half := t.w // 2 + 80
     hit := false
     try hit := ImageSearch(&fx, &fy, Max(wx, mx - half), wy + wh // 8, Min(wx + ww, mx + half), wy + wh * 5 // 8, "*60 *TransFF00FF " GSPng)
@@ -190,13 +193,25 @@ GSQuickMenu(open) {
                 DllCall("PostMessage", "ptr", GSHost, "uint", 0x8046, "ptr", i, "ptr", 0)
     }
     GSDown := down
-    key := tx "," ty "|" GSQuick.color
-    for d in GSQuick.slots
-        key .= "|" d
+    key := tx "," ty "|" GSMenuPaint()
     if key = GSMenuKey && GSMenu.shown
         return
     GSMenuKey := key
-    r1 := GSRects[1], last := GSRects[GSRects.Length], w := r1.w, h := last.y + last.h - r1.y
+    RLTOverlayDraw(GSMenu, GSMenuBmp, GSRects[1].x, GSRects[1].y, 1)
+}
+; the buttons' picture, drawn again only when the slots or the colour change; its key back
+GSMenuPaint() {
+    global GSMenuBmp, GSMenuBmpKey
+    key := GSQuick.color
+    for d in GSQuick.slots
+        key .= "|" d
+    if key = GSMenuBmpKey && GSMenuBmp
+        return key
+    if GSMenuBmp
+        DllCall("gdiplus\GdipDisposeImage", "ptr", GSMenuBmp)
+    GSMenuBmpKey := key
+    rs := GAQuickRects(0, 0, 0, GSQuick.slots.Length), r1 := rs[1], last := rs[rs.Length]
+    w := r1.w, h := last.y + last.h - r1.y
     bmp := 0, g := 0
     DllCall("gdiplus\GdipCreateBitmapFromScan0", "int", w, "int", h, "int", 0, "int", 0x26200A, "ptr", 0, "ptr*", &bmp)
     DllCall("gdiplus\GdipGetImageGraphicsContext", "ptr", bmp, "ptr*", &g)
@@ -205,7 +220,7 @@ GSQuickMenu(open) {
     fill := GSQuick.color ? GSQuick.color | 0xFF000000 : RL.fill
     lum := (fill >> 16 & 255) * 0.299 + (fill >> 8 & 255) * 0.587 + (fill & 255) * 0.114
     ink := lum > 140 ? RL.dark : 0xFFFFF8EE
-    for i, r in GSRects {
+    for i, r in rs {
         x := 0, y := r.y - r1.y, d := GSQuick.slots[i]
         RLChamfer(g, x, y, r.w, r.h, 4, RL.dark)     ; the Menu-button box, in the menu's colour
         RLChamfer(g, x + 1, y + 1, r.w - 2, r.h - 2, 3, RL.copper)
@@ -214,8 +229,8 @@ GSQuickMenu(open) {
         RLText(g, i ". " (d = "" ? "" : GAQuickLabel(d)), x + 10, y, r.w - 20, r.h, 13, d = "" ? (ink & 0xFFFFFF) | 0x80000000 : ink, 0)
     }
     DllCall("gdiplus\GdipDeleteGraphics", "ptr", g)
-    RLTOverlayDraw(GSMenu, bmp, r1.x, r1.y, 1)
-    DllCall("gdiplus\GdipDisposeImage", "ptr", bmp)
+    GSMenuBmp := bmp
+    return key
 }
 GSMenuHide() {
     global GSMenuKey := ""

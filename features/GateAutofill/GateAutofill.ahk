@@ -180,7 +180,7 @@ GAQuickMenu(x, y) {
     items := ["MENU: " (GAQuickOn() ? "ON" : "OFF"), "BUTTONS: " GAQuickN() " (3-5)"]
     for i, d in GAQuickSlots()
         items.Push(i ". " (d = "" ? "(empty: click to set)" : GAQuickLabel(d)))
-    items.Push("COLOUR", "COLOUR: MENU PEACH (DEFAULT)")
+    items.Push("COLOUR: " GAQuickColourName())
     RLTDropdown(items, x, y, 260, GAQuickPicked.Bind(x, y))
 }
 GAQuickPicked(x, y, item) {
@@ -192,19 +192,29 @@ GAQuickPicked(x, y, item) {
         n := Integer(m[1])
         return RLTAsk("Quick slot " n ": a location or its key (sk, d3 ...); empty = none", GAQuickSlots()[n]
             , (t) => (IniWrite(t = "" ? "" : GAQuickDest(GABase, t), RLTINI, "GateAutofill", "Quick" n), GAQuickChanged(), GAQuickMenu(x, y)), , , 300)
-    } else if item = "COLOUR" {
-        names := []
+    } else if item ~= "^COLOUR: " {                  ; (one entry: it opens the colours, the default among them)
+        names := ["MENU PEACH (DEFAULT)"]
         for p in OBPalette
             names.Push(p[1])
         names.Push("CUSTOM…")
-        return RLTDropdown(names, x, y, 180, GAQuickColour.Bind(x, y))
-    } else if item ~= "DEFAULT"
-        IniWrite(0, RLTINI, "GateAutofill", "QuickColor")
+        return SetTimer(() => RLTDropdown(names, x, y, 200, GAQuickColour.Bind(x, y)), -150)
+    }
     GAQuickChanged(), GAQuickMenu(x, y)
+}
+GAQuickColourName() {
+    c := Integer(IniRead(RLTINI, "GateAutofill", "QuickColor", 0))
+    if !c
+        return "MENU PEACH (DEFAULT)"
+    for p in OBPalette
+        if (p[2] & 0xFFFFFF) = (c & 0xFFFFFF)
+            return p[1]
+    return Format("#{:06X}", c & 0xFFFFFF)
 }
 GAQuickColour(x, y, item) {
     c := -1
-    if item = "CUSTOM…" {
+    if item ~= "DEFAULT"
+        c := 0
+    else if item = "CUSTOM…" {
         cur := Integer(IniRead(RLTINI, "GateAutofill", "QuickColor", 0))
         if !(c := OBAskColor(cur ? cur : RL.fill))
             return
@@ -213,8 +223,8 @@ GAQuickColour(x, y, item) {
             if p[1] = item
                 c := p[2]
     if c >= 0
-        IniWrite(Format("0x{:08X}", c | 0xFF000000), RLTINI, "GateAutofill", "QuickColor"), GAQuickChanged()
-    GAQuickMenu(x, y)
+        IniWrite(c ? Format("0x{:08X}", c | 0xFF000000) : 0, RLTINI, "GateAutofill", "QuickColor"), GAQuickChanged()
+    SetTimer(() => GAQuickMenu(x, y), -150)
 }
 ; the slots or the menu changed: the keys ("1", "2" ...) and the buttons follow
 GAQuickChanged() {
