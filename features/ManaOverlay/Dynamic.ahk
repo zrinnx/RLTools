@@ -153,7 +153,16 @@ DMSetStatus(s) {
         SetTimer MORenderPanel, -1
 }
 
+; (also run at once when the selection changes, SWDrawNow: never twice at the same time)
 DMTick() {
+    static busy := false
+    if busy
+        return
+    busy := true
+    try DMTickNow()
+    finally busy := false
+}
+DMTickNow() {
     global DMBookFrame, DMBookNext, DMLastKey, DMDrawn, DMLastSpell
     if !MOEnabled || !RLTOverlayNow || MOEditing          ; works with Selection Watching off too (hotbar keys)
         return DMHide(!MOEnabled ? "Mana overlay is off." : MOEditing ? "Editing the overlay." : "")

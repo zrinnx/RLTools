@@ -28,6 +28,8 @@ global SWDir := RegExReplace(A_LineFile, "\\[^\\]+$")
 global SRPaused := true, SRSpeed := 0, SRSelId := "", SRNextLook := 0, SRSaid := "-", SRKeyCleared := false
 if !DllCall("IsWindow", "ptr", SRHost)
     ExitApp
+ProcessSetPriority "AboveNormal"
+DllCall("winmm\timeBeginPeriod", "uint", 1)          ; (its 16 ms timer really 16 ms, not 31 on some PCs)
 DllCall("LoadLibrary", "str", "gdiplus")
 srSi := Buffer(24, 0), NumPut("uint", 1, srSi), srTok := 0
 DllCall("gdiplus\GdiplusStartup", "ptr*", &srTok, "ptr", srSi, "ptr", 0)
@@ -69,15 +71,18 @@ SRSay(said, t0 := 0) {
 }
 
 SRTick() {
-    global SRSelId, SRNextLook, SRKeyCleared
-    t0 := A_TickCount
+    global SRSelId, SRNextLook, SRKeyCleared, SWSrc
+    t0 := A_TickCount, SWSrc := ""
     if SRPaused || !SWTaught.Count && !SWPotionPics.Count
         return (SRSelId := "", SRSay(""))
     hb := SWBox("Hotbar")
     if !IsObject(hb)
         return (SRSelId := "", SRSay(""))
     rects := SWSlotRects(hb.x, hb.y, hb.w, hb.h)
-    gr := RLTGrab(hb.x, hb.y, hb.w, hb.h)
+    ; one copy, with room around it: the slot's looks and the quick checks come from it too (SWCopy), no more waits
+    pad := 30, big := RLTGrab(hb.x - pad, hb.y - pad, hb.w + 2 * pad, hb.h + 2 * pad)
+    SWSrc := {gr: big, x: hb.x - pad, y: hb.y - pad}
+    gr := {w: hb.w, h: hb.h, buf: ""}                ; (only its size: Shares reads big)
     Shares(list) {
         s := []
         for r in list {                              ; a 6x6 grid inside each slot
@@ -85,7 +90,7 @@ SRTick() {
             loop 6 {
                 px := r.x - hb.x + Round(r.w * A_Index / 7)
                 loop 6
-                    pts.Push(RLTGrabPix(gr, Max(0, Min(gr.w - 1, px)), Min(gr.h - 1, Round(r.h * A_Index / 7))))
+                    pts.Push(RLTGrabPix(big, pad + Max(0, Min(gr.w - 1, px)), pad + Min(gr.h - 1, Round(r.h * A_Index / 7))))
             }
             s.Push(SWCreamShare(pts))
         }

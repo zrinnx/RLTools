@@ -5,6 +5,7 @@
 ;  SWSpells, SWTaught, SWPotionPics, and the window group Roblox.
 ; ============================================================================
 global SWSeen := Map()                               ; slot looks -> what was found there (SWLook)
+global SWSrc := ""                                   ; this look's screen copy {gr, x, y} (SpellWatchRun): parts come from it (SWCopy)
 global SWLearned := []                              ; how recognised slots looked (SWLearn), newest last
 global SWQuickAt := Map()                            ; "<spell>|<h or i>" -> [dx, dy]: where its picture was last found in a slot
 
@@ -100,13 +101,24 @@ SWLearnArea(r) => {x: r.x + 9, y: r.y + 19, w: r.w - 18, h: r.h - 33}
 SWLearn(r, kind, cur, pot) {
     if r.w < 30 || r.h < 40
         return
-    a := SWLearnArea(r), gr := RLTGrab(a.x, a.y, a.w, a.h)
+    a := SWLearnArea(r), gr := SWCopy(a.x, a.y, a.w, a.h)
     if !IsObject(pts := SWLearnPts(gr))              ; no name to tell it by
         return
     if SWLearned.Length >= 60
         SWLearned.RemoveAt(1)
     SWLearned.Push({kind: kind, cur: cur, pot: pot, w: gr.w, h: gr.h, pts: pts})
 }
+; part of the screen: from this look's copy when it's inside it (a new copy waits for a screen frame: ~16 ms each), else copied now
+SWCopy(x, y, w, h) {
+    s := SWSrc, x := Round(x), y := Round(y), w := Max(1, Round(w)), h := Max(1, Round(h))
+    if !IsObject(s) || x < s.x || y < s.y || x + w > s.x + s.gr.w || y + h > s.y + s.gr.h
+        return RLTGrab(x, y, w, h)
+    o := {w: w, h: h, buf: Buffer(w * h * 4)}
+    loop h
+        DllCall("RtlMoveMemory", "ptr", o.buf.Ptr + (A_Index - 1) * w * 4, "ptr", s.gr.buf.Ptr + ((y - s.y + A_Index - 1) * s.gr.w + x - s.x) * 4, "uptr", w * 4)
+    return o
+}
+
 ; a copy's points to remember (inside a 1 px border, so a look a pixel off still fits): [[x, y, colour], ...], or ""
 SWLearnPts(gr) {
     ink := [], other := []
@@ -132,7 +144,7 @@ SWLearnPts(gr) {
 SWLearnedFind(r, kind) {
     if !SWLearned.Length || r.w < 30 || r.h < 40
         return ""
-    a := SWLearnArea(r), gr := RLTGrab(a.x, a.y, a.w, a.h), best := "", fewest := 0
+    a := SWLearnArea(r), gr := SWCopy(a.x, a.y, a.w, a.h), best := "", fewest := 0
     for e in SWLearned {
         if e.kind != kind || Abs(e.w - gr.w) > 2 || Abs(e.h - gr.h) > 2
             continue
@@ -170,7 +182,7 @@ SWLookMisses(gr, pts, most) {
 SWLookKey(r) {
     if r.w < 30 || r.h < 40
         return ""
-    gr := RLTGrab(r.x + 10, r.y + 20, r.w - 20, r.h - 35)
+    gr := SWCopy(r.x + 10, r.y + 20, r.w - 20, r.h - 35)
     return SWTaught.Count "|" SWPotionPics.Count "|" SWSnapsText() "|" DllCall("ntdll\RtlComputeCrc32", "uint", 0, "ptr", gr.buf, "uint", gr.buf.Size, "uint")
 }
 
@@ -202,6 +214,7 @@ SWFindInvSlot(hb, &rect) {
     if !found
         return false
     gx := fx - 20, gy := fy - 10, gr := RLTGrab(gx, gy, 100, 100)
+    global SWSrc := {gr: gr, x: gx, y: gy}           ; (the slot's looks come from this copy)
     cb := SWCreamBox(gr.w, gr.h, (px, py) => RLTGrabPix(gr, px, py))
     if !IsObject(cb) || cb.w < 30 || cb.h < 30 || cb.w > 80 || cb.h > 80
         return false
@@ -221,7 +234,7 @@ SWRecogniseName(r, kind := "h") {
         if !SWSpells.Has(StrLower(name)) || !SWQuickAt.Has(name "|" kind)
             continue
         if !IsObject(gr)
-            gr := RLTGrab(r.x - m, r.y - m, r.w + 2 * m, r.h + 2 * m)
+            gr := SWCopy(r.x - m, r.y - m, r.w + 2 * m, r.h + 2 * m)
         file := SWDir "\taught\" name ".png", at := SWQuickAt[name "|" kind]
         if SWPicAt(gr, SWPicSamples(file), at[1] + m, at[2] + m) && (sz := SWImgArea(file)) > bestA
             best := name, bestA := sz
@@ -272,7 +285,7 @@ SWShapeFind(r, files) {
     k := r.x "," r.y "|" files.Count
     if last.Has(k) && A_TickCount - last[k].t < 400
         return last[k].v
-    gr := RLTGrab(r.x, r.y, r.w, r.h)
+    gr := SWCopy(r.x, r.y, r.w, r.h)
     cb := SWCreamBox(gr.w, gr.h, (px, py) => RLTGrabPix(gr, px, py))
     best := "", top := 0, second := 0
     if IsObject(cb) {

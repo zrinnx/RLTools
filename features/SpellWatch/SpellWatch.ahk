@@ -174,6 +174,7 @@ SWTick() {
         SWSlot := SWKeySel, SWNextLook := A_TickCount + 1000, SWCur := SWKeySel ? SWRecognise(rects[SWKeySel]) : ""
         , SWPotionSel := SWKeySel && SWCur = "" ? SWIsPotion(rects[SWKeySel]) : "", SWSelId := SWKeySel ? SWKeySel "" : ""
 }
+SWDrawNow() => DMTick()
 SWRunPaused() => SABusy() || !RLTOverlayNow || !SWTaught.Count && !SWPotionPics.Count ? 1 : 0
 
 ; the watcher program: running while Selection Watching is on, told when to keep still, ended when it's off
@@ -215,6 +216,7 @@ SWRunTake(wParam, lParam, *) {
         SWCur := "", SWSlot := 0, SWPotionSel := "", SWSelId := ""
     else
         SWSelId := f[1], SWSlot := Integer(f[2]), SWCur := SWSpellInfo(f[3]), SWPotionSel := f[4]
+    SetTimer SWDrawNow, -1                           ; the ranges change now, not at the next 50 ms tick
     if f.Length >= 6
         SWSeenAt := Integer(f[5]), SWLookMs := Integer(f[6])
     return true
