@@ -68,6 +68,9 @@ GATE AUTOFILL  (Gaia only)
   - s1-s4 = shore, c1-c9 = canyon
   - sk or sky = skycastle, sn = snail, si = sigil, co = counts, ca = cancel
   - z1 = skycastle, z2 = sigil, z3 = snail, z4 = counts (as well as the keys above)
+  - QUICK MENU (on its row): numbered buttons under the Gate box while it's open. Set how many (3-5), each
+    one's location (type the location or its key) and their colour. Type the number (1, 2, 3 ...) or click
+    a button to fill that location. Saved in global profiles.
   AFTER TEXT (on its row) adds your own text after every name it fills in.
   Options (SETTINGS > OPTIONS): press / by itself when the Gate box opens (NORMAL, FAST or INSTANT), press Enter
   after filling, type the name instead of pasting it. NORMAL and FAST wait until you let go of the movement keys;

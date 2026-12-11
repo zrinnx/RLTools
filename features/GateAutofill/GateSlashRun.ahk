@@ -7,8 +7,11 @@
 ;    opens, it presses "/" once, unless you're typing already; NORMAL and FAST wait until you let go of the movement keys
 ;    and the mouse. INSTANT doesn't wait: held keys keep you moving, their repeats don't type into the box, and letting go
 ;    of one reaches Roblox at once (GSHoldBack).
+;  It also draws the quick-selection menu (2026-12-10): numbered buttons under the Gate box while it's open (RLTools types the
+;  numbers' locations; a click on a button is sent to RLTools, 0x8046 with its number). It runs for either one.
 ;  Started with RLTools' window and settings.ini as its arguments. Messages: it sends 0x8041 (its window) and 0x8045 ("/"
-;  pressed) there; RLTools sends 0x8042 (wParam: 1 = paused (off, suspended, potions, a box setup), 2 = typing; lParam:
+;  pressed) there; RLTools sends 0x8042 (wParam: 1 = paused (off, suspended, potions, a box setup), 2 = typing, 4 = the auto "/" is on,
+;  8 = the quick menu is on; lParam:
 ;  the speed), 0x8044 (the title or its spot changed: read them again) and 0x8043 (exit). It ends by itself with RLTools.
 ; ============================================================================
 #Requires AutoHotkey v2.0
@@ -20,16 +23,19 @@ GroupAdd "Roblox", "ahk_exe Windows10Universal.exe"
 #Include %A_LineFile%\..\GateMatch.ahk
 #Include %A_LineFile%\..\..\..\core\Screen.ahk
 #Include %A_LineFile%\..\..\..\core\Overlay.ahk
+#Include %A_LineFile%\..\..\..\core\RLStyle.ahk
 
 global GSHost := A_Args.Length ? Integer(A_Args[1]) : 0, GSIni := A_Args.Length > 1 ? A_Args[2] : ""
 global GSPng := RegExReplace(A_LineFile, "\\[^\\]+$") "\gate-title.png"
 global GSPaused := true, GSTyping := false, GSSpeed := 0, GSTitle := "", GSAt := "", GSNextLook := 0, GSNextFind := 0
 global GSSt := {seen: 0, done: false}
+global GSSlashOn := false, GSQuickOn := false, GSQuick := {slots: [], color: 0}, GSMenu := "", GSMenuKey := "", GSRects := [], GSDown := false
 if !DllCall("IsWindow", "ptr", GSHost)
     ExitApp
 DllCall("LoadLibrary", "str", "gdiplus")
 gsSi := Buffer(24, 0), NumPut("uint", 1, gsSi), gsTok := 0
 DllCall("gdiplus\GdiplusStartup", "ptr*", &gsTok, "ptr", gsSi, "ptr", 0)
+GSMenu := RLTOverlayNew()
 GSReload()
 OnMessage(0x8042, GSState)
 OnMessage(0x8043, (*) => ExitApp())
@@ -39,16 +45,22 @@ SetTimer () => DllCall("IsWindow", "ptr", GSHost) ? 0 : ExitApp(), 500
 SetTimer GSTick, 40
 
 GSState(wParam, lParam, *) {
-    global GSPaused, GSTyping, GSSpeed
-    GSPaused := (wParam & 1) != 0, GSTyping := (wParam & 2) != 0
+    global GSPaused, GSTyping, GSSpeed, GSSlashOn, GSQuickOn
+    GSPaused := (wParam & 1) != 0, GSTyping := (wParam & 2) != 0, GSSlashOn := (wParam & 4) != 0, GSQuickOn := (wParam & 8) != 0
     if lParam != GSSpeed
         GSSpeed := Max(0, Min(2, lParam)), SetTimer(GSTick, [40, 20, 10][GSSpeed + 1])
     return 0
 }
 GSReload() {
-    global GSTitle := "", GSAt := ""
+    global GSTitle := "", GSAt := "", GSMenuKey := ""
     if GSIni != "" && RegExMatch(IniRead(GSIni, "GateAutofill", "TitleSpot", ""), "^(-?\d+),(-?\d+)$", &m)
         GSAt := [Integer(m[1]), Integer(m[2])]
+    if GSIni = ""
+        return
+    n := Max(3, Min(5, Integer(IniRead(GSIni, "GateAutofill", "QuickN", 3)))), GSQuick.slots := []
+    loop n
+        GSQuick.slots.Push(IniRead(GSIni, "GateAutofill", "Quick" A_Index, ""))
+    GSQuick.color := Integer(IniRead(GSIni, "GateAutofill", "QuickColor", 0))
 }
 GSRoblox() => WinActive("ahk_group Roblox")
 
@@ -67,8 +79,11 @@ GSRoblox() => WinActive("ahk_group Roblox")
 GSTick() {
     global GSTyping
     if GSPaused || !GSRoblox()
-        return
+        return GSMenuHide()
     open := GSBoxSeen(), mouse := false, keys := []
+    GSQuickMenu(open)
+    if !GSSlashOn
+        return
     if open && !GSSt.done {
         for k in ["w", "a", "s", "d", "q", "e", "f", "g", "Space"]
             if GetKeyState(k, "P")
@@ -154,4 +169,56 @@ GSHoldBack(keys) {
                 SendEvent "{" k " up}"
         left.Clear()
     }
+}
+
+; ---- the quick-selection menu: drawn under the Gate box while it's open; a click on a button tells RLTools its number
+GSQuickMenu(open) {
+    global GSMenuKey, GSRects, GSDown
+    if !GSQuickOn || !open || !IsObject(GSTitle) || !IsObject(GSAt)
+        return GSMenuHide()
+    try WinGetClientPos &wx, &wy, &ww, &wh, "ahk_group Roblox"
+    catch
+        return GSMenuHide()
+    tx := wx + ww // 2 + GSAt[1], ty := wy + wh // 2 + GSAt[2]
+    GSRects := GAQuickRects(tx, ty, GSTitle.w, GSQuick.slots.Length)
+    down := GetKeyState("LButton", "P")              ; (polled: no LButton hotkey)
+    if down && !GSDown {
+        CoordMode "Mouse", "Screen"
+        MouseGetPos &mx, &my
+        for i, r in GSRects
+            if mx >= r.x && mx < r.x + r.w && my >= r.y && my < r.y + r.h
+                DllCall("PostMessage", "ptr", GSHost, "uint", 0x8046, "ptr", i, "ptr", 0)
+    }
+    GSDown := down
+    key := tx "," ty "|" GSQuick.color
+    for d in GSQuick.slots
+        key .= "|" d
+    if key = GSMenuKey && GSMenu.shown
+        return
+    GSMenuKey := key
+    r1 := GSRects[1], last := GSRects[GSRects.Length], w := r1.w, h := last.y + last.h - r1.y
+    bmp := 0, g := 0
+    DllCall("gdiplus\GdipCreateBitmapFromScan0", "int", w, "int", h, "int", 0, "int", 0x26200A, "ptr", 0, "ptr*", &bmp)
+    DllCall("gdiplus\GdipGetImageGraphicsContext", "ptr", bmp, "ptr*", &g)
+    DllCall("gdiplus\GdipSetTextRenderingHint", "ptr", g, "int", 5)
+    DllCall("gdiplus\GdipGraphicsClear", "ptr", g, "uint", 0)
+    fill := GSQuick.color ? GSQuick.color | 0xFF000000 : RL.fill
+    lum := (fill >> 16 & 255) * 0.299 + (fill >> 8 & 255) * 0.587 + (fill & 255) * 0.114
+    ink := lum > 140 ? RL.dark : 0xFFFFF8EE
+    for i, r in GSRects {
+        x := 0, y := r.y - r1.y, d := GSQuick.slots[i]
+        RLChamfer(g, x, y, r.w, r.h, 4, RL.dark)     ; the Menu-button box, in the menu's colour
+        RLChamfer(g, x + 1, y + 1, r.w - 2, r.h - 2, 3, RL.copper)
+        RLChamfer(g, x + 2, y + 2, r.w - 4, r.h - 4, 2, RL.dark)
+        RLChamfer(g, x + 3, y + 3, r.w - 6, r.h - 6, 1, fill)
+        RLText(g, i ". " (d = "" ? "" : GAQuickLabel(d)), x + 10, y, r.w - 20, r.h, 13, d = "" ? (ink & 0xFFFFFF) | 0x80000000 : ink, 0)
+    }
+    DllCall("gdiplus\GdipDeleteGraphics", "ptr", g)
+    RLTOverlayDraw(GSMenu, bmp, r1.x, r1.y, 1)
+    DllCall("gdiplus\GdipDisposeImage", "ptr", bmp)
+}
+GSMenuHide() {
+    global GSMenuKey := ""
+    if IsObject(GSMenu) && GSMenu.shown
+        RLTOverlayHide(GSMenu)
 }

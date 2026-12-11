@@ -10,7 +10,20 @@
 #Include %A_LineFile%\..\GateMatch.ahk
 
 global GADir := RegExReplace(A_LineFile, "\\[^\\]+$")
-global GADict := GALoad(GADir "\gates.ini")
+global GABase := GALoad(GADir "\gates.ini")
+; the quick-selection menu (user, 2026-12-10): 3-5 numbered buttons under the Gate box, each a location; typing its number
+; fills it, as a key does; clicking it does too. [GateAutofill] QuickOn, QuickN, Quick1-5 (locations), QuickColor (0 = the
+; Menu-button peach). In global profiles with the rest of [GateAutofill]. Drawn by GateSlashRun.ahk (it sees the box).
+GAQuickOn() => IniRead(RLTINI, "GateAutofill", "QuickOn", 0) = 1
+GAQuickN() => Max(3, Min(5, Integer(IniRead(RLTINI, "GateAutofill", "QuickN", 3))))
+GAQuickSlots() {
+    s := []
+    loop GAQuickN()
+        s.Push(IniRead(RLTINI, "GateAutofill", "Quick" A_Index, ""))
+    return s
+}
+GADictNow() => GAQuickOn() ? GAWithQuick(GABase, GAQuickSlots()) : GABase
+global GADict := GADictNow()
 global GATitlePng := GADir "\gate-title.png"       ; white pixels of the Gate box's title
 global GAEnabled := IniRead(RLTINI, "Features", "GateAutofill", 0) = 1
 global GAAutoEnter := IniRead(RLTINI, "GateAutofill", "AutoEnter", 0) = 1
@@ -34,7 +47,7 @@ GASetSpeed(n) {
 }
 global GASlashRunFile := GADir "\GateSlashRun.ahk", GSRun := {hwnd: 0, sent: "", at: 0}
 if !(A_Args.Length && A_Args[1] = "--preview") {
-    OnMessage(0x8041, GASlashHello), OnMessage(0x8045, GASlashPressed)
+    OnMessage(0x8041, GASlashHello), OnMessage(0x8045, GASlashPressed), OnMessage(0x8046, GAQuickClick)
     RLTTypingFns.Push((on) => GASlashSync()), RLTSuspendFns.Push((on) => GASlashSync())
     SetTimer GASlashSync, 100
 }
@@ -79,7 +92,7 @@ GASetSlash(on) {
 GASlashSync() {
     if GSRun.hwnd && !DllCall("IsWindow", "ptr", GSRun.hwnd)
         GSRun.hwnd := 0
-    if !GASlash {
+    if !GASlash && !(GAEnabled && GAQuickOn()) {     ; (it also draws the quick menu)
         if GSRun.hwnd
             DllCall("PostMessage", "ptr", GSRun.hwnd, "uint", 0x8043, "ptr", 0, "ptr", 0), GSRun.hwnd := 0
         return
@@ -91,7 +104,8 @@ GASlashSync() {
         }
         return
     }
-    st := (SABusy() || RLTSuspended || RLTPickPrompt != "" ? 1 : 0) | (RLTTyping ? 2 : 0)
+    st := (SABusy() || RLTSuspended || RLTPickPrompt != "" ? 1 : 0) | (RLTTyping ? 2 : 0) | (GASlash ? 4 : 0)
+        | (GAEnabled && GAQuickOn() && RLTOverlayNow ? 8 : 0)
     if st "|" GASpeed != GSRun.sent
         GSRun.sent := st "|" GASpeed, DllCall("PostMessage", "ptr", GSRun.hwnd, "uint", 0x8042, "ptr", st, "ptr", GASpeed)
 }
@@ -153,10 +167,92 @@ GABoxSeen(now := false, quick := false) {
 
 ; After-Text: any text or emojis added after the name. Gate reads only the first keyword, so "Skycastle :)" still
 ; gates; it's for fun / taunts. Lives in [GateAutofill], so global presets keep it.
-GAExtras() => [{zone: "x:GateAutofill:after", label: "AFTER TEXT"}]
+GAExtras() => [{zone: "x:GateAutofill:after", label: "AFTER TEXT"}, {zone: "x:GateAutofill:quick", label: "QUICK MENU"}]
 GAExtra(action) {
     if action = "after"
         RLTAsk("Text added after every Gate fill (empty = none)", GAAfter, GASetAfter, , , 260)
+    if action = "quick"
+        MouseGetPos(&mx, &my), GAQuickMenu(mx, my)
+}
+
+; QUICK MENU: on / off, how many buttons, each slot's location, the colour. The list opens again after each change.
+GAQuickMenu(x, y) {
+    items := ["MENU: " (GAQuickOn() ? "ON" : "OFF"), "BUTTONS: " GAQuickN() " (3-5)"]
+    for i, d in GAQuickSlots()
+        items.Push(i ". " (d = "" ? "(empty: click to set)" : GAQuickLabel(d)))
+    items.Push("COLOUR", "COLOUR: MENU PEACH (DEFAULT)")
+    RLTDropdown(items, x, y, 260, GAQuickPicked.Bind(x, y))
+}
+GAQuickPicked(x, y, item) {
+    if item ~= "^MENU: "
+        IniWrite(GAQuickOn() ? 0 : 1, RLTINI, "GateAutofill", "QuickOn")
+    else if item ~= "^BUTTONS: "
+        IniWrite(Mod(GAQuickN() - 2, 3) + 3, RLTINI, "GateAutofill", "QuickN")
+    else if RegExMatch(item, "^(\d)\. ", &m) {
+        n := Integer(m[1])
+        return RLTAsk("Quick slot " n ": a location or its key (sk, d3 ...); empty = none", GAQuickSlots()[n]
+            , (t) => (IniWrite(t = "" ? "" : GAQuickDest(GABase, t), RLTINI, "GateAutofill", "Quick" n), GAQuickChanged(), GAQuickMenu(x, y)), , , 300)
+    } else if item = "COLOUR" {
+        names := []
+        for p in OBPalette
+            names.Push(p[1])
+        names.Push("CUSTOM…")
+        return RLTDropdown(names, x, y, 180, GAQuickColour.Bind(x, y))
+    } else if item ~= "DEFAULT"
+        IniWrite(0, RLTINI, "GateAutofill", "QuickColor")
+    GAQuickChanged(), GAQuickMenu(x, y)
+}
+GAQuickColour(x, y, item) {
+    c := -1
+    if item = "CUSTOM…" {
+        cur := Integer(IniRead(RLTINI, "GateAutofill", "QuickColor", 0))
+        if !(c := OBAskColor(cur ? cur : RL.fill))
+            return
+    } else
+        for p in OBPalette
+            if p[1] = item
+                c := p[2]
+    if c >= 0
+        IniWrite(Format("0x{:08X}", c | 0xFF000000), RLTINI, "GateAutofill", "QuickColor"), GAQuickChanged()
+    GAQuickMenu(x, y)
+}
+; the slots or the menu changed: the keys ("1", "2" ...) and the buttons follow
+GAQuickChanged() {
+    global GADict := GADictNow()
+    GASlashReload(), GASlashSync()
+    if RLTMenuOpen()
+        RLTRenderMenu()
+}
+; a button was clicked (GateSlashRun saw it): its location goes in, as if its number was typed
+GAQuickClick(wParam, *) {
+    SetTimer(GAQuickFill.Bind(wParam), -1)           ; (not inside the message)
+    return 0
+}
+GAQuickFill(n) {
+    global GAFilling, GAOpen
+    slots := GAQuickSlots()
+    if !GAEnabled || GAFilling || n < 1 || n > slots.Length || slots[n] = "" || !RLTRobloxActive()
+        return
+    GAFilling := true
+    try {
+        SetKeyDelay 20, 15
+        if GAOpen {                                  ; typing in the box already: what's typed goes
+            if (k := StrLen(GABuf) + GAMore)
+                SendEvent "{Backspace " k "}"
+        } else {                            ; not typing in the box yet: "/" first, as you would
+            SendEvent "/"
+            RLTSlash()
+            Sleep 60
+        }
+        GAOpen := false
+        if GATypeIt {
+            SetKeyDelay 30, 20
+            SendEvent "{Text}" GAFillText(slots[n])
+            GAEnterNow(GAAutoEnter)
+        } else
+            GAPaste(GAFillText(slots[n]), () => GAEnterNow(GAAutoEnter))
+    } finally
+        GAFilling := false, GAOpen := false
 }
 GASetAfter(text) {
     global GAAfter := Trim(text)

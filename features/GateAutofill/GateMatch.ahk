@@ -134,3 +134,25 @@ GASlashStep(st, open, typing, held, need := 2, gone := 320, now := A_TickCount) 
     }
     return held ? false : st.done := true
 }
+
+; ---- the quick-selection menu (user, 2026-12-10): 3-5 numbered buttons under the Gate box, each with a location
+; the dictionary with "1", "2" ... leading to the quick slots' locations (slots: [location or ""])
+GAWithQuick(base, slots) {
+    m := Map("abbr", base["abbr"].Clone(), "typo", base["typo"])
+    for i, d in slots
+        if Trim(d) != ""
+            m["abbr"][String(i)] := StrLower(Trim(d))
+    return m
+}
+; what a slot's typed text means: an abbreviation (or typo) becomes its location; anything else stays as typed
+GAQuickDest(base, typed) => (d := GAMatch(base, Trim(typed))) != "" ? d : StrLower(Trim(typed))
+; how a location shows on a button: "desert 3" -> "Desert 3"
+GAQuickLabel(dest) => StrTitle(dest)
+; the buttons on screen, from the Gate title's top-left (tx, ty) and width: about the box's width (208 px), stacked down
+; from its bottom (84 px below the title's top at both window sizes in the user's screenshots, 2026-12-10)
+GAQuickRects(tx, ty, tw, n) {
+    r := [], w := 208, h := 26, cx := tx + tw // 2
+    loop n
+        r.Push({x: cx - w // 2, y: ty + 88 + (A_Index - 1) * (h + 3), w: w, h: h})
+    return r
+}
