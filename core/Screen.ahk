@@ -2,6 +2,7 @@
 ;  Screen - fast screen copies for readers (mana bar, hotbar).
 ;    gr := RLTGrab(x, y, w, h)      copy a screen area (BitBlt SRCCOPY, no CAPTUREBLT) into memory
 ;    RLTGrabPix(gr, x, y)           0xRRGGBB at (x, y) inside the copy
+;    RLTGrabWindow(win, x, y, w, h) the same area copied from one window only (never our overlays over it)
 ;    RLTGrabWithout(hwnds, x, y, w, h)   a copy without those windows of ours, which stay on screen
 ;    RLTGrabSeesOverlays()          does a copy include RLTools' own layered overlays? Checked once, cached.
 ;  Needs GDI+ started and core/Overlay.ahk (for the check).
@@ -56,6 +57,43 @@ RLTGrabWithout(hwnds, x, y, w, h) {
 }
 
 RLTGrabPix(gr, x, y) => NumGet(gr.buf, (y * gr.w + x) * 4, "uint") & 0xFFFFFF
+
+; a screen area (x, y in screen pixels) copied from one window's own picture (PrintWindow, full content): our overlays on top
+; aren't in it, so they can stay visible to recorders (user, 2026-12-10; their test: Roblox at 1920x1080, 15-17 ms a copy).
+; The whole client area is copied each time, then the area cut out. Outside the window: black.
+RLTGrabWindow(win, x, y, w, h) {
+    static dc := 0, hbm := 0, bits := 0, cw := 0, ch := 0
+    w := Max(1, Round(w)), h := Max(1, Round(h)), out := Buffer(w * h * 4, 0)
+    try {
+        hwnd := WinExist(win)
+        WinGetClientPos &wx, &wy, &ww, &wh, hwnd
+    } catch
+        return {w: w, h: h, buf: out}
+    if !hwnd || ww < 1 || wh < 1
+        return {w: w, h: h, buf: out}
+    if ww != cw || wh != ch || !dc {
+        if dc
+            DllCall("DeleteObject", "ptr", hbm), DllCall("DeleteDC", "ptr", dc)
+        sdc := DllCall("GetDC", "ptr", 0, "ptr"), dc := DllCall("CreateCompatibleDC", "ptr", sdc, "ptr")
+        bi := Buffer(40, 0)
+        NumPut("uint", 40, bi, 0), NumPut("int", ww, bi, 4), NumPut("int", -wh, bi, 8), NumPut("ushort", 1, bi, 12), NumPut("ushort", 32, bi, 14)
+        hbm := DllCall("CreateDIBSection", "ptr", dc, "ptr", bi, "uint", 0, "ptr*", &bits, "ptr", 0, "uint", 0, "ptr")
+        DllCall("SelectObject", "ptr", dc, "ptr", hbm), DllCall("ReleaseDC", "ptr", 0, "ptr", sdc)
+        cw := ww, ch := wh
+    }
+    DllCall("PrintWindow", "ptr", hwnd, "ptr", dc, "uint", 3)        ; PW_CLIENTONLY | PW_RENDERFULLCONTENT
+    DllCall("GdiFlush")
+    x -= wx, y -= wy
+    loop h {
+        sy := y + A_Index - 1
+        if sy < 0 || sy >= ch
+            continue
+        x0 := Max(0, x), x1 := Min(cw, x + w)
+        if x1 > x0
+            DllCall("RtlMoveMemory", "ptr", out.Ptr + ((A_Index - 1) * w + x0 - x) * 4, "ptr", bits + (sy * cw + x0) * 4, "uptr", (x1 - x0) * 4)
+    }
+    return {w: w, h: h, buf: out}
+}
 
 ; draws a 40x40 magenta overlay at the screen's top-left for a moment and copies that spot
 RLTGrabSeesOverlays() {

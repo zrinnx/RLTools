@@ -5,7 +5,8 @@
 ;  (about 6 ms, hardly any CPU). In RLTools that stopped everything else, and the bars had to wait for everything else. Here
 ;  it looks about 60 times a second, and at every screen frame while a bar is moving.
 ;  How it sees what's under its own colours: its windows are left out of screen copies (SetWindowDisplayAffinity), so a copy
-;  shows the game's bar. They don't show in screenshots and recordings for the same reason.
+;  shows the game's bar. They don't show in screenshots and recordings for the same reason. With "show in recordings" on
+;  (state rec 1, 2026-12-10) it reads from a copy of the Roblox window instead (RLTGrabWindow), and its windows do show.
 ;  Started with RLTools' window, the DEF. FRAME picture and its part (0 or 1). Messages to RLTools: 0x8021 (its window, its part),
 ;  0x8022 (layer n's window was shown; n + 1000 for the hotbar's), 0x8024 (the HUD's shift + 1). From RLTools: WM_COPYDATA (BLStateText), 0x8023 (exit). It ends with RLTools.
 ; ============================================================================
@@ -13,6 +14,8 @@
 #SingleInstance Off                                  ; (one per part: RLTools sees to that, BLHello)
 #NoTrayIcon
 OnError((*) => ExitApp(1))                           ; never a box over the game; RLTools starts it again
+GroupAdd "Roblox", "ahk_exe RobloxPlayerBeta.exe"          ; (show in recordings: the window it copies)
+GroupAdd "Roblox", "ahk_exe Windows10Universal.exe"
 #Include %A_LineFile%\..\..\..\core\Overlay.ahk
 #Include %A_LineFile%\..\..\..\core\Screen.ahk
 #Include %A_LineFile%\..\..\..\core\GradientLogic.ahk
@@ -21,7 +24,7 @@ OnError((*) => ExitApp(1))                           ; never a box over the game
 
 global BLHost := A_Args.Length ? Integer(A_Args[1]) : 0, BODefFrame := A_Args.Length > 1 ? A_Args[2] : ""
 global BLPart := A_Args.Length > 2 && A_Args[3] = "1" ? 1 : 0
-global BLNow := {on: 0, dim: 0, speed: 0, live: []}, BLWins := [], BLOff := 0, BLSaid := "", BLArt := Map(), BLVer := 0
+global BLNow := {on: 0, dim: 0, speed: 0, rec: 0, live: []}, BLWins := [], BLOff := 0, BLSaid := "", BLArt := Map(), BLVer := 0
 global HBOff := 0, HBPh := 0, HBTurn := 0, HBWas := "", HBOut := Buffer(864 * 78 * 4, 0), HBInks := Map(), HBKinds := [], HBDc := 0, HBBits := 0
 if !DllCall("IsWindow", "ptr", BLHost)
     ExitApp
@@ -43,7 +46,11 @@ BLTake(wParam, lParam, *) {
     global BLNow, BLVer
     if wParam != BLHost || NumGet(lParam, "ptr") != 0x524C
         return 0
+    was := BLNow.HasOwnProp("rec") ? BLNow.rec : 0
     BLNow := BLStateRead(StrGet(NumGet(lParam, 2 * A_PtrSize, "ptr"), "UTF-16")), BLVer++
+    if BLNow.rec != was                              ; recordings on / off: the windows shown to captures, or left out again
+        for w in BLWins
+            w.key := "", w.ok := BLNow.rec ? (DllCall("SetWindowDisplayAffinity", "ptr", w.hwnd, "uint", 0), true) : RLTExclude(w)
     for l in BLNow.live
         st := BLGet(l.file), st.cover := l.cover, st.row := l.row
     return 1
@@ -77,11 +84,14 @@ BLTick() {
         busy := false
 }
 
+; the screen there, or (show in recordings) the Roblox window's own picture there
+BLGrab(x, y, w, h) => BLNow.rec ? RLTGrabWindow("ahk_group Roblox", x, y, w, h) : RLTGrab(x, y, w, h)
+
 ; one look; true = something changed
 BLLook() {
     global BLOff, BLSaid
     now := BLNow, ver := BLVer, ox := 203, top := 133, moved := false
-    gr := RLTGrab(now.cx + now.cw // 2 - ox, now.cy + now.ch - top, 406, 49)       ; all the bars and counters
+    gr := BLGrab(now.cx + now.cw // 2 - ox, now.cy + now.ch - top, 406, 49)        ; all the bars and counters
     if (d := BLShift(gr, ox + 118, top - 102)) != ""
         BLOff := d
     if BLOff != BLSaid
@@ -114,11 +124,11 @@ BLLook() {
 BLPut(i, l, s, show, key, off, now, ver) {
     while BLWins.Length < i {
         w := RLTOverlayNew(true), w.key := ""
-        w.ok := RLTExclude(w)                   ; (an old Windows can't: it would only see itself)
+        w.ok := BLNow.rec || RLTExclude(w)      ; (an old Windows can't: it would only see itself)
         BLWins.Push(w)
     }
     w := BLWins[i], key := l.file "|" key "|" off "|" ver
-    if !w.ok && w.key != key
+    if !w.ok && w.key != key && !BLNow.rec
         w.ok := RLTExclude(w)                   ; tried again
     if !w.ok || w.key = key
         return false
@@ -131,7 +141,7 @@ BLPut(i, l, s, show, key, off, now, ver) {
     RLTOverlayDraw(w, bmp, now.cx + now.cw // 2 + s.dx, now.cy + now.ch - s.yb + off, 1)
     DllCall("gdiplus\GdipDisposeImage", "ptr", bmp)
     aff := 0
-    if !was && DllCall("GetWindowDisplayAffinity", "ptr", w.hwnd, "uint*", &aff) && aff != 0x11
+    if !was && !BLNow.rec && DllCall("GetWindowDisplayAffinity", "ptr", w.hwnd, "uint*", &aff) && aff != 0x11
         RLTExclude(w), w.key := ""              ; (in case Windows dropped it while hidden; this wipes the picture: drawn again next look)
     if !was
         DllCall("PostMessage", "ptr", BLHost, "uint", 0x8022, "ptr", i + 1000 * BLPart, "ptr", w.hwnd)
@@ -141,7 +151,7 @@ BLPut(i, l, s, show, key, off, now, ver) {
 ; one look at the hotbar (two hotbar layers take turns recolouring it all: there's one by design)
 HBTick() {
     now := BLNow, ver := BLVer, s := BLSpots()["hotbar"]
-    gr := RLTGrab(now.cx + now.cw // 2 + s.dx - 2, now.cy + now.ch - s.yb - 2, s.w + 4, s.h + 4)
+    gr := BLGrab(now.cx + now.cw // 2 + s.dx - 2, now.cy + now.ch - s.yb - 2, s.w + 4, s.h + 4)
     moved := false
     for i, l in now.live {
         HBLook(gr, 2, 2, l.grad)

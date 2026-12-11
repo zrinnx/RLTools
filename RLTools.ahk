@@ -15,7 +15,7 @@ SendMode "Event"
 SetKeyDelay 40, 40
 SetMouseDelay 15
 
-global RLTVersion := "0.2.30"
+global RLTVersion := "0.2.31"
 ; --preview never shows an error box (it runs while the user plays): the error goes to a file and stdout, then it quits
 if A_Args.Length && A_Args[1] = "--preview"
     OnError((e, *) => (FileAppend("PREVIEW ERROR " e.Message " " e.Extra " (" e.What ", line " e.Line " in " e.File ")`n"
@@ -95,6 +95,8 @@ global RLTOptions := Map("GAAutoEnter", {label: "Gate Autofill: press Enter afte
     , "HideOutOfGame", {label: "Hide overlays out of game (no Menu or health bar)", get: RLTGetHideOutOfGame, set: RLTSetHideOutOfGame}
     , "HotbarSpeed", {label: "General Overlay: hotbar recolour speed", mode: {get: BLGetSpeed, set: BLSetSpeed, names: ["NORMAL", "FAST", "ULTRA"]}
         , note: ["How fast the recoloured hotbar follows the game.", "ULTRA: at every screen frame (the most CPU)."]}
+    , "ShowInRecordings", {label: "General Overlay: live recolours show in recordings", get: BLGetRec, set: BLSetRec
+        , note: ["On: screenshots and recordings show the recoloured bars and hotbar.", "They're read from a copy of the Roblox window then (a little more CPU)."]}
     , "FadeSpeed", {label: "General Overlay: fade back speed", mode: {get: RLTGetFade, set: RLTSetFade, names: ["NORMAL", "FAST", "ULTRA"]}
         , note: ["How fast the General Overlay is bright again when you close the inventory.", "FAST and ULTRA use more CPU, only while it's faded."]}
     , "SelectionWatching", {label: "Selection Watching", get: SWGetOn, set: SWSetOn, mode: {get: SWGetSpeed, set: SWSetSpeed}

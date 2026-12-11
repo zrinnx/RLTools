@@ -182,7 +182,7 @@ GENERAL OVERLAY
   BAR RANGE   a see-through band on a bar from one % to another: click its 0-20 % button and type yours.
   RECOLOUR    the health, hunger or toxicity bar, the temperature, or the lives or days number, in your own colour or
               gradient. It follows the game by itself. TILE = the colour behind a number. It isn't in screenshots or
-              recordings.
+              recordings, unless Settings > Options > "live recolours show in recordings" is on.
   HOTBAR      (under RECOLOUR) all 12 slots, with a panel of its own (later: EDIT on its row). Click a part of the
               sample slots or its box, then a colour: CARD, NAME, BORDER, KEY TEXT and KEY TAB (the 1 2 3 on top),
               the same for the SELECTED slot, and a card per gem. GRADIENT, READY-MADE LOOKS and UNDO are there
@@ -214,6 +214,8 @@ OPTIONS:
   (While you type in chat or the Gate box they're always paused.)
 - Hide overlays out of game: no overlays in the menus and loading screens.
 - Fade back speed: how fast the overlays are bright again when you close the inventory.
+- Live recolours show in recordings: the recoloured bars and hotbar show in screenshots and recordings too. RLTools
+  then reads them from a copy of the Roblox window (a little more CPU).
 - Hotbar recolour speed: how fast a recoloured hotbar follows the game. ULTRA uses the most CPU.
 - Selection Watching: how RLTools sees which spell or potion you're holding. LOW uses the least CPU, ULTRA
   is nearly instant. OFF: no potion cooldown, and spells only count with the hotbar keys.
@@ -272,7 +274,8 @@ Subclass Automation misses clicks, or starts the next one too soon
 An ingredient count is wrong
     Click it and type the real number.
 The recolours or highlight frames aren't in my screenshots
-    That's normal. They're left out of captures so that RLTools can still see the game under them.
+    That's normal. They're left out of captures so that RLTools can still see the game under them. For the bar and
+    hotbar recolours, turn on Settings > Options > "live recolours show in recordings".
 Subclass Automation clicks the wrong place
     You or the camera moved. Set the two spots again.
 It can't pull the handle or hit with the hammer

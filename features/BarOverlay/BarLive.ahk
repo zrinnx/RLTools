@@ -28,6 +28,14 @@ if !(A_Args.Length && A_Args[1] = "--preview") {
 global BLSpeed := IniRead(RLTINI, "RLTools", "HotbarSpeed", 0)
 BLSpeed := BLSpeed = 1 || BLSpeed = 2 ? Integer(BLSpeed) : 0
 BLGetSpeed() => BLSpeed
+; the live recolours show in screen recordings (user, 2026-12-10): BarLiveRun then reads the bars from a copy of the Roblox
+; window (RLTGrabWindow) instead of the screen, and its windows aren't left out of captures
+global BLRec := IniRead(RLTINI, "RLTools", "ShowInRecordings", 0) = 1
+BLGetRec() => BLRec
+BLSetRec(on) {
+    global BLRec := on
+    IniWrite on ? 1 : 0, RLTINI, "RLTools", "ShowInRecordings"
+}
 BLSetSpeed(n) {
     global BLSpeed := Mod(n, 3)
     IniWrite BLSpeed, RLTINI, "RLTools", "HotbarSpeed"
@@ -135,7 +143,7 @@ BLSyncPart(part, run_) {
     cx := cy := cw := ch := 0, on := RLTOverlayNow && WinExist("ahk_group Roblox")
     if on
         BOClient(&cx, &cy, &cw, &ch)
-    if (t := BLStateText({on: on ? 1 : 0, cx: cx, cy: cy, cw: cw, ch: ch, dim: RLTOverlayDim ? 1 : 0, speed: BLSpeed, live: live})) = run_.sent
+    if (t := BLStateText({on: on ? 1 : 0, cx: cx, cy: cy, cw: cw, ch: ch, dim: RLTOverlayDim ? 1 : 0, speed: BLSpeed, rec: BLRec ? 1 : 0, live: live})) = run_.sent
         return
     b := Buffer(StrPut(t, "UTF-16")), StrPut(t, b, "UTF-16")
     cds := Buffer(3 * A_PtrSize, 0), NumPut("ptr", 0x524C, "ptr", b.Size, "ptr", b.Ptr, cds), r := 0
