@@ -15,7 +15,7 @@ SendMode "Event"
 SetKeyDelay 40, 40
 SetMouseDelay 15
 
-global RLTVersion := "0.2.27"
+global RLTVersion := "0.2.28"
 ; --preview never shows an error box (it runs while the user plays): the error goes to a file and stdout, then it quits
 if A_Args.Length && A_Args[1] = "--preview"
     OnError((e, *) => (FileAppend("PREVIEW ERROR " e.Message " " e.Extra " (" e.What ", line " e.Line " in " e.File ")`n"
@@ -37,6 +37,9 @@ global RLTFade := IniRead(RLTINI, "RLTools", "FadeSpeed", 0)
 RLTFade := RLTFade = 1 || RLTFade = 2 ? Integer(RLTFade) : 0
 global RLTOverlayNow := true                          ; in-game overlays: RLTShownNow and the game's Menu button shows
 global RLTHideOutOfGame := IniRead(RLTINI, "RLTools", "HideOutOfGame", 1) = 1
+global RLTHud := {hwnd: 0, bits: 0, at: 0, started: 0}            ; core/HudRun.ahk: the in-game looks (RLTInGame)
+if !(A_Args.Length && A_Args[1] = "--preview")
+    OnMessage(0x8071, RLTHudSaw), OnExit((*) => (RLTHud.hwnd && DllCall("PostMessage", "ptr", RLTHud.hwnd, "uint", 0x8073, "ptr", 0, "ptr", 0), 0))    ; (0: a non-zero answer would stop the exit)
 global RLTInGameMiss := 0
 #Include %A_LineFile%\..\features\SubclassAutomation\SubclassAutomation.ahk
 #Include %A_LineFile%\..\core\Input.ahk
@@ -545,21 +548,43 @@ RLTSetFade(n) {
 RLTFadeTick() {
     if !RLTOverlayDim || !RLTFade || !RLTOverlayNow
         return SetTimer(RLTFadeTick, 0)
-    if SABusy() || !RLTCountersSeen() && RLTInventorySeen()
+    if SABusy() || (RLTHudFresh() ? RLTHud.bits & 3 = 2 : !RLTCountersSeen() && RLTInventorySeen())
         return
     RLTOverlaySetDim(false), SetTimer(RLTFadeTick, 0)
     BLSync()                                         ; the live recolours too, at once
 }
 
+; The looks are done by core/HudRun.ahk, a small program of its own (2026-12-10): each waits for a screen frame, and up to
+; four every 0.15 s held up RLTools. It posts what it saw (0x8071); with no fresh word from it, RLTools looks itself.
+RLTHudSaw(wParam, lParam, msg, hwnd) {
+    RLTHud.bits := wParam, RLTHud.at := A_TickCount, RLTHud.hwnd := lParam
+    return 0
+}
+RLTHudFresh() {
+    if A_TickCount - RLTHud.at < 3000                ; (it says something every 0.5 s; a busy RLTools may read it late)
+        return true
+    if A_TickCount - RLTHud.started > 10000 && !(A_Args.Length && A_Args[1] = "--preview") {   ; (gone or never started)
+        RLTHud.started := A_TickCount
+        try Run '"' A_AhkPath '" "' A_ScriptDir '\core\HudRun.ahk" ' A_ScriptHwnd
+    }
+    return false
+}
 RLTInGame() {
     global RLTInGameMiss
     if !RLTHideOutOfGame
         return true
     ; 20 % only when the lives / days counters are gone AND the inventory's golden frame is there (user, 2026-12-08)
-    count := RLTCountersSeen(), inv := !count && RLTInventorySeen()
+    if RLTHudFresh() {
+        b := RLTHud.bits
+        count := b & 1, inv := !count && b & 2
+        seen := count || inv || b & 4 || b & 8 && !RLTFrameCovered     ; (our own frame picture over it proves nothing)
+    } else {
+        count := RLTCountersSeen(), inv := !count && RLTInventorySeen()
+        seen := count || inv || RLTMenuButtonSeen() || RLTHealthBarSeen()
+    }
     RLTOverlaySetDim(inv)
     SetTimer RLTFadeTick, RLTOverlayDim && RLTFade ? [50, 15][RLTFade] : 0
-    if count || inv || RLTMenuButtonSeen() || RLTHealthBarSeen() {
+    if seen {
         RLTInGameMiss := 0
         return true
     }

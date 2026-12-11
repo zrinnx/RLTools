@@ -1,0 +1,65 @@
+; ============================================================================
+;  HudRun - RLTools' "in game?" looks, as a small program of its own (2026-12-10). Each look waits for the next screen
+;  frame; inside RLTools up to four of them every 0.15 s held up everything else (typing, the Gate, the overlays).
+;  Every 100 ms while Roblox is open it looks for the lives / days counters, the open inventory's frame, the Menu button
+;  and the health bar's frame (core/HealthBar.ahk), and posts what it saw to RLTools: 0x8071, wParam bits 1 counters,
+;  2 inventory, 4 Menu button, 8 health frame, lParam its window; when it changes and every 0.5 s. RLTools sends 0x8073 to end it.
+;  Started with RLTools' window as its argument; ends when that window is gone.
+; ============================================================================
+#Requires AutoHotkey v2.0
+#SingleInstance Force
+#NoTrayIcon
+CoordMode "Pixel", "Screen"
+GroupAdd "Roblox", "ahk_exe RobloxPlayerBeta.exe"
+GroupAdd "Roblox", "ahk_exe Windows10Universal.exe"
+#Include %A_LineFile%\..\RLStyle.ahk
+#Include %A_LineFile%\..\Screen.ahk
+#Include %A_LineFile%\..\Overlay.ahk
+#Include %A_LineFile%\..\HealthBar.ahk
+
+global HRHost := A_Args.Length ? Integer(A_Args[1]) : 0, HRSent := -1, HRSentAt := 0
+if !DllCall("IsWindow", "ptr", HRHost)
+    ExitApp
+OnMessage(0x8073, (*) => ExitApp())
+SetTimer () => DllCall("IsWindow", "ptr", HRHost) ? 0 : ExitApp(), 500
+SetTimer HRTick, 100
+
+HRTick() {
+    global HRSent, HRSentAt
+    bits := 0
+    try {
+        WinGetClientPos &wx, &wy, &ww, &wh, "ahk_group Roblox"
+        if ww >= 100 && wh >= 100 && WinGetMinMax("ahk_group Roblox") != -1 {
+            b := RLTCountersBox(wx, wy, ww, wh)
+            if RLTCountersIn(RLTGrab(b.x, b.y, b.w, b.h))
+                bits |= 1
+            else if ww >= 640 {
+                b := RLTInvFrameBox(wx, wy, ww, wh)
+                if RLTInvFrameIn(RLTGrab(b.x, b.y, b.w, b.h))
+                    bits |= 2
+            }
+            if !(bits & 3) {
+                if HRMenuSeen(wx, wy, ww, wh)
+                    bits |= 4
+                b := RLTHealthLookBox(wx, wy, ww, wh)
+                if RLTHealthFrameIn(RLTGrab(b.x, b.y, b.w, b.h), 1)
+                    bits |= 8
+            }
+        }
+    }
+    if bits != HRSent || A_TickCount - HRSentAt >= 500
+        HRSent := bits, HRSentAt := A_TickCount, DllCall("PostMessage", "ptr", HRHost, "uint", 0x8071, "ptr", bits, "ptr", A_ScriptHwnd)
+}
+
+; the game's Menu button (as RLTMenuButtonSeen in RLTools.ahk)
+HRMenuSeen(wx, wy, ww, wh) {
+    b := RLTMenuLookBox(wx, wy, ww, wh)
+    x1 := b.x, y1 := b.y, x2 := b.x + b.w - 1, y2 := b.y + b.h - 1
+    try {
+        if !PixelSearch(&fx, &fy, x1, y1, x2, y2, RL.copper & 0xFFFFFF, 14)
+            return false
+        return PixelSearch(&fx, &fy, x1, y1, x2, y2, RL.fill & 0xFFFFFF, 14)
+            || PixelSearch(&fx, &fy, x1, y1, x2, y2, RL.hovFill & 0xFFFFFF, 14)
+    }
+    return false
+}
