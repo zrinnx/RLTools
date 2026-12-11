@@ -71,8 +71,19 @@ BOView(show) {
         BOHideAll()
 }
 
+; a picture over the health frame's middle: the in-game check then only trusts the counters and the Menu button. From the
+; layout, shown or not: cleared while hidden, the game's frame showed them, they covered it, they hid... over and over while
+; loading (a friend of the user's, 2026-12-10)
+BOFrameCover() {
+    global RLTFrameCovered := false
+    if BOEnabled
+        for l in BOLayers
+            if l.kind = "image" && !(l.HasProp("hidden") && l.hidden) && l.dx < 30 && l.dx + l.w > -30 && l.yb > 104 && l.yb - l.h < 132
+                RLTFrameCovered := true
+}
 BOHideAll() {
-    global BOLast := "", RLTFrameCovered := false
+    global BOLast := ""
+    BOFrameCover()
     for w in BOWins
         if w.shown
             RLTOverlayHide(w)
@@ -361,10 +372,7 @@ BODraw() {
     if !BOEnabled || !(RLTOverlayNow || (BOEditing || BOKeepAny()) && RLTShownNow)
         return BOHideAll()
     BOClient(&cx, &cy, &cw, &ch)
-    global RLTFrameCovered := false                  ; a picture over the health frame's middle: the in-game check then
-    for l in BOLayers                                ; only trusts the lives / days counters (core/HealthBar.ahk)
-        if l.kind = "image" && !(l.HasProp("hidden") && l.hidden) && l.dx < 30 && l.dx + l.w > -30 && l.yb > 104 && l.yb - l.h < 132
-            RLTFrameCovered := true
+    BOFrameCover()
     while BOWins.Length < BOLayers.Length
         BOWins.Push(RLTOverlayNew(true))
     barOn := BLAny("bar"), cover := barOn ? BLCoverStart() : ""
