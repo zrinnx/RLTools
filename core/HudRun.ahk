@@ -4,6 +4,8 @@
 ;  Every 100 ms while Roblox is open it looks for the lives / days counters, the open inventory's frame, the Menu button
 ;  and the health bar's frame (core/HealthBar.ahk), and posts what it saw to RLTools: 0x8071, wParam bits 1 counters,
 ;  2 inventory, 4 Menu button, 8 health frame, lParam its window; when it changes and every 0.5 s. RLTools sends 0x8073 to end it.
+;  Frostbite Alert's look too (2026-12-10: 57 ms a look inside RLTools on the user's PC): when RLTools sends 0x8074 wParam 1,
+;  4 times a second it reads the temperature gauge and posts 0x8072 (wParam 0 = gauge not seen, 1 = fine, 2 = very cold).
 ;  Started with RLTools' window as its argument; ends when that window is gone.
 ; ============================================================================
 #Requires AutoHotkey v2.0
@@ -16,11 +18,19 @@ GroupAdd "Roblox", "ahk_exe Windows10Universal.exe"
 #Include %A_LineFile%\..\Screen.ahk
 #Include %A_LineFile%\..\Overlay.ahk
 #Include %A_LineFile%\..\HealthBar.ahk
+#Include %A_LineFile%\..\GradientLogic.ahk
+#Include %A_LineFile%\..\..\features\BarOverlay\BarLiveLogic.ahk
 
 global HRHost := A_Args.Length ? Integer(A_Args[1]) : 0, HRSent := -1, HRSentAt := 0
+global HRFb := {on: false, was: false, sent: -1, at: 0, next: 0}
 if !DllCall("IsWindow", "ptr", HRHost)
     ExitApp
 OnMessage(0x8073, (*) => ExitApp())
+OnMessage(0x8074, HRFbSet)
+HRFbSet(wParam, *) {
+    HRFb.on := wParam != 0, HRFb.sent := -1
+    return 0
+}
 SetTimer () => DllCall("IsWindow", "ptr", HRHost) ? 0 : ExitApp(), 500
 SetTimer HRTick, 100
 
@@ -49,6 +59,22 @@ HRTick() {
     }
     if bits != HRSent || A_TickCount - HRSentAt >= 500
         HRSent := bits, HRSentAt := A_TickCount, DllCall("PostMessage", "ptr", HRHost, "uint", 0x8071, "ptr", bits, "ptr", A_ScriptHwnd)
+    if HRFb.on && A_TickCount >= HRFb.next
+        HRFbLook()
+}
+
+; the temperature gauge (as FBTick in FrostbiteAlert.ahk did)
+HRFbLook() {
+    HRFb.next := A_TickCount + 250, v := 0
+    try {
+        WinGetClientPos &cx, &cy, &cw, &ch, "ahk_group Roblox"
+        s := BLSpots()["temp"]
+        at := BLTempTick(RLTGrab(cx + cw // 2 + s.dx, cy + ch - s.yb + 3, s.w, 1).buf, s.w, 1)
+        if IsObject(at)
+            HRFb.was := FBCold(at, HRFb.was), v := HRFb.was ? 2 : 1
+    }
+    if v != HRFb.sent || A_TickCount - HRFb.at >= 500
+        HRFb.sent := v, HRFb.at := A_TickCount, DllCall("PostMessage", "ptr", HRHost, "uint", 0x8072, "ptr", v, "ptr", A_ScriptHwnd)
 }
 
 ; the game's Menu button (as RLTMenuButtonSeen in RLTools.ahk)

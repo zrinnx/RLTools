@@ -15,7 +15,7 @@ SendMode "Event"
 SetKeyDelay 40, 40
 SetMouseDelay 15
 
-global RLTVersion := "0.2.29"
+global RLTVersion := "0.2.30"
 ; --preview never shows an error box (it runs while the user plays): the error goes to a file and stdout, then it quits
 if A_Args.Length && A_Args[1] = "--preview"
     OnError((e, *) => (FileAppend("PREVIEW ERROR " e.Message " " e.Extra " (" e.What ", line " e.Line " in " e.File ")`n"
@@ -39,9 +39,9 @@ global RLTFade := IniRead(RLTINI, "RLTools", "FadeSpeed", 0)
 RLTFade := RLTFade = 1 || RLTFade = 2 ? Integer(RLTFade) : 0
 global RLTOverlayNow := true                          ; in-game overlays: RLTShownNow and the game's Menu button shows
 global RLTHideOutOfGame := IniRead(RLTINI, "RLTools", "HideOutOfGame", 1) = 1
-global RLTHud := {hwnd: 0, bits: 0, at: 0, started: 0}            ; core/HudRun.ahk: the in-game looks (RLTInGame)
+global RLTHud := {hwnd: 0, bits: 0, at: 0, started: 0, fb: 0, fbAt: 0, fbOn: -1}            ; core/HudRun.ahk: the in-game looks (RLTInGame)
 if !(A_Args.Length && A_Args[1] = "--preview")
-    OnMessage(0x8071, RLTP(RLTHudSaw)), OnExit((*) => (RLTHud.hwnd && DllCall("PostMessage", "ptr", RLTHud.hwnd, "uint", 0x8073, "ptr", 0, "ptr", 0), 0))    ; (0: a non-zero answer would stop the exit)
+    OnMessage(0x8071, RLTP(RLTHudSaw)), OnMessage(0x8072, RLTP(RLTHudCold)), OnExit((*) => (RLTHud.hwnd && DllCall("PostMessage", "ptr", RLTHud.hwnd, "uint", 0x8073, "ptr", 0, "ptr", 0), 0))    ; (0: a non-zero answer would stop the exit)
 global RLTInGameMiss := 0
 #Include %A_LineFile%\..\features\SubclassAutomation\SubclassAutomation.ahk
 #Include %A_LineFile%\..\core\Input.ahk
@@ -560,7 +560,13 @@ RLTFadeTick() {
 
 ; The looks are done by core/HudRun.ahk, a small program of its own (2026-12-10): each waits for a screen frame, and up to
 ; four every 0.15 s held up RLTools. It posts what it saw (0x8071); with no fresh word from it, RLTools looks itself.
+RLTHudCold(wParam, lParam, *) {                      ; Frostbite Alert's look (FBTick)
+    RLTHud.fb := wParam, RLTHud.fbAt := A_TickCount
+    return 0
+}
 RLTHudSaw(wParam, lParam, msg, hwnd) {
+    if lParam != RLTHud.hwnd                          ; (a new copy of it: tell it about Frostbite again)
+        RLTHud.fbOn := -1
     RLTHud.bits := wParam, RLTHud.at := A_TickCount, RLTHud.hwnd := lParam
     return 0
 }

@@ -251,9 +251,24 @@ OBInBarWin(l, bar, client) {
 }
 
 ; draws the layers (MODraw calls this in ADVANCED mode, when the overlay should show)
-OBDrawLive() {
-    global MODrawn, MOLast
+; posKey (from OBTick: where the bar and window are): each window's picture is kept per GIF frame, so an animated overlay
+; draws each frame once and then only puts it on screen, and a window with nothing animated isn't touched (user's lag check,
+; 2026-12-10: OBTick took 16 ms of every 50, redrawing every layer of both windows for each GIF frame, in Critical). Any
+; other call (an edit, a new layer) draws afresh and forgets the kept pictures.
+global OBLiveCache := Map(), OBLiveCacheBytes := 0
+OBLiveCacheClear() {
+    global OBLiveCacheBytes := 0
+    for k, c in OBLiveCache
+        if c.bmp
+            DllCall("gdiplus\GdipDisposeImage", "ptr", c.bmp)
+    OBLiveCache.Clear()
+    MOWin.ck := "", OBScreenWin.ck := ""
+}
+OBDrawLive(posKey := "") {
+    global MODrawn, MOLast, OBLiveCacheBytes
     wasCritical := Critical("On")                    ; (a timer redraw breaking in reset the 30 % edit dim: flicker)
+    if posKey = "" || MOEditing
+        OBLiveCacheClear(), posKey := ""
     bar := OBLiveBar(), client := OBClient()
     for grp in [1, 2] {                              ; 1: on the bar (MOWin), 2: on the screen (OBScreenWin)
         win := grp = 1 ? MOWin : OBScreenWin
@@ -262,6 +277,29 @@ OBDrawLive() {
             for l in OBLayers
                 if !l.hidden && OBInBarWin(l, bar, OBClient()) = (grp = 1)
                     list.Push(l)
+        ck := posKey = "" ? "" : grp "|" posKey "|" OBFramesKey(list)
+        if ck != "" {
+            if win.HasOwnProp("ck") && win.ck = ck && (win.shown || OBLiveCache.Has(ck) && !OBLiveCache[ck].bmp)   ; nothing new for it
+                continue
+            if OBLiveCache.Has(ck) {
+                c := OBLiveCache[ck], win.ck := ck
+                if !c.bmp {
+                    if win.shown
+                        RLTOverlayHide(win)
+                    if grp = 1
+                        MODrawn := ""
+                    continue
+                }
+                RLTOverlayDraw(win, c.bmp, c.x, c.y, 1)
+                if grp = 1 && !MODragging
+                    MODrawn := {px: c.px, x: win.x, y: win.y}
+                continue
+            }
+            if OBLiveCache.Count >= 96 || OBLiveCacheBytes > 150000000
+                OBLiveCacheClear()
+            win.ck := ck
+        } else
+            win.ck := ""
         refBar := IsObject(bar) ? bar : {x: 0, y: 0, w: 34, h: 300}
         for l in list
             for pt in OBParts(l, refBar, client)
@@ -272,6 +310,8 @@ OBDrawLive() {
                 RLTOverlayHide(win)
             if grp = 1
                 MODrawn := ""
+            if ck != ""
+                OBLiveCache[ck] := {bmp: 0}
             continue
         }
         if grp = 1 && MOEditing                       ; EDIT ON SCREEN: room for the handles, at least the bar
@@ -291,9 +331,13 @@ OBDrawLive() {
             MODrawHandles(g, b.w, b.h)
         DllCall("gdiplus\GdipDeleteGraphics", "ptr", g)
         RLTOverlayDraw(win, bmp, b.x, b.y, 1)
+        px := grp = 1 && (!MODragging || ck != "") ? RLTBitmapPixels(bmp) : ""
         if grp = 1 && !MODragging                    ; (the mana reader's copy: once the drag ends, not every frame)
-            MODrawn := {px: RLTBitmapPixels(bmp), x: win.x, y: win.y}
-        DllCall("gdiplus\GdipDisposeImage", "ptr", bmp)
+            MODrawn := {px: px, x: win.x, y: win.y}
+        if ck != ""
+            OBLiveCache[ck] := {bmp: bmp, x: b.x, y: b.y, px: px}, OBLiveCacheBytes += b.w * b.h * (grp = 1 ? 8 : 4)
+        else
+            DllCall("gdiplus\GdipDisposeImage", "ptr", bmp)
     }
     MOLast := "adv"
     Critical wasCritical                             ; (only while drawing: not for the rest of a drag)
@@ -313,7 +357,7 @@ OBTick() {
     bar := OBLiveBar(), c := OBClient()
     key := (IsObject(bar) ? bar.x "," bar.y "," bar.w "," bar.h : "-") "|" c.x "," c.y "," c.w "," c.h "|" OBFramesKey(OBLayers)
     if key != OBLiveKey
-        OBLiveKey := key, MODraw()
+        OBLiveKey := key, MOEditing ? MODraw() : OBDrawLive(IsObject(bar) ? bar.x "," bar.y "," bar.w "," bar.h "|" c.x "," c.y "," c.w "," c.h : "-")
 }
 
 ; ---- dynamic range fills, drawn by Dynamic.ahk under the brackets (capped like every bar cover)

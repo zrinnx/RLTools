@@ -142,7 +142,7 @@ FBCold(at, was) {
     sum := 0, mid := 0
     for i, a in at
         sum += a.tick, mid += a.tick * (i - 0.5)
-    return sum < 0.3 ? was : mid / sum <= (was ? 6 : 5)      ; (the tick not seen, e.g. past the end: as it was)
+    return sum < 0.3 ? was : mid / sum <= (was ? 5 : 4)      ; (the tick not seen, e.g. past the end: as it was)
 }
 BLTempPaint(pix, w, h, at, tick, back) {
     static cop := [0xE5, 0xB7, 0x79], lo := [0x23, 0x9C, 0xF8], hi := [0xFF, 0x2A, 0x1C]

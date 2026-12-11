@@ -227,6 +227,13 @@ EXRender(g, y) {
     else if EXScroll > 0 || shown < rows.Length
         RLText(g, "Showing rows " EXScroll + 1 "-" shown " of " rows.Length ". The mouse wheel scrolls."
             , 24, RLTH - 24, RLTW - 48, 18, 11, 0xFFC9B79C, 0)
+    if list.Length && (EXScroll > 0 || shown < rows.Length) {     ; the slim scroll bar, as on the other tabs (user, 2026-12-10)
+        vis := Max(1, shown - EXScroll), most := Max(1, rows.Length - vis)
+        trackH := RLTH - RLTTop - 16, barH := Max(24, trackH * vis // rows.Length)
+        by := RLTTop + 4 + (trackH - barH) * Min(EXScroll, most) // most
+        RLChamfer(g, RLTW - 12, RLTTop + 4, 4, trackH, 0, 0x40E6AB71)
+        RLChamfer(g, RLTW - 12, by, 4, barH, 0, RL.copper)
+    }
     EXSeen := seen
 }
 
@@ -437,7 +444,7 @@ EXWheel(wParam, lParam, msg, hwnd) {
     if hwnd != RLTMenu.Hwnd && hwnd != RLTMenuPic.Hwnd || RLTTab != "EXTERNAL"
         return
     EXScroll += (wParam << 32 >> 48) > 0 ? -1 : 1
-    RLTRenderMenu()
+    SetTimer RLTP(RLTRenderMenu), -1                 ; a fast wheel: one redraw for several steps
     return 0
 }
 
