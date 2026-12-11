@@ -310,9 +310,11 @@ UPImportBackup(root, tmp) {
     } else if MsgBox("Import this backup (" files.Length " files)? Nothing of yours is replaced.", "RLTools: import a backup"
         , "OKCancel Iconi 0x40000") != "OK"
         return UPClean(tmp)
-    n := 0, isClash := Map()
+    n := 0, isClash := Map(), open := "", openRel := ""
     for c in clash
         isClash[c] := true
+    if (g := PRActive("global")) != "" && !PRIsDefault("global", g)
+        open := g, openRel := SubStr(PRFile("global", g), StrLen(A_ScriptDir) + 2)
     for rel in files {
         if isClash.Has(rel) && !replace
             continue
@@ -320,7 +322,16 @@ UPImportBackup(root, tmp) {
             DirCreate RegExReplace(A_ScriptDir "\" rel, "\\[^\\]+$")
             FileCopy root "\" rel, A_ScriptDir "\" rel, 1
             n++
+            if open != "" && rel = openRel           ; your open global profile came from the backup: loaded at the restart
+                openRel := "loaded"
         }
+    }
+    ; nothing of now is saved over what came in on the way out (the kill counts did that, 2026-12-10)
+    global PRLeaving := true
+    if openRel = "loaded" {
+        DirCreate PRDir
+        try FileDelete PRDir "\_load.txt"
+        FileAppend "global|" open, PRDir "\_load.txt", "UTF-8"
     }
     merge := root "\settings-merge.ini"              ; taught spells, and EXTERNAL macros you don't have yet
     if FileExist(merge) {

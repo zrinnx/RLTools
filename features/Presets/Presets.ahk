@@ -17,6 +17,9 @@ global PRDir := A_ScriptDir "\presets"
 global PRKinds := [["global", "GLOBAL PROFILES (everything)"], ["mana", "MANA OVERLAY PRESETS"], ["general", "GENERAL OVERLAY PRESETS"]]
 PRNoun(kind) => kind = "global" ? "global profile" : kind = "mana" ? "mana overlay preset" : "general overlay preset"
 global PRJustLoaded := ""                            ; the kind loaded at this start ("" = a normal start)
+; restarting to load a preset: nothing more is saved into the open one on the way out (2026-12-10: an import that
+; replaced the open profile had the kill counts from before the import saved over its own as RLTools closed)
+global PRLeaving := false
 global PRSnapsOpen := false                          ; EDIT on the global preset: the snaps you have
 PRApplyPending()
 
@@ -91,6 +94,7 @@ PRLoad(kind, name, saveOpen := true) {
     try FileDelete PRDir "\_load.txt"
     DirCreate PRDir
     FileAppend kind "|" name, PRDir "\_load.txt", "UTF-8"
+    global PRLeaving := true
     Reload
 }
 

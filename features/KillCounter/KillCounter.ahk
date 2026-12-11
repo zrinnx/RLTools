@@ -29,6 +29,8 @@ SetTimer KCWatch, 400
 SetTimer KCSaveToPreset, 300000                      ; the counts into the open global preset every 5 minutes,
 OnExit((*) => KCSaveToPreset())                      ;   when RLTools closes, and when it's turned off (user)
 KCSaveToPreset() {
+    if PRLeaving                                     ; a preset is being loaded (or one was imported over the open one)
+        return
     if KCEnabled || KCCache.Count
         try PRSaveSection("global", "KillCounter")
 }
