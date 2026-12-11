@@ -32,6 +32,13 @@ BLGetSpeed() => BLSpeed
 ; window (RLTGrabWindow) instead of the screen, and its windows aren't left out of captures
 global BLRec := IniRead(RLTINI, "RLTools", "ShowInRecordings", 0) = 1
 BLGetRec() => BLRec
+; hold a hotbar key back until the selection colour is in (user, 2026-12-10: "make it perfect"); off by default
+global BLHold := IniRead(RLTINI, "RLTools", "HotbarHold", 0) = 1
+BLGetHold() => BLHold
+BLSetHold(on) {
+    global BLHold := on
+    IniWrite on ? 1 : 0, RLTINI, "RLTools", "HotbarHold"
+}
 BLSetRec(on) {
     global BLRec := on
     IniWrite on ? 1 : 0, RLTINI, "RLTools", "ShowInRecordings"
@@ -143,7 +150,7 @@ BLSyncPart(part, run_) {
     cx := cy := cw := ch := 0, on := RLTOverlayNow && WinExist("ahk_group Roblox")
     if on
         BOClient(&cx, &cy, &cw, &ch)
-    if (t := BLStateText({on: on ? 1 : 0, cx: cx, cy: cy, cw: cw, ch: ch, dim: RLTOverlayDim ? 1 : 0, speed: BLSpeed, rec: BLRec ? 1 : 0, typing: RLTTyping ? 1 : 0, live: live})) = run_.sent
+    if (t := BLStateText({on: on ? 1 : 0, cx: cx, cy: cy, cw: cw, ch: ch, dim: RLTOverlayDim ? 1 : 0, speed: BLSpeed, rec: BLRec ? 1 : 0, typing: RLTTyping ? 1 : 0, hold: BLHold ? 1 : 0, live: live})) = run_.sent
         return
     b := Buffer(StrPut(t, "UTF-16")), StrPut(t, b, "UTF-16")
     cds := Buffer(3 * A_PtrSize, 0), NumPut("ptr", 0x524C, "ptr", b.Size, "ptr", b.Ptr, cds), r := 0

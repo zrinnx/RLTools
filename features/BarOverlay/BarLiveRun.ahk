@@ -26,6 +26,7 @@ global BLHost := A_Args.Length ? Integer(A_Args[1]) : 0, BODefFrame := A_Args.Le
 global BLPart := A_Args.Length > 2 && A_Args[3] = "1" ? 1 : 0
 global BLNow := {on: 0, dim: 0, speed: 0, rec: 0, live: []}, BLWins := [], BLOff := 0, BLSaid := "", BLArt := Map(), BLVer := 0
 global HBGr := "", HBHold := Map(), HBBurst := 0, HBKeysDown := Map(), HBKeyCell := Map(), HBLastKey := {k: 0, t: 0}
+global HBHook := "", HBHolding := false, HBTypedAt := 0
 global HBLooks := Map()                               ; cell -> {sig, on, off}: its real recoloured looks, selected and not (HBKeyDown)
 global HBOff := 0, HBPh := 0, HBTurn := 0, HBWas := "", HBOut := Buffer(864 * 78 * 4, 0), HBInks := Map(), HBKinds := [], HBDc := 0, HBBits := 0
 if !DllCall("IsWindow", "ptr", BLHost)
@@ -66,6 +67,8 @@ BLTick() {
     busy := true
     try {
         RLTOverlaySetDim(BLNow.dim != 0)
+        if BLPart
+            HBHoldSync()
         for i, w in BLWins                           ; hidden: RLTools' overlays are, or the layer is gone
             if w.shown && (!BLNow.on || i > BLNow.live.Length)
                 RLTOverlayHide(w), w.key := ""
@@ -222,7 +225,7 @@ HBLook(gr, x, y, text) {
             HBKinds.Push("")
         HBKinds[i] := sel, did := true
         if sel = 1 && was != 1 && HBLastKey.k && A_TickCount - HBLastKey.t < 600     ; (a slot newly selected right after a key)
-            HBKeyCell[HBLayout() "|" HBLastKey.k] := i, HBLastKey.k := 0     ; learnt: this key is this slot
+            (HBKeyCell.Count > 300 ? HBKeyCell.Clear() : 0), HBKeyCell[HBLayout() "|" HBLastKey.k] := i, HBLastKey.k := 0     ; learnt: this key is this slot
     }
     if !IsObject(HBWas)
         HBWas := Buffer(size)
@@ -378,17 +381,55 @@ BLHoles(key) {
 ; draws it; then it looks at every screen frame for 0.4 s, whatever the speed. The painted slots are kept till the game shows
 ; them so (or 0.25 s: the game didn't take the key). Not while typing (RLTools tells). A V InputHook: keys are never held up.
 HBKeysHook() {
-    ih := InputHook("V L0")
-    ih.KeyOpt("{1}{2}{3}{4}{5}{6}{7}{8}{9}{0}{-}{=}", "N")
-    ih.OnKeyDown := HBKeyDown, ih.OnKeyUp := (ih, vk, sc) => HBKeysDown.Delete(vk)
-    ih.Start()
+    global HBHook := InputHook("V L0")
+    HBHook.MinSendLevel := 1                         ; (never the keys it sends on itself)
+    HBHook.KeyOpt("{1}{2}{3}{4}{5}{6}{7}{8}{9}{0}{-}{=}{/}{Enter}{NumpadEnter}{Escape}", "N")
+    HBHook.OnKeyDown := HBKeyDown, HBHook.OnKeyUp := HBKeyUp
+    HBHook.Start()
 }
+; "never late" (state hold): the hotbar keys are held back (S) only in Roblox and not while typing; each is sent on by
+; HBKeyDown / HBKeyUp, right after the paint, so none is lost and the game can't draw before the colour is in. Outside Roblox
+; it's off (a held-back key could land after a later one there).
+HBHoldSync() {
+    global HBHolding
+    want := BLNow.hold && BLNow.on && BLNow.live.Length && !HBIsTyping() && WinActive("ahk_group Roblox")
+    if want = HBHolding || !IsObject(HBHook)
+        return
+    HBHolding := want
+    HBHook.KeyOpt("{1}{2}{3}{4}{5}{6}{7}{8}{9}{0}{-}{=}", want ? "+S" : "-S")
+}
+HBSend(vk, how) {
+    SendLevel 0
+    SetKeyDelay -1, -1                               ; (no pause: nothing else runs in between)
+    SendEvent "{Blind}{vk" Format("{:02X}", vk) " " how "}"
+}
+HBKeyUp(ih, vk, sc) {
+    if !InStr("|30|31|32|33|34|35|36|37|38|39|BD|BB|", "|" Format("{:02X}", vk) "|")     ; (/ Enter Esc: never held back)
+        return
+    if HBHolding || HBKeysDown.Has(vk) && HBKeysDown[vk] = 2     ; held back now, or on its way down: sent on (never left down)
+        HBSend(vk, "up")
+    HBKeysDown.Delete(vk)
+}
+; typing: RLTools says so; "/" counts at once, for 1.5 s (till RLTools has seen it), Enter / Esc ends it
+HBIsTyping() => BLNow.typing || HBTypedAt && A_TickCount - HBTypedAt < 1500
 HBKeyDown(ih, vk, sc) {
+    global HBTypedAt
+    if vk = 0xBF                                     ; "/": the chat opens; Enter or Esc: it closes (RLTools says so too, a little later)
+        return (HBTypedAt := WinActive("ahk_group Roblox") ? A_TickCount : 0, HBHoldSync())
+    if vk = 0x0D || vk = 0x1B
+        return (HBTypedAt := 0, HBHoldSync())
+    held := HBHolding
+    try HBKeyPaint(vk)
+    finally if held {                                ; held back: now the game gets it (repeats too)
+        HBKeysDown[vk] := 2, HBSend(vk, "down")
+    }
+}
+HBKeyPaint(vk) {
     global HBBurst, HBTurn, HBLastKey
     if HBKeysDown.Has(vk)                            ; (held: the key's repeats)
         return
     HBKeysDown[vk] := 1
-    if !BLNow.on || BLNow.typing || !BLNow.live.Length || !WinActive("ahk_group Roblox")
+    if !BLNow.on || HBIsTyping() || !BLNow.live.Length || !WinActive("ahk_group Roblox")
         return
     HBBurst := A_TickCount + 400
     k := InStr("1234567890-=", Chr(DllCall("MapVirtualKey", "uint", vk, "uint", 2)))
@@ -408,13 +449,56 @@ HBKeyDown(ih, vk, sc) {
         states[old] := 0
     for i, want in states {                          ; only with the slot's real look, kept from before: never a guess
         if !HBLooks.Has(i) || !IsObject(look := want ? HBLooks[i].on : HBLooks[i].off)
-            || want && HBLooks[i].onSig != HBLooks[i].sig
+            || want && (HBLooks[i].onSig != HBLooks[i].sig || !IsObject(HBLooks[i].off))     ; (the item: known from an ordinary look)
             continue
         HBPut(i, HBPh + (i - 1) * HBW, look, w)
         HBKinds[i] := want, HBHold[i] := want, HBHold[i "t"] := A_TickCount + 250
     }
     HBTurn++
+    HBFastShow()
+}
+
+; the hotbar's window(s) shown again from HBOut, straight (no GDI+): a hotbar key's paint must be quick. A window not shown yet,
+; or elsewhere, goes the usual way (BLPut).
+HBFastShow() {
+    static mdc := 0, bits := 0, size := 0, old0 := 0
     s := BLSpots()["hotbar"]
-    for j, l in BLNow.live
-        BLPut(j, l, s, true, HBTurn, HBOff, BLNow, BLVer)
+    if !mdc || size != s.w "x" s.h {
+        if mdc                                       ; (another size: the old ones go)
+            DllCall("DeleteObject", "ptr", DllCall("SelectObject", "ptr", mdc, "ptr", old0, "ptr")), DllCall("DeleteDC", "ptr", mdc)
+        bi := Buffer(40, 0)
+        NumPut("uint", 40, "int", s.w, "int", -s.h, "ushort", 1, "ushort", 32, bi)
+        mdc := DllCall("CreateCompatibleDC", "ptr", 0, "ptr")
+        old0 := DllCall("SelectObject", "ptr", mdc, "ptr", DllCall("CreateDIBSection", "ptr", mdc, "ptr", bi, "uint", 0, "ptr*", &bits, "ptr", 0, "uint", 0, "ptr"))
+        size := s.w "x" s.h
+    }
+    DllCall("RtlMoveMemory", "ptr", bits, "ptr", HBOut, "uptr", s.w * s.h * 4)
+    x := BLNow.cx + BLNow.cw // 2 + s.dx, y := BLNow.cy + BLNow.ch - s.yb + HBOff
+    for j, l in BLNow.live {
+        if BLWins.Length < j || !(w := BLWins[j]).ok || !w.shown || w.x != x || w.y != y || w.w != s.w || w.h != s.h {
+            BLPut(j, l, s, true, HBTurn, HBOff, BLNow, BLVer)
+            continue
+        }
+        w.key := l.file "|" HBTurn "|" HBOff "|" BLVer       ; (as BLPut would: it doesn't draw it again)
+        if w.HasOwnProp("pic") {                     ; a plain window (Windows 10, left out of captures): the see-through colour behind
+            sdc := DllCall("GetDC", "ptr", 0, "ptr"), cdc := DllCall("CreateCompatibleDC", "ptr", sdc, "ptr")
+            ddb := DllCall("CreateCompatibleBitmap", "ptr", sdc, "int", s.w, "int", s.h, "ptr"), ob := DllCall("SelectObject", "ptr", cdc, "ptr", ddb, "ptr")
+            br := DllCall("CreateSolidBrush", "uint", (RLTKey & 0xFF) << 16 | (RLTKey & 0xFF00) | RLTKey >> 16, "ptr"), rc := Buffer(16, 0)
+            NumPut("int", s.w, "int", s.h, rc, 8), DllCall("FillRect", "ptr", cdc, "ptr", rc, "ptr", br), DllCall("DeleteObject", "ptr", br)
+            DllCall("msimg32\AlphaBlend", "ptr", cdc, "int", 0, "int", 0, "int", s.w, "int", s.h, "ptr", mdc, "int", 0, "int", 0, "int", s.w, "int", s.h, "uint", 0x01FF0000)
+            DllCall("SelectObject", "ptr", cdc, "ptr", ob), DllCall("DeleteDC", "ptr", cdc), DllCall("ReleaseDC", "ptr", 0, "ptr", sdc)
+            old := DllCall("SendMessage", "ptr", w.pic.Hwnd, "uint", 0x172, "ptr", 0, "ptr", ddb, "ptr")    ; STM_SETIMAGE
+            if old
+                DllCall("DeleteObject", "ptr", old)
+            if w.bmp && w.bmp != old
+                DllCall("DeleteObject", "ptr", w.bmp)
+            w.bmp := ddb
+            DllCall("RedrawWindow", "ptr", w.pic.Hwnd, "ptr", 0, "ptr", 0, "uint", 0x101)     ; painted now, not later
+        } else {
+            sz := Buffer(8), src := Buffer(8, 0)
+            NumPut("int", s.w, "int", s.h, sz)
+            DllCall("UpdateLayeredWindow", "ptr", w.hwnd, "ptr", 0, "ptr", 0, "ptr", sz, "ptr", mdc, "ptr", src
+                , "uint", 0, "uint*", 0x01000000 | (RLTOverlayAlphaOf(w) << 16), "uint", 2)
+        }
+    }
 }
