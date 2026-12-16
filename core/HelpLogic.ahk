@@ -75,6 +75,8 @@ global HLSteps := [
 
     {sec: "WRAP-UP", title: "YOUR OWN MACROS", tab: "EXTERNAL", zone: "ex:add"
         , text: "Have other .ahk macros? ADD MACRO puts them in this list, with an ON / OFF switch each. They can stay where they are or be moved into RLTools.`n`nMORE on a macro's row edits, renames or groups it.`n`nOnly add macros you trust: RLTools just starts them, it doesn't check them."},
+    {sec: "WRAP-UP", title: "CREATE A MACRO", tab: "EXTERNAL", zone: "ex:rec"
+        , text: "RECORD (or F7) records your keys and mouse in the game until you press it again, then you can play it back: a walk to a spot, looting, anything.`n`nIts settings open by themselves: a hotkey, the camera, how often, and your own instructions. LINE UP FIRST shows where to stand and look before it starts.`n`nF8 stops it, and so do W, A, S and D.`n`nPANEL puts a small list of all your macros over the game. Its arrow closes it into a tab at the side."},
     {sec: "WRAP-UP", title: "SAVE YOUR SETUP", tab: "PRESETS", zone: "tab:PRESETS"
         , text: "A GLOBAL PROFILE holds everything: overlays, features and settings. Click NEW to save what you have now.`n`nMana and General Overlay presets only hold that one overlay. EXPORT saves the open one and makes a .zip to share with a friend. IMPORT adds one; if you already have that name, it asks whether to replace yours or keep both.`n`nPicking a preset restarts RLTools. What you taught stays."},
     {sec: "WRAP-UP", title: "UPDATES AND BACKUPS", tab: "SETTINGS", zone: "hd:upd"

@@ -236,6 +236,39 @@ Your own .ahk macros, with a switch each. ADD MACRO picks one or more files. The
 moved into RLTools. MORE on a row: edit, rename, move in, or put it in a group. REMOVE takes it off the list.
 RLTools only starts them, it doesn't check them: only add macros you trust.
 
+CREATE A MACRO
+RECORD (or F7) records your keyboard and mouse in Roblox until you press it again. The macro is added to the list and
+its settings open:
+  HOTKEY       starts the macro; the same key stops it.
+  CAMERA       LOCKED TO ROUTE: plays your camera turns, and your own mouse can't turn it meanwhile. For walking routes.
+               RECORDED: plays your turns, your mouse stays free. OFF: the macro never turns the camera.
+  MOUSE CLICKS plays your clicks and where the mouse was.
+  LINE UP FIRST  shows your screen from when you recorded, see-through over the game, with your INSTRUCTIONS. Walk and
+               look until both match, then START (or F7). PICTURE: over the game, in the corner, or off.
+  WASD STOPS IT  pressing W, A, S or D yourself stops the macro.
+  EXTRA WAIT FOR PING  after a pause, the next key or click waits this much longer, so the server can catch up. It never
+               changes the time a key is held, so the route stays the same.
+  REPEAT       how many times in a row; 0 = until you stop it.
+  EDIT THE STEPS  opens the macro as text: one step a line, starting with the milliseconds since the step before.
+F8 stops a playing macro (SETTINGS > HOTKEYS), and so does leaving Roblox. All keys it held are let go.
+Waiting for something: while recording, put the mouse on it (a menu, a button) and press Insert. The macro then goes
+on there only when it sees that again. After 20 seconds it stops.
+For a good route: start standing still, at the same window size and FPS as later, and don't touch the mouse while it
+plays. The game's physics differ a little each time, so long routes can drift: walk against a wall now and then.
+Turn off other macros that press keys while you record. The macro's file holds the start picture: look at it before you
+share the macro.
+
+MACRO PANEL
+PANEL shows a small list of all your macros over the game. The red dot records. Every macro has an edit icon (settings,
+hotkey, rename, delete) and a run icon. The arrow closes the list into a tab at the side of the screen: click the
+tab to open it, drag it to move it.
+
+A HOTKEY FOR YOUR OWN .AHK MACROS
+MORE > HOTKEY gives any macro a key that turns it ON or OFF. To let the key run one of its functions instead, while it's
+ON, add this line near the top of the macro (MORE > COPY THE RLTOOLS KEY LINE), with your function's name in it:
+  AutoHotkey v2:  OnMessage(0x8090, (*) => SetTimer(YourFunction, -1))
+  AutoHotkey v1:  OnMessage(0x8090, "YourFunction")
+
 
 7. PRESETS
 ----------

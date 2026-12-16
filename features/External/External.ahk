@@ -4,6 +4,7 @@
 ;  its path (the file stays where it is, so your edits count). ON starts it as its own program (Windows picks the
 ;  AutoHotkey version, so v1 scripts work too); OFF asks it to exit, like its tray icon's Exit. The switch shows
 ;  whether it's really running (checked every 2 s while the tab is open). REMOVE takes it off the list only.
+;  Recorded macros, hotkeys per macro and the small macro panel: features\CreateMacro (2026-12-15).
 ;  MORE ▾ (2026-12-04): EDIT opens the script in your editor, RENAME, MOVE INTO RLTOOLS, GROUP. ▲▼ or dragging a
 ;  name reorders the list (user, 2026-11-30).
 ;  ADD MACRO takes several files at once (Ctrl / Shift in the file box). No limit; the mouse wheel scrolls the
@@ -167,6 +168,19 @@ EXRender(g, y) {
     RLBox(g, sx, sy, 112, 28, RLTHz = "ex:add" ? "hover" : "normal")
     RLText(g, "ADD MACRO", sx, sy, 112, 28, 12, RL.ink)
     y += 64
+    RLBox(g, 16, y, RLTW - 32, 56)                   ; Create Macro (user, 2026-12-15)
+    RLText(g, "Create a macro", 30, y + 6, 300, 24, 16, RL.ink, 0)
+    rk := RLTHotkeyName("MacroRecord")
+    RLTextFit(g, CMRec.on ? "Recording. Press " (rk = "" ? "STOP" : StrUpper(rk)) " to stop." : "Records your keys and mouse" (rk = "" ? "" : " (" StrUpper(rk) ")") ", then plays them back."
+        , 30, y + 28, 300, 22, 12, RL.ink, 0, 10)
+    RLTZones["ex:rec"] := [sx, y + 14, 112, 28]
+    RLBox(g, sx, y + 14, 112, 28, RLTHz = "ex:rec" ? "hover" : CMRec.on ? "selected" : "normal")
+    RLText(g, CMRec.on ? "STOP" : "RECORD", sx, y + 14, 112, 28, 12, RL.ink)
+    pon := CMPanelIsOn()
+    RLTZones["ex:panel"] := [sx - 84, y + 14, 76, 28]
+    RLBox(g, sx - 84, y + 14, 76, 28, RLTHz = "ex:panel" ? "hover" : pon ? "selected" : "normal")
+    RLText(g, "PANEL", sx - 84, y + 14, 76, 28, 12, pon ? RL.green : RL.ink)
+    y += 64
     for e in list
         seen .= FileExist(EXPathOf(e)) != "" && EXRunning(EXPathOf(e), titles)
     rows := EXRows(list, EXClosed())
@@ -240,6 +254,10 @@ EXRender(g, y) {
 ; a click in the tab (z without the "ex:" prefix)
 EXZone(z) {
     list := EXList()
+    if z = "rec"
+        return CMRec.on ? CMRecStop(true) : CMRecord()
+    if z = "panel"
+        return CMPanelSwitch()
     if z = "add" {
         RLTMenu.Opt("+OwnDialogs")                   ; the file box sits above the always-on-top menu
         files := FileSelect("M1", , "Pick macros (.ahk): Ctrl or Shift for several", "AutoHotkey scripts (*.ahk)")
@@ -259,11 +277,9 @@ EXZone(z) {
     } else if RegExMatch(z, "^(sw|rm|more|up|dn|row):(\d+)$", &m) && m[2] <= list.Length {
         i := Integer(m[2]), e := list[i], path := EXPathOf(e)
         if m[1] = "more" {
-            items := ["EDIT"]
-            if EXInside(EXStored(e))
-                items.Push("RENAME")
-            else
-                items.Push("MOVE INTO RLTOOLS")
+            items := CMMenu(EXStored(e))             ; (SETTINGS, EDIT, HOTKEY, RENAME, DELETE ...)
+            if !EXInside(EXStored(e))
+                items[items.Length] := "MOVE INTO RLTOOLS"       ; (REMOVE is its own button here)
             items.Push("GROUP…")
             if EXGroupOf(e) != ""
                 items.Push("TAKE OUT OF " StrUpper(EXGroupOf(e)))
@@ -276,11 +292,9 @@ EXZone(z) {
             EXRowDrag(list, i)
         } else if m[1] = "rm" {
             list.RemoveAt(i)
-            EXSave(list)
+            EXSave(list), CMKeyMoved(EXStored(e), "")
         } else {
-            on := !EXRunning(path, EXTitles())
-            on ? EXStart(path) : EXStop(path)
-            PRRecordMacro(EXStored(e), on)           ; profiles remember which macros are ON
+            CMPlay(EXStored(e))                      ; start or stop it (a recorded one lines up first)
             SetTimer () => RLTRenderMenu(), -800        ; show the new state once it has started / exited
             SetTimer () => RLTRenderMenu(), -2500
         }
@@ -355,7 +369,7 @@ EXMoveIn(list, i) {
         return ""
     }
     list[i] := EXWithGroup(st, EXGroupOf(e))
-    PRRenameMacro(old, st)
+    PRRenameMacro(old, st), CMKeyMoved(old, st)
     return st
 }
 
@@ -364,6 +378,8 @@ EXMore(i, item) {
     if i > list.Length
         return
     e := list[i], path := EXPathOf(e)
+    if item = "SETTINGS" || item = "EDIT THE STEPS" || item = "DELETE" || item = "COPY THE RLTOOLS KEY LINE" || SubStr(item, 1, 7) = "HOTKEY:"
+        return CMPick(EXStored(e), item)
     switch {
         case item = "EDIT":                          ; open it in your editor (the .ahk "Edit" action)
             try Run '*edit "' path '"'
@@ -417,9 +433,12 @@ EXRenamed(i, text) {
     catch
         return EXTip("Couldn't rename it.")
     list[i] := EXWithGroup("macros\" nm ".ahk", EXGroupOf(e))
-    PRRenameMacro(old, "macros\" nm ".ahk")
+    PRRenameMacro(old, "macros\" nm ".ahk"), CMKeyMoved(old, "macros\" nm ".ahk")
     EXSave(list)
     RLTRenderMenu()
+    if CMEdit.stored = old                           ; its settings window stays open on the new name
+        CMEditLoad("macros\" nm ".ahk")
+    CMRefresh()
 }
 
 EXTip(msg) {

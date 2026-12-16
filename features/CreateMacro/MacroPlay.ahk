@@ -1,0 +1,221 @@
+; ============================================================================
+;  MacroPlay - plays a macro recorded with RLTools. Every recorded macro's .ahk file includes this one and runs as its own
+;  program, so nothing RLTools does holds it up. The steps are in the macro's own file (MacroLogic.ahk).
+;    * Each step waits for its exact time (a high resolution timer, then a short spin), counted from the start: no drift.
+;    * The stop key (RLTools' Settings > Hotkeys, F8 unless changed), a fresh W / A / S / D of yours (wasd=1) or leaving
+;      Roblox stops it. However it ends, every key and button it holds is let go.
+;    * camera=locked: your own mouse can't move the camera while it plays.
+;  Tests: "--test <ms lead> <done file>" plays without Roblox.
+; ============================================================================
+#NoTrayIcon
+SendMode "Event"
+SetKeyDelay -1, -1
+CoordMode "Mouse", "Screen"
+CoordMode "ToolTip", "Screen"
+ProcessSetPriority "High"
+InstallKeybdHook                                     ; so your own keys can be told from the macro's
+GroupAdd "Roblox", "ahk_exe RobloxPlayerBeta.exe"
+GroupAdd "Roblox", "ahk_exe Windows10Universal.exe"
+#Include %A_LineFile%\..\MacroLogic.ahk
+#Include %A_LineFile%\..\..\..\core\Screen.ahk
+#Include %A_LineFile%\..\..\..\core\Overlay.ahk
+
+global MPLoaded := true
+global MPHeld := Map(), MPStop := "", MPOff := 0.0, MPTimer := 0, MPFreq := 0
+global MPTest := A_Args.Length && A_Args[1] = "--test"
+global MPStopKey := "F8", MPOwn := Map(), MPNextLook := 0, MPSet := Map(), MPPics := Map(), MPScale := {x: 1, y: 1}, MPWin := {x: 0, y: 0, w: 0, h: 0}
+DllCall("QueryPerformanceFrequency", "int64*", &MPFreq)
+MPTimer := DllCall("CreateWaitableTimerExW", "ptr", 0, "ptr", 0, "uint", 2, "uint", 0x1F0003, "ptr")     ; HIGH_RESOLUTION (Windows 10 1803+)
+OnExit((*) => (MPRelease(), 0))
+OnError((e, *) => (MPEnd("Macro stopped: a step couldn't be played (" e.Message ")."), 1))     ; nothing stays held, no error box
+SetTimer MPRun, -1
+
+MPNow() {
+    c := 0
+    DllCall("QueryPerformanceCounter", "int64*", &c)
+    return c * 1000 / MPFreq
+}
+
+MPRun() {
+    global MPSet, MPPics, MPStopKey, MPOff
+    m := MLParse(FileRead(A_ScriptFullPath, "UTF-8"))
+    if !IsObject(m) || !m.events.Length
+        return MPEnd("There's nothing recorded in this macro.")
+    MPSet := m.set
+    for k, p in m.pics
+        MPPics[k] := {x: p.x, y: p.y, px: MLUnpack(MLUnB64(p.b64), p.w, p.h)}
+    MPStopKey := IniRead(A_LineFile "\..\..\..\settings.ini", "Hotkeys", "MacroStop", "F8")
+    plan := MLPlan(m.events, MPSet)
+    if !plan.Length
+        return MPEnd("Nothing is left to play with these settings.")
+    if !MPTest {
+        if !WinExist("ahk_group Roblox")
+            return MPEnd("Roblox isn't open.")
+        if !WinActive("ahk_group Roblox") {
+            WinActivate "ahk_group Roblox"
+            if !WinWaitActive("ahk_group Roblox", , 3)
+                return MPEnd("Click Roblox first, then run the macro.")
+            Sleep 200
+        }
+        if MPSet["camera"] = "locked"
+            BlockInput "MouseMove"
+    }
+    for k in ["w", "a", "s", "d"]                    ; held already: only a fresh press stops it
+        MPOwn[k] := GetKeyState(k, "P")
+    last := m.events.Length ? MLLength(m.events) : 0, n := MPSet["repeat"], round := 0
+    if MPTest && A_Args.Length > 1
+        Sleep Integer(A_Args[2])
+    while !n || round < n {
+        round++, MPFit()
+        start := MPNow(), MPOff := 0.0
+        for e in plan {
+            if !MPWait(start + e.t)
+                return MPEnd(MPStop)
+            MPDo(e)
+            if MPStop != ""
+                return MPEnd(MPStop)
+        }
+        if (!n || round < n) && !MPWait(start + Max(last, plan[plan.Length].t) + MPSet["ping"])
+            return MPEnd(MPStop)
+        MPRelease()
+    }
+    MPEnd("")
+}
+
+; until that time (and what waiting for pictures added); false = stopped
+MPWait(at) {
+    static due := Buffer(8)
+    loop {
+        if !MPGo()
+            return false
+        left := at + MPOff - MPNow()
+        if left <= 0
+            return true
+        if left > 2 {
+            ms := Min(left - 1.5, 8)
+            if MPTimer {
+                NumPut("int64", -Round(ms * 10000), due)
+                DllCall("SetWaitableTimer", "ptr", MPTimer, "ptr", due, "int", 0, "ptr", 0, "ptr", 0, "int", 0)
+                DllCall("WaitForSingleObject", "ptr", MPTimer, "uint", 30)
+            } else
+                DllCall("Sleep", "uint", 1)
+        }
+    }
+}
+
+; may it go on? your keys at most every 4 ms, the window and messages (RLTools' OFF) every 30 ms
+MPGo() {
+    global MPStop, MPNextLook
+    static nextWin := 0
+    if MPStop != ""
+        return false
+    now := MPNow()
+    if now < MPNextLook
+        return true
+    MPNextLook := now + 4
+    down := (k) => GetKeyState(k, "P")
+    try if MLKeyDown(MPStopKey, down)
+        return (MPStop := "Macro stopped.", false)
+    if MPSet["wasd"]
+        for k in ["w", "a", "s", "d"] {
+            d := GetKeyState(k, "P")
+            if d && !MPOwn[k]
+                return (MPStop := "Macro stopped: you pressed " StrUpper(k) ".", false)
+            MPOwn[k] := d
+        }
+    if now >= nextWin {
+        nextWin := now + 30
+        Sleep -1
+        if !MPTest && !WinActive("ahk_group Roblox")
+            return (MPStop := "Macro stopped: Roblox isn't the active window.", false)
+    }
+    return true
+}
+
+; where the game is, and how much bigger or smaller than when it was recorded
+MPFit() {
+    global MPWin, MPScale
+    if MPTest
+        return
+    try {
+        WinGetClientPos &x, &y, &w, &h, "ahk_group Roblox"
+        MPWin := {x: x, y: y, w: w, h: h}
+        if RegExMatch(MPSet["size"], "^(\d+)x(\d+)$", &m) && m[1] > 0 && m[2] > 0
+            MPScale := {x: w / m[1], y: h / m[2]}
+    }
+}
+
+MPDo(e) {
+    switch e.c {
+        case "down", "up":
+            if !(e.a ~= "i)^sc[0-9A-F]{3}$")
+                return
+            SendEvent "{Blind}{" e.a (e.c = "down" ? " down}" : " up}")
+            if e.c = "down"
+                MPHeld[e.a] := "key"
+            else if MPHeld.Has(e.a)
+                MPHeld.Delete(e.a)
+        case "press":
+            if e.b != "" && e.d != ""
+                MPMove(e.b, e.d)
+            MPButton(e.a, true)
+            MPHeld[e.a] := "btn"
+        case "release":
+            MPButton(e.a, false)
+            if MPHeld.Has(e.a)
+                MPHeld.Delete(e.a)
+        case "at": MPMove(e.a, e.b)
+        case "look": DllCall("mouse_event", "uint", 1, "int", Integer(e.a), "int", Integer(e.b), "uint", 0, "uptr", 0)
+        case "wheel": DllCall("mouse_event", "uint", 0x800, "int", 0, "int", 0, "int", Integer(e.a), "uptr", 0)
+        case "wait": MPWaitPic(e.a)
+    }
+}
+MPButton(b, down) {
+    static f := Map("L", [2, 4, 0], "R", [8, 16, 0], "M", [32, 64, 0], "X1", [128, 256, 1], "X2", [128, 256, 2])
+    if f.Has(b)
+        DllCall("mouse_event", "uint", f[b][down ? 1 : 2], "int", 0, "int", 0, "uint", f[b][3], "uptr", 0)
+}
+MPMove(x, y) {
+    vx := SysGet(76), vy := SysGet(77), vw := SysGet(78), vh := SysGet(79)
+    px := MPWin.x + Round(x * MPScale.x), py := MPWin.y + Round(y * MPScale.y)
+    DllCall("mouse_event", "uint", 0xC001, "int", Ceil((px - vx) * 65536 / vw), "int", Ceil((py - vy) * 65536 / vh), "uint", 0, "uptr", 0)
+}
+
+; goes on once that picture is on screen again (marked while recording); after 20 s the macro stops
+MPWaitPic(k) {
+    global MPOff, MPStop
+    if !MPPics.Has(k) || !IsObject((p := MPPics[k]).px)
+        return
+    t0 := MPNow()
+    loop {
+        x := MPWin.x + Round((p.x + p.px.w / 2) * MPScale.x - p.px.w / 2), y := MPWin.y + Round((p.y + p.px.h / 2) * MPScale.y - p.px.h / 2)
+        if MLPicMatch(RLTGrab(x, y, p.px.w, p.px.h), p.px) >= 0.7
+            break
+        if MPNow() - t0 > 20000
+            return MPStop := "Macro stopped: what it was waiting for didn't show up."
+        if !MPWait(MPNow() - MPOff + 40)
+            return
+    }
+    MPOff += MPNow() - t0
+}
+
+MPRelease() {
+    for k, kind in MPHeld.Clone()
+        if kind = "key"
+            SendEvent "{Blind}{" k " up}"
+        else
+            MPButton(k, false)
+    MPHeld.Clear()
+}
+
+MPEnd(msg) {
+    MPRelease()
+    BlockInput "MouseMoveOff"
+    if MPTest && A_Args.Length > 2
+        FileAppend msg = "" ? "done" : msg, A_Args[3]
+    else if msg != "" {
+        ToolTip msg, A_ScreenWidth // 2 - 120, 60
+        Sleep 1800
+    }
+    ExitApp
+}

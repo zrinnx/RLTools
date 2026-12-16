@@ -22,7 +22,7 @@ What's in it (menu tabs)
   FEATURES   Subclass Automation (Alchemist / Blacksmith), Subclass Training, Menu Macro, Gate Autofill,
              Backwards Run, cooldown indicators, Kill Counter, Edict Checklist.
   SETTINGS   hotkeys, options, version, UPDATE, Discord, EXPORT ALL.
-  EXTERNAL   start your own .ahk macros from RLTools (they only work while Roblox is active). They can stay
+  EXTERNAL   record your own macros (RECORD or F7) and start your .ahk macros (only while Roblox is active). They can stay
              where they are or be moved into RLTools, and be put in groups.
   PRESETS    global profiles (everything) and mana / general overlay presets: save, load, export, import.
 

@@ -15,7 +15,7 @@ SendMode "Event"
 SetKeyDelay 40, 40
 SetMouseDelay 15
 
-global RLTVersion := "0.2.39"
+global RLTVersion := "0.2.40"
 ; --preview never shows an error box (it runs while the user plays): the error goes to a file and stdout, then it quits
 if A_Args.Length && A_Args[1] = "--preview"
     OnError((e, *) => (FileAppend("PREVIEW ERROR " e.Message " " e.Extra " (" e.What ", line " e.Line " in " e.File ")`n"
@@ -61,6 +61,7 @@ global RLTInGameMiss := 0
 #Include %A_LineFile%\..\features\ManaOverlay\Dynamic.ahk
 #Include %A_LineFile%\..\features\Cooldowns\Cooldowns.ahk
 #Include %A_LineFile%\..\features\External\External.ahk
+#Include %A_LineFile%\..\features\CreateMacro\CreateMacro.ahk
 #Include %A_LineFile%\..\features\BarOverlay\BarOverlay.ahk
 #Include %A_LineFile%\..\features\BarOverlay\ScreenDraw.ahk
 #Include %A_LineFile%\..\features\FrostbiteAlert\FrostbiteAlert.ahk
@@ -80,9 +81,13 @@ global RLTHotkeyFns := Map("MenuMacro", {label: "Menu Macro", fn: MMPress, def: 
     , "Suspend", {label: "Suspend Backwards Run + Gate Autofill", fn: RLTToggleSuspend, def: "F1"}
     , "KillAdd", {label: "Kill Counter: add a kill", fn: KCAdd, def: "F6"}
     , "KillDied", {label: "Kill Counter: I died", fn: KCDied, def: ""}
-    , "ACToggle", {label: "Autoclicker: on / off", fn: ACToggle, def: ""})
+    , "ACToggle", {label: "Autoclicker: on / off", fn: ACToggle, def: ""}
+    , "MacroRecord", {label: "Create Macro: record / stop", fn: CMRecordKey, def: "F7"}
+    , "MacroMark", {label: "Create Macro: wait for this", fn: "", def: "Insert"}        ; (fn "": the recorder and the player read
+    , "MacroStop", {label: "Stop a playing macro", fn: "", def: "F8"})                  ;   these two themselves)
 for name, h in RLTHotkeyFns
     RLTBindHotkey(name, h.fn, h.def)
+SetTimer CMInit, -600                ; the macro panel and the macros' own hotkeys
 global RLTCapturing := ""                                  ; hotkey row waiting for a key press
 ; Settings > Options rows: on/off settings that belong to a feature
 global RLTOptions := Map("GAAutoEnter", {label: "Press Enter after filling", get: GAGetAutoEnter, set: GASetAutoEnter}
@@ -241,6 +246,23 @@ RLTPreview(dir) {
     global EXDemo := [A_ScriptDir "\tests\test_external.ahk", A_ScriptFullPath "|PvP", "C:\Gone\Old Macro.ahk|PvP", "macros\Farm.ahk"]
     RLTPreviewFile := dir "\menu-EXTERNAL-demo.png", RLTTab := "EXTERNAL"
     RLTRenderMenu()
+    global CMEdit, CMPTop
+    EXDemo := []
+    loop 12
+        EXDemo.Push("macros\" StrSplit("Bank Run|Alt to AFK Spot|Loot Circle|Shinobi", "|")[Mod(A_Index, 4) + 1] " " A_Index ".ahk")
+    EXDemo[2] := A_ScriptFullPath, CMPTop := 1, RLTPreviewFile := dir "\macro-panel.png"
+    CMPRender()
+    CMEdit := {stored: "macros\Alt to AFK Spot.ahk", len: 83000, n: 1240, pics: 1, shot: true, set: Map("camera", "locked", "clicks", 1, "wasd", 1
+        , "ping", 100, "repeat", 1, "align", 1, "note", "Stand on the crate and face the gate.", "size", "1920x1080")}
+    RLTPreviewFile := dir "\macro-settings.png"
+    CMERender()
+    CMAl.path := "macros\Alt to AFK Spot.ahk", CMAl.note := "Stand on the crate, face the gate, zoom all the way out, then start.", CMAl.size := "1280x720"
+    RLTPreviewFile := dir "\macro-align.png"
+    CMAlignDraw()
+    RLTPreviewFile := dir "\macro-tab.png"
+    CMTabDraw(false)
+    CMRec.at := A_TickCount - 75000, CMRec.marks := 2, RLTPreviewFile := dir "\macro-sign.png"
+    CMSignDraw()
     EXDemo := ""
     global BOLayers, BOLayersReal := BOLayers
     BOLayers := [BONewTicks(), {kind: "image", file: A_ScriptDir "\features\ManaOverlay\overlays\default.png", div: 0
@@ -698,7 +720,7 @@ RLTResetPositions() {
 
 ; the tray item activates the menu, so it stays visible even if Roblox isn't open
 ; ------------------------------ panels: kept open while tabbed out; Esc closes the active one -----------
-RLTPanels() => [RLTMenu, MOPanel, BOPanel, BOTkPanel, HEWin, SWPicker, OBEd, OBPx, TRPanel, KCPanel, ECWin, ACPanel, IHPanel, GRWin, SDWin, HLWin, HPWin]
+RLTPanels() => [RLTMenu, MOPanel, BOPanel, BOTkPanel, HEWin, SWPicker, OBEd, OBPx, TRPanel, KCPanel, ECWin, ACPanel, IHPanel, GRWin, SDWin, HLWin, HPWin, CMPanel, CMTab, CMEWin]
 
 ; the visible panels (plus the ask box / dropdown when withAsk), front one first (test run 12: a panel still
 ; opened under another sometimes; coming back from a tab-out re-showed them in list order)
@@ -755,7 +777,8 @@ RLTPosNames() {
     if !IsObject(m) {
         m := Map()
         for p in [[MOPanel, "ManaCustomize"], [BOPanel, "GeneralOverlay"], [SWPicker, "Picker"], [TRPanel, "Training"]
-                , [KCPanel, "KillCounter"], [OBEd, "Builder"], [OBPx, "PixelEditor"], [IHPanel, "InvHighlight"], [GRWin, "Gradient"], [SDWin, "ScreenDraw"], [HEWin, "HotbarEditor"], [HLWin, "Tutorial"], [HPWin, "Help"]]
+                , [KCPanel, "KillCounter"], [OBEd, "Builder"], [OBPx, "PixelEditor"], [IHPanel, "InvHighlight"], [GRWin, "Gradient"], [SDWin, "ScreenDraw"], [HEWin, "HotbarEditor"], [HLWin, "Tutorial"], [HPWin, "Help"]
+                , [CMPanel, "MacroPanel"], [CMEWin, "MacroSettings"]]
             if IsObject(p[1])
                 m[p[1].Hwnd] := p[2]
     }

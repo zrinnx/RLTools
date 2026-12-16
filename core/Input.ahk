@@ -45,14 +45,14 @@ RLTSetTyping(on) {
 ; (re)binds a named hotkey to fn; the key comes from [Hotkeys] name. "" = not set.
 ; It only fires while Roblox is active and the user isn't typing, so a letter key still types in chat.
 RLTBindHotkey(name, fn, def := "") {
-    if RLTBound.Has(name) && RLTBound[name].key != "" {
+    if RLTBound.Has(name) && RLTBound[name].key != "" && RLTBound[name].fn != "" {
         HotIf RLTHIAct
         try Hotkey RLTBound[name].key, "Off"
         HotIf
     }
     key := IniRead(RLTINI, "Hotkeys", name, def)
     RLTBound[name] := {key: key, fn: fn}
-    if key = ""
+    if key = "" || fn = ""                           ; (fn "": another program of ours reads that key itself)
         return
     HotIf RLTHIAct
     try Hotkey key, (*) => fn.Call(), "On"

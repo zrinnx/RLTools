@@ -51,7 +51,7 @@ BRSync() {
         }
         return
     }
-    st := !BREnabled || RLTSuspended || RLTTyping || RLTPickPrompt != "" ? 1 : 0
+    st := !BREnabled || RLTSuspended || RLTTyping || RLTPickPrompt != "" || CMBusy() ? 1 : 0     ; (a macro recorded or played: still)
     if st != BRSent
         BRSent := st, DllCall("PostMessage", "ptr", BRHwnd, "uint", 0x8012, "ptr", st, "ptr", 0)
 }
