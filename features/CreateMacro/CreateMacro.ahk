@@ -16,7 +16,7 @@
 global CMDir := RegExReplace(A_LineFile, "\\[^\\]+$")
 global CMRec := {on: false, pid: 0, hwnd: 0, at: 0, shot: "", size: "", redo: "", marks: 0, saving: false, file: A_Temp "\rlt-macro-recording.txt"}
 global CMPid := 0                                    ; the recorded macro that's playing (RLTools started it)
-global CMAl := {on: false, path: "", note: "", size: "", bmp: 0, view: "GHOST", armed: false}       ; lining up
+global CMAl := {on: false, path: "", note: "", size: "", bmp: 0, view: "GHOST", armed: false, mana: "", now: "", at: 0}       ; lining up
 global CMKeysOn := []                                ; the hotkeys bound now
 global CMIsCache := Map()
 global CMKeyLine := "OnMessage(0x8090, (*) => SetTimer(YourFunction, -1))   `; RLTools' hotkey for this macro runs YourFunction()`r`n"
@@ -319,6 +319,8 @@ CMRecKeep() {
         return EXTip("The macro couldn't be saved: " e.Message)
     CMOpenEdit(stored)
     CMRefresh()
+    if RegExMatch(parts[1], "^\S+ lock 0\n") && InStr(parts[1], " look ")
+        EXTip("Tip: turn shift lock ON before you record. Then RLTools lines up the camera by itself each time.")
 }
 
 ; the game's picture as base64 JPEG, "" if it can't be had. From the Roblox window itself: none of our overlays in it
@@ -375,7 +377,7 @@ CMShotBitmap(b64) {
 ; ------------------------------ lining up --------------------------------------
 CMAlign(path, m) {
     CMAl.on := true, CMAl.path := path, CMAl.note := m.set["note"], CMAl.size := m.set["size"], CMAl.armed := false
-    CMAl.bmp := CMShotBitmap(m.shot)
+    CMAl.bmp := CMShotBitmap(m.shot), CMAl.mana := CMManaShot(CMAl.bmp), CMAl.now := "", CMAl.at := 0
     try WinActivate "ahk_group Roblox"
     CMAlignDraw()
 }
@@ -385,7 +387,39 @@ CMAlignWatch() {                                     ; the stop key cancels, and
     if !stop
         CMAl.armed := true
     if stop && CMAl.armed || !RLTShownNow
-        CMAlignEnd()
+        return CMAlignEnd()
+    if CMAl.mana != "" && A_TickCount - CMAl.at > 500 {          ; the mana: a route that charges and climbs needs as much as then
+        CMAl.at := A_TickCount, now := CMManaNow()
+        if now != CMAl.now
+            CMAl.now := now, CMAlignDraw()
+    }
+}
+; how full the mana bar is in the start picture / the game, in steps of 5 %; "" = no bar seen
+CMManaNow() {
+    c := KCClient(), b := RLTManaBarRule(c.h), gr := RLTGrabWindow("ahk_group Roblox", c.x + b.x + b.w // 2, c.y + b.y, 1, b.h)
+    return CMManaOf(b.h, (y) => RLTGrabPix(gr, 0, y))
+}
+CMManaShot(bmp) {
+    w := h := 0
+    DllCall("gdiplus\GdipGetImageWidth", "ptr", bmp, "uint*", &w), DllCall("gdiplus\GdipGetImageHeight", "ptr", bmp, "uint*", &h)
+    if !h || CMAl.size != w "x" h                    ; (a picture made smaller: its bar isn't where the rule says)
+        return ""
+    b := RLTManaBarRule(h)
+    Pix(y) {
+        c := 0
+        DllCall("gdiplus\GdipBitmapGetPixel", "ptr", bmp, "int", b.x + b.w // 2, "int", b.y + y, "uint*", &c)
+        return c & 0xFFFFFF
+    }
+    return CMManaOf(b.h, Pix)
+}
+CMManaOf(h, pix) {
+    n := h - 24, lo := black := 0
+    loop n                                           ; from the top: the empty part, then the fill
+        if (c := pix.Call(11 + A_Index), Abs((c >> 16 & 255) - 0x57) + Abs((c >> 8 & 255) - 0x44) + Abs((c & 255) - 0x4D) < 36)
+            lo++
+        else
+            black += !c
+    return black > n // 2 ? "" : Round(20 * (1 - lo / n)) * 5
 }
 CMAlignGo() {
     path := CMAl.path

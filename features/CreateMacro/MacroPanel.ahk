@@ -1,8 +1,8 @@
 ; ============================================================================
 ;  MacroPanel - Create Macro's windows (included by CreateMacro.ahk).
-;    CMPanel   the MACRO PANEL: one piece with its tab, on the left or right edge of the screen (user, 2026-12-15). The tab is
-;              always there: click it and the panel slides out or in; drag the tab or the panel's top to move it (it goes to
-;              the nearer side). Rows: every EXTERNAL macro and group; drag a row or use its arrows, pin it, edit, run.
+;    CMPanel   the MACRO PANEL: one piece with its tab, on any edge of the screen (user, 2026-12-15). The tab always stays on
+;              the edge: click it and the panel slides out from under it or back; drag the tab or the panel's top to move it
+;              (it goes to the nearest edge). Rows: every EXTERNAL macro and group; drag a row or use its arrows, pin it, edit, run.
 ;              What's in the list and how it moves: PanelLogic.ahk.
 ;    CMEWin    a recorded macro's settings
 ;    CMAWin    LINE UP: the instructions and START; CMGhost = the start picture over the game
@@ -10,11 +10,13 @@
 ; ============================================================================
 
 global CMPW := 276, CMPTabW := 26, CMPTabH := 108, CMPOver := 3, CMPRow := 30, CMPMax := 10, CMPZones := Map(), CMPHz := "", CMPTop := 0, CMPSeen := ""
-; at: the tab's place (x only says which screen), left: on the left edge, s: how far it's out (0 - 1), open: where that's going
-global CMP := {on: false, open: true, left: false, x: 0, y: 0, s: 1.0, from: 1.0, t: 0, h: 0, ty: 0, rows: [], drag: ""}
+; x, y: the tab's place, side: the edge it's on (L R T B), s: how far the panel is out (0 - 1), open: where that's going;
+; w, p, q: the window, and the panel and the tab in it (CMPFit)
+global CMP := {on: false, open: true, side: "R", x: 0, y: 0, s: 1.0, from: 1.0, t: 0, h: 0, w: {x: 0, y: 0, w: 0, h: 0}, p: [0, 0], q: [0, 0, 0, 0], rows: [], drag: ""}
 global CMPanel := Gui("+AlwaysOnTop -Caption +ToolWindow -DPIScale +E0x08000000", "Macro panel")       ; never takes the focus from Roblox
 CMPanel.BackColor := "2A1F14", CMPanel.MarginX := 0, CMPanel.MarginY := 0
-global CMPPic := CMPanel.AddPicture("x0 y0 w" (CMPW + CMPTabW - CMPOver) " h" (56 + CMPMax * CMPRow) " +0xE")
+global CMPTabPic := CMPanel.AddPicture("x0 y0 w" CMPTabW " h" CMPTabH " +0xE +0x4000000")       ; (clip siblings: the tab over the panel)
+global CMPPic := CMPanel.AddPicture("x0 y0 w" CMPW " h" (56 + CMPMax * CMPRow) " +0xE +0x4000000")
 global CMEW := 400, CMEH := 566, CMEZones := Map(), CMEHz := ""
 global CMEdit := {stored: "", set: Map(), len: 0, n: 0, pics: 0, shot: false}
 global CMEWin := Gui("+AlwaysOnTop -Caption +ToolWindow -DPIScale +E0x02000000", "Macro settings")
@@ -29,7 +31,7 @@ global CMGhost := RLTOverlayNew(), CMSign := RLTOverlayNew()
 OnMessage(0x201, RLTP(CMClick))
 OnMessage(0x203, RLTP(CMClick))                      ; (a fast second click)
 OnMessage(0x20A, RLTP(CMWheel))
-OnMessage(0x14, (wParam, lParam, msg, hwnd) => hwnd = CMPanel.Hwnd || hwnd = CMPPic.Hwnd ? 1 : "")      ; the picture covers it all
+OnMessage(0x14, (wParam, lParam, msg, hwnd) => hwnd = CMPanel.Hwnd || hwnd = CMPPic.Hwnd || hwnd = CMPTabPic.Hwnd ? 1 : "")      ; the picture covers it all
 
 global CMIcoPencil := [".......K.", "......KWK", ".....KWWK", "....KWWK.", "...KWWK..", "..KWWK...", ".KPWK....", ".KPK.....", ".KK......"]
 global CMIcoPlay := ["G......", "GGG....", "GGGGG..", "GGGGGGG", "GGGGG..", "GGG....", "G......"]
@@ -46,7 +48,8 @@ CMWinWatch() {
     global CMPHz, CMEHz
     static n := 0
     if DllCall("IsWindowVisible", "ptr", CMPanel.Hwnd) && !IsObject(CMP.drag) {
-        if (z := CMZoneAt(CMPanel, CMPZones)) != CMPHz
+        MouseGetPos &mx, &my, &over
+        if (z := over = CMPanel.Hwnd ? CMPAt(mx, my) : "") != CMPHz
             CMPHz := z, CMPRender()
         if !Mod(++n, 10) && CMPState() != CMPSeen
             CMPRender()
@@ -59,7 +62,7 @@ CMZoneAt(win, zones) {
     if h != win.Hwnd
         return ""
     WinGetPos &px, &py, , , win
-    return CMZoneIn(zones, mx - px + (win = CMPanel ? CMPHidden() : 0), my - py)
+    return CMZoneIn(zones, mx - px, my - py)
 }
 CMZoneIn(zones, x, y) {                              ; (in the order of their names: "zrow:" comes after the buttons on it)
     for k, r in zones
@@ -115,18 +118,20 @@ CMPState() {
 }
 
 ; ------------------------------ the macro panel: where it is -------------------
-CMPVis() => CMPW - CMPOver                           ; how much wider the window is with the panel out
-CMPHidden() => CMP.left ? Round(CMPVis() * (1 - CMP.s)) : 0      ; the part of the picture left of the window
+CMPVert() => CMP.side = "L" || CMP.side = "R"
 CMPanelShow(open := "") {
     if !CMP.on {
-        CMP.on := true, c := KCClient(), CMP.x := c.x + c.w - 12, CMP.y := c.y + c.h // 3
-        if RegExMatch(IniRead(RLTINI, "MacroPanel", "TabAt", ""), "^(-?\d+),(-?\d+)$", &m)
-            CMP.x := Integer(m[1]), CMP.y := Integer(m[2])
+        CMP.on := true, c := KCClient(), CMP.x := c.x + c.w - CMPTabW, CMP.y := c.y + c.h // 3, CMP.side := "R"
+        if RegExMatch(IniRead(RLTINI, "MacroPanel", "TabAt", ""), "^(-?\d+),(-?\d+)(?:,([LRTB]))?$", &m) {
+            CMP.x := Integer(m[1]), CMP.y := Integer(m[2]), CMP.side := m[3]
+            if m[3] = ""                             ; (from 0.2.41: only left and right)
+                MonitorGet(MonitorUnder(CMP.x, CMP.y), &l, , &r), CMP.side := CMP.x < (l + r) // 2 ? "L" : "R"
+        }
         CMP.open := IniRead(RLTINI, "MacroPanel", "Tab", 0) != 1
     }
     if open != ""
         CMP.open := open
-    CMP.s := CMP.open ? 1.0 : 0.0
+    SetTimer(CMPSlideStep, 0), CMP.s := CMP.open ? 1.0 : 0.0
     CMPRender(true)
     CMPanel.GetPos(&x, &y, &w, &h)
     CMPanel.Show("NA x" x " y" y " w" w " h" h)      ; (the first Show without a place would centre it)
@@ -135,6 +140,7 @@ CMPanelShow(open := "") {
 CMPSlide() {                                         ; the tab was clicked: out, or back in
     CMP.open := !CMP.open, CMP.from := CMP.s, CMP.t := A_TickCount
     IniWrite CMP.open ? 0 : 1, RLTINI, "MacroPanel", "Tab"
+    CMP.s := Max(CMP.s, 0.001)                       ; (the tab joins the panel as soon as it's on its way)
     CMPRender()
     SetTimer CMPSlideStep, 10
     CMPSlideStep()
@@ -142,52 +148,82 @@ CMPSlide() {                                         ; the tab was clicked: out,
 CMPSlideStep() {
     f := Min(1, (A_TickCount - CMP.t) / 170), f := 1 - (1 - f) ** 3       ; quick, then gently
     CMP.s := CMP.from + ((CMP.open ? 1 : 0) - CMP.from) * f
-    if f >= 1
+    if f >= 1 {
         SetTimer(CMPSlideStep, 0), CMP.s := CMP.open ? 1.0 : 0.0
+        CMPRender()
+    }
     CMPPlace()
 }
-; the window for CMP.s: only the part that's out is on screen (never on the next monitor)
-CMPPlace() {
-    MonitorGet(MonitorUnder(CMP.x, CMP.y), &l, &t, &r, &b)
-    out := Round(CMPVis() * CMP.s), w := CMPTabW + out, off := CMPHidden()
-    x0 := CMP.left ? CMPVis() : 0                    ; the tab in the picture; the panel beside it
-    rgn := RLRgn(x0 - off, CMP.ty, CMPTabW, CMPTabH)
-    if out {
-        part := RLRgn((CMP.left ? 0 : CMPTabW - CMPOver) - off, 0, CMPW, CMP.h)
-        DllCall("CombineRgn", "ptr", rgn, "ptr", rgn, "ptr", part, "int", 2), DllCall("DeleteObject", "ptr", part)
+; the screen the tab is on; a game that fills most of it counts as the screen from top to bottom (not its title bar or the taskbar)
+CMPArea(x, y, &l, &t, &r, &b) {
+    MonitorGet(MonitorUnder(x, y), &l, &t, &r, &b)
+    c := KCClient()
+    if c.h > (b - t) * 0.6 && c.x + c.w // 2 > l && c.x + c.w // 2 < r && c.y + c.h // 2 > t && c.y + c.h // 2 < b
+        t := Max(t, c.y), b := Min(b, c.y + c.h)
+}
+; the panel's height, and the window (w): the tab stays where it is on its edge, the panel fits on the screen beside it.
+; p / q = where the panel and the tab are in the window when it's out
+CMPFit(n) {
+    CMPArea(CMP.x, CMP.y, &l, &t, &r, &b)
+    CMP.h := Max(CMPTabH + 16, 52 + Max(1, Min(CMPMax, n)) * CMPRow), lap := CMPTabW - CMPOver
+    if CMPVert() {
+        CMP.x := CMP.side = "L" ? l : r - CMPTabW, CMP.y := Max(t, Min(b - CMPTabH, CMP.y))
+        top := Max(t, Min(b - CMP.h, CMP.y - 8)), CMP.w := {x: CMP.side = "L" ? l : r - CMPW - lap, y: top, w: CMPW + lap, h: CMP.h}
+        CMP.p := [CMP.side = "L" ? lap : 0, 0], CMP.q := [CMP.side = "L" ? 0 : CMPW - CMPOver, CMP.y - top, CMPTabW, CMPTabH]
+    } else {
+        CMP.y := CMP.side = "T" ? t : b - CMPTabW, CMP.x := Max(l, Min(r - CMPTabH, CMP.x))
+        lft := Max(l, Min(r - CMPW, CMP.x - (CMPW - CMPTabH) // 2)), CMP.w := {x: lft, y: CMP.side = "T" ? t : b - CMP.h - lap, w: CMPW, h: CMP.h + lap}
+        CMP.p := [0, CMP.side = "T" ? lap : 0], CMP.q := [CMP.x - lft, CMP.side = "T" ? 0 : CMP.h - CMPOver, CMPTabH, CMPTabW]
     }
-    DllCall("SetWindowPos", "ptr", CMPPic.Hwnd, "ptr", 0, "int", -off, "int", 0, "int", 0, "int", 0, "uint", 0x15)
-    DllCall("SetWindowPos", "ptr", CMPanel.Hwnd, "ptr", 0, "int", CMP.left ? l : r - w, "int", CMP.y - CMP.ty, "int", w, "int", CMP.h, "uint", 0x14)
+}
+; the window for CMP.s: it stays where it is (never on the next monitor), and the panel slides out from under the tab inside it
+CMPPlace() {
+    w := CMP.w, p := CMP.p, q := CMP.q, off := (1 - CMP.s) * (CMPVert() ? CMPW : CMP.h), off := Round(CMP.side = "L" || CMP.side = "T" ? -off : off)
+    x := p[1] + (CMPVert() ? off : 0), y := p[2] + (CMPVert() ? 0 : off)
+    rgn := RLRgn(q[1], q[2], q[3], q[4])
+    if CMP.s > 0 {
+        part := RLRgn(x, y, CMPW, CMP.h), box := DllCall("CreateRectRgn", "int", p[1], "int", p[2], "int", p[1] + CMPW, "int", p[2] + CMP.h, "ptr")
+        DllCall("CombineRgn", "ptr", part, "ptr", part, "ptr", box, "int", 1), DllCall("CombineRgn", "ptr", rgn, "ptr", rgn, "ptr", part, "int", 2)
+        DllCall("DeleteObject", "ptr", part), DllCall("DeleteObject", "ptr", box)
+    }
+    DllCall("SetWindowPos", "ptr", CMPTabPic.Hwnd, "ptr", 0, "int", q[1], "int", q[2], "int", 0, "int", 0, "uint", 0x11)     ; (on top of the panel)
+    DllCall("SetWindowPos", "ptr", CMPPic.Hwnd, "ptr", 0, "int", x, "int", y, "int", 0, "int", 0, "uint", 0x15)
+    DllCall("SetWindowPos", "ptr", CMPanel.Hwnd, "ptr", 0, "int", w.x, "int", w.y, "int", w.w, "int", w.h, "uint", 0x14)
     DllCall("SetWindowRgn", "ptr", CMPanel.Hwnd, "ptr", rgn, "int", 1)
 }
-; the panel's height, and the tab's place along it: the tab stays where it is, the panel fits on the screen round it
-CMPFit(n) {
-    MonitorGet(MonitorUnder(CMP.x, CMP.y), &l, &t, &r, &b)
-    CMP.left := CMP.x < (l + r) // 2
-    CMP.h := Max(CMPTabH + 16, 52 + Max(1, Min(CMPMax, n)) * CMPRow)
-    CMP.y := Max(t, Min(b - CMPTabH, CMP.y))
-    top := Max(t, Min(b - CMP.h, CMP.y - 8)), CMP.ty := CMP.y - top
+; what's at that place on the screen
+CMPAt(mx, my) {
+    x := mx - CMP.w.x, y := my - CMP.w.y, q := CMP.q
+    if x >= q[1] && x < q[1] + q[3] && y >= q[2] && y < q[2] + q[4]
+        return "tab"
+    return CMP.s < 1 ? "" : CMZoneIn(CMPZones, x - CMP.p[1], y - CMP.p[2])
 }
 
-; hold the tab or the panel's top: moved = it goes along (and to the nearer side), else tab = a click on it
+; hold the tab or the panel's top: moved = it goes along, to the nearest edge of the screen; else tab = a click on it
 CMPGrab(tab) {
     CoordMode "Mouse", "Screen"
     MouseGetPos &sx, &sy
-    moved := false, dy := CMP.y - sy
+    moved := false, lx := sx, ly := sy, from := CMP.side, dx := sx - CMP.x, dy := sy - CMP.y
     while GetKeyState("LButton", "P") {
         MouseGetPos &mx, &my
-        if moved || Abs(mx - sx) > 4 || Abs(my - sy) > 4 {
-            if !moved || mx != lx || my != ly {
-                moved := true, lx := mx, ly := my
-                MonitorGet(MonitorUnder(mx, my), &l, &t, &r, &b)
-                CMP.x := mx < (l + r) // 2 ? l + 12 : r - 12, CMP.y := Max(t, Min(b - CMPTabH, my + dy))     ; (on this screen: the one it's placed on)
-                CMPRender(true)
-            }
+        if (moved || Abs(mx - sx) > 4 || Abs(my - sy) > 4) && (!moved || mx != lx || my != ly) {
+            moved := true, lx := mx, ly := my
+            CMPArea(mx, my, &l, &t, &r, &b)
+            best := ""                               ; (another edge has to be clearly nearer, so it doesn't jump to and fro in a corner)
+            for e in [["L", mx - l], ["R", r - mx], ["T", my - t], ["B", b - my]]
+                if best = "" || e[2] - (e[1] = CMP.side ? 40 : 0) < best[2]
+                    best := [e[1], e[2] - (e[1] = CMP.side ? 40 : 0)]
+            CMP.side := best[1], same := CMPVert() = (from = "L" || from = "R")
+            if CMPVert()
+                CMP.x := CMP.side = "L" ? l : r - CMPTabW, CMP.y := Max(t, Min(b - CMPTabH, my - (same ? dy : CMPTabH // 2)))
+            else
+                CMP.y := CMP.side = "T" ? t : b - CMPTabW, CMP.x := Max(l, Min(r - CMPTabH, mx - (same ? dx : CMPTabH // 2)))
+            CMPRender(true)
         }
         Sleep 10
     }
     if moved
-        IniWrite CMP.x "," CMP.y, RLTINI, "MacroPanel", "TabAt"
+        IniWrite CMP.x "," CMP.y "," CMP.side, RLTINI, "MacroPanel", "TabAt"
     else if tab
         CMPSlide()
 }
@@ -204,23 +240,13 @@ CMPRender(place := false) {
     runs := Map()
     for i, e in list
         path := EXPathOf(e), runs[i] := {path: path, there: FileExist(path) != "", on: FileExist(path) != "" && EXRunning(path, titles)}
-    h := CMP.h, px := CMP.left ? 0 : CMPTabW - CMPOver, tx := CMP.left ? CMPVis() : 0, ty := CMP.ty
-    bmp := RLTCanvas(CMPVis() + CMPTabW, h, &g, 0)
-    ; the tab and the panel, one shape: both frames, then the line between them taken away
-    RLFrame(g, tx, ty, CMPTabW, CMPTabH, false), RLFrame(g, px, 0, CMPW, h, false)
-    RLChamfer(g, CMP.left ? tx - 1 : tx + CMPTabW - 4, ty + 3, 6, CMPTabH - 6, 0, RL.panel)
-    if CMPHz = "tab"
-        RLChamfer(g, tx + (CMP.left ? 1 : 4), ty + 5, CMPTabW - 5, CMPTabH - 10, 2, 0xFF46341F)
-    CMPZones["tab"] := [tx, ty, CMPTabW, CMPTabH]
     busy := 0
     for i, r in runs
         busy += r.on
-    dot := CMRec.on ? "R" : busy ? "G" : "K"         ; red: recording, green: one is on
-    RLPixelArt(g, [".KK.", "KKKK", "KKKK", ".KK."], tx + 9, ty + 9, 2, Map("K", dot = "R" ? 0xFFE04030 : dot = "G" ? 0xFF7CC25A : 0xFF5A452E))
-    for i, c in StrSplit("MACROS")
-        RLText(g, c, tx, ty + 18 + (i - 1) * 12, CMPTabW, 14, 11, CMPHz = "tab" ? 0xFFFFFFFF : RL.gold)
-    right := CMP.left = (CMP.open != 0)              ; which way it goes when clicked
-    RLPixelArt(g, right ? ["..K", ".KK", "KKK", ".KK", "..K"] : ["K..", "KK.", "KKK", "KK.", "K.."], tx + 10, ty + 93, 2, Map("K", RL.copper))
+    tb := CMPTabDraw(CMRec.on ? 0xFFE04030 : busy ? 0xFF7CC25A : 0xFF5A452E)      ; its dot: red = recording, green = one is on
+    h := CMP.h, px := 0
+    bmp := RLTCanvas(CMPW, h, &g, 0)
+    RLFrame(g, px, 0, CMPW, h, false)
 
     Ico(z, art, x, y, w, ih, box := false) {         ; a button: only its icon, a box under the mouse
         CMPZones[z] := [x, y, w, ih]
@@ -325,15 +351,46 @@ CMPRender(place := false) {
             , RLChamfer(g, x0 + (into ? 14 : 0), yy, rw - (into ? 14 : 0), 3, 1, RL.gold)
         DrawRow(d.k, Max(44, Min(h - CMPRow, d.y)), false)
     }
+    if RLTPreviewFile != "" {                        ; --preview: both in one picture, as on the screen
+        all := RLTCanvas(CMP.w.w, CMP.w.h, &ag, 0)
+        if CMP.s > 0
+            DllCall("gdiplus\GdipDrawImageRectI", "ptr", ag, "ptr", bmp, "int", CMP.p[1], "int", CMP.p[2], "int", CMPW, "int", h)
+        DllCall("gdiplus\GdipDrawImageRectI", "ptr", ag, "ptr", tb, "int", CMP.q[1], "int", CMP.q[2], "int", CMP.q[3], "int", CMP.q[4])
+        DllCall("gdiplus\GdipDeleteGraphics", "ptr", g), DllCall("gdiplus\GdipDisposeImage", "ptr", bmp), DllCall("gdiplus\GdipDisposeImage", "ptr", tb)
+        return RLTShow(all, ag, CMPPic)
+    }
     RLTShow(bmp, g, CMPPic)
-    spot := CMP.h "|" CMP.ty "|" CMP.left "|" CMP.y
-    if RLTPreviewFile = "" && (place || was != spot)
+    RLPicSet(CMPTabPic, tb, RL.panel), DllCall("gdiplus\GdipDisposeImage", "ptr", tb)
+    spot := CMP.w.x "|" CMP.w.y "|" CMP.h "|" CMP.q[1] "|" CMP.q[2] "|" CMP.side
+    if place || was != spot
         was := spot, CMPPlace()
+}
+; the tab's picture. With the panel out it has no line on the panel's side: one piece
+CMPTabDraw(dot) {
+    w := CMP.q[3], h := CMP.q[4], s := CMP.side, out := CMP.s > 0, more := out ? 8 : 0, hot := CMPHz = "tab"
+    bmp := RLTCanvas(w, h, &g, 0)
+    RLFrame(g, s = "R" ? -more : 0, s = "B" ? -more : 0, w + (CMPVert() ? more : 0), h + (CMPVert() ? 0 : more), false)
+    if hot
+        RLChamfer(g, 5, 5, w - 10, h - 10, 2, 0xFF46341F)
+    if CMPVert() {
+        RLPixelArt(g, [".KK.", "KKKK", "KKKK", ".KK."], 9, 9, 2, Map("K", dot))
+        for i, c in StrSplit("MACROS")
+            RLText(g, c, 0, 18 + (i - 1) * 12, w, 14, 11, hot ? 0xFFFFFFFF : RL.gold)
+        toR := (s = "L") = !CMP.open                 ; which way it goes when clicked
+        RLPixelArt(g, toR ? ["K..", "KK.", "KKK", "KK.", "K.."] : ["..K", ".KK", "KKK", ".KK", "..K"], 10, 93, 2, Map("K", RL.copper))
+    } else {
+        RLPixelArt(g, [".KK.", "KKKK", "KKKK", ".KK."], 10, 9, 2, Map("K", dot))
+        RLText(g, "MACROS", 20, 0, h * 2 + 14, h, 11, hot ? 0xFFFFFFFF : RL.gold)
+        dn := (s = "T") = !CMP.open
+        RLPixelArt(g, dn ? ["KKKKK", ".KKK.", "..K.."] : ["..K..", ".KKK.", "KKKKK"], 89, 10, 2, Map("K", RL.copper))
+    }
+    DllCall("gdiplus\GdipDeleteGraphics", "ptr", g)
+    return bmp
 }
 
 CMWheel(wParam, lParam, msg, hwnd) {
     global CMPTop
-    if hwnd != CMPanel.Hwnd && hwnd != CMPPic.Hwnd
+    if hwnd != CMPanel.Hwnd && hwnd != CMPPic.Hwnd && hwnd != CMPTabPic.Hwnd
         return
     CMPTop += (wParam << 32 >> 48) > 0 ? -1 : 1
     SetTimer RLTP(CMPRender), -1
@@ -344,7 +401,7 @@ CMBarSlide() {                                       ; (on a timer, so it never 
     n := CMP.rows.Length - CMPMax, th := CMPMax * CMPRow - 3
     while GetKeyState("LButton", "P") && n > 0 {
         MouseGetPos , &my
-        WinGetPos , &py, , , CMPanel
+        py := CMP.w.y + CMP.p[2]
         to := Round(Max(0, Min(1, (my - py - 57) / Max(1, th - 20))) * n)
         if to != CMPTop
             CMPTop := to, CMPRender()
@@ -365,7 +422,7 @@ CMRowDrag(k) {
             Sleep 10
             continue
         }
-        WinGetPos , &py, , , CMPanel
+        py := CMP.w.y + CMP.p[2]
         y := my - py - 47, shown := Min(CMPMax, CMP.rows.Length), scroll := 0
         if (y < 0 || y > shown * CMPRow) && A_TickCount - at > 110       ; past the top or bottom: the list goes along
             at := A_TickCount, was := CMPTop, CMPTop := Max(0, Min(CMP.rows.Length - CMPMax, CMPTop + (y < 0 ? -1 : 1))), scroll := CMPTop != was
@@ -391,8 +448,9 @@ CMRowDrag(k) {
 
 CMClick(wParam, lParam, msg, hwnd) {
     x := lParam << 48 >> 48, y := lParam << 32 >> 48
-    if hwnd = CMPanel.Hwnd || hwnd = CMPPic.Hwnd {
-        z := CMZoneIn(CMPZones, hwnd = CMPPic.Hwnd ? x : x + CMPHidden(), y)
+    if hwnd = CMPanel.Hwnd || hwnd = CMPPic.Hwnd || hwnd = CMPTabPic.Hwnd {
+        MouseGetPos &mx, &my
+        z := CMPAt(mx, my)
         if z != "" && (msg = 0x201 || !(z ~= "^(tab|zrow|zhead)"))
             SetTimer CMPZone.Bind(z), -1
         return 0
@@ -576,18 +634,20 @@ CMAlignDraw() {
     lines := RLTWrap(mg, [CMAl.note != "" ? CMAl.note : "Stand and look exactly like the picture, then start."], CMAW - 46, 13)
     DllCall("gdiplus\GdipDeleteGraphics", "ptr", mg), DllCall("gdiplus\GdipDisposeImage", "ptr", tmp)
     other := CMAl.size != "" && CMAl.size != c.w "x" c.h
-    h := 90 + lines.Length * 18 + (other ? 34 : 0)
+    warn := other ? ["Recorded with the game at " CMAl.size ", it's " c.w "x" c.h " now:", "clicks on the screen can be off."] : []
+    low := CMAl.mana != "" && CMAl.now != "" && Abs(CMAl.mana - CMAl.now) > 10
+    if CMAl.mana != "" && CMAl.now != ""
+        warn.Push("MANA: " CMAl.mana " % in the picture, " CMAl.now " % now." (low ? " Make it the same." : ""))
+    h := 90 + lines.Length * 18 + (warn.Length ? warn.Length * 16 + 2 : 0)
     bmp := RLTCanvas(CMAW, h, &g)
     RLFrame(g, 0, 0, CMAW, h, false)
     RLTextFit(g, "LINE UP: " StrUpper(EXName(CMAl.path)), 20, 10, CMAW - 40, 24, 15, RL.gold, 0, 10)
     y := 38
     for line in lines
         RLText(g, line, 20, y, CMAW - 40, 18, 13, 0xFFF1E6CF, 0), y += 18
-    if other {
-        for line in ["Recorded with the game at " CMAl.size ", it's " c.w "x" c.h " now:", "clicks on the screen can be off."]
-            RLText(g, line, 20, y + 2, CMAW - 40, 16, 11, 0xFFE8846A, 0), y += 16
-        y += 2
-    }
+    for i, line in warn
+        RLText(g, line, 20, y + 2, CMAW - 40, 16, 11, i = warn.Length && CMAl.now != "" && !low ? 0xFF7CC25A : 0xFFE8846A, 0), y += 16
+    y += warn.Length ? 2 : 0
     key := RLTHotkeyName("MacroRecord")
     for b in [["go", "START" (key = "" ? "" : " (" StrUpper(key) ")"), 20, 126, "selected"], ["view", "PICTURE: " CMAl.view, 152, 124, "normal"], ["no", "CANCEL", 282, 78, "normal"]] {
         CMAZones[b[1]] := [b[3], y + 8, b[4], 30]

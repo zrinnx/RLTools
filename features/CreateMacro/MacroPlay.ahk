@@ -6,7 +6,9 @@
 ;      Roblox stops it. However it ends, every key and button it holds is let go.
 ;    * While the game holds the cursor (MLPinned) it's never sent to a place, only turned: a place there turned the camera by
 ;      hundreds of pixels on every click (0.2.40; user, 2026-12-15).
-;    * camera=locked: your own mouse can't move the camera while it plays.
+;    * camera=locked: your own mouse can't move the camera while it plays: bumps that still reach the game are taken back (MPInput).
+;    * A macro that starts in shift lock first turns the camera onto its start picture by itself (MPAlign, AlignLogic.ahk):
+;      lined up by eye it's a degree or two off, and a long walk ends studs away.
 ;  Tests: "--test <ms lead> <done file>" plays without Roblox.
 ; ============================================================================
 #NoTrayIcon
@@ -19,6 +21,7 @@ InstallKeybdHook                                     ; so your own keys can be t
 GroupAdd "Roblox", "ahk_exe RobloxPlayerBeta.exe"
 GroupAdd "Roblox", "ahk_exe Windows10Universal.exe"
 #Include %A_LineFile%\..\MacroLogic.ahk
+#Include %A_LineFile%\..\AlignLogic.ahk
 #Include %A_LineFile%\..\..\..\core\Screen.ahk
 #Include %A_LineFile%\..\..\..\core\Overlay.ahk
 
@@ -26,6 +29,7 @@ global MPLoaded := true
 global MPHeld := Map(), MPStop := "", MPOff := 0.0, MPTimer := 0, MPFreq := 0
 global MPTest := A_Args.Length && A_Args[1] = "--test"
 global MPStopKey := "F8", MPOwn := Map(), MPNextLook := 0, MPSet := Map(), MPPics := Map(), MPScale := {x: 1, y: 1}, MPWin := {x: 0, y: 0, w: 0, h: 0}, MPRest := [0.0, 0.0]
+global MPShot := "", MPBumps := false, MPIni := A_LineFile "\..\..\..\settings.ini"
 DllCall("QueryPerformanceFrequency", "int64*", &MPFreq)
 MPTimer := DllCall("CreateWaitableTimerExW", "ptr", 0, "ptr", 0, "uint", 2, "uint", 0x1F0003, "ptr")     ; HIGH_RESOLUTION (Windows 10 1803+)
 OnExit((*) => (MPRelease(), 0))
@@ -39,14 +43,15 @@ MPNow() {
 }
 
 MPRun() {
-    global MPSet, MPPics, MPStopKey, MPOff
+    global MPSet, MPPics, MPStopKey, MPOff, MPShot
     m := MLParse(FileRead(A_ScriptFullPath, "UTF-8"))
     if !IsObject(m) || !m.events.Length
         return MPEnd("There's nothing recorded in this macro.")
     MPSet := m.set
     for k, p in m.pics
         MPPics[k] := {x: p.x, y: p.y, px: MLUnpack(MLUnB64(p.b64), p.w, p.h)}
-    MPStopKey := IniRead(A_LineFile "\..\..\..\settings.ini", "Hotkeys", "MacroStop", "F8")
+    MPShot := m.set["align"] && m.set["camera"] != "off" ? m.shot : ""
+    MPStopKey := IniRead(MPIni, "Hotkeys", "MacroStop", "F8")
     plan := MLPlan(m.events, MPSet)
     if !plan.Length
         return MPEnd("Nothing is left to play with these settings.")
@@ -60,7 +65,7 @@ MPRun() {
             Sleep 200
         }
         if MPSet["camera"] = "locked"
-            BlockInput "MouseMove"
+            BlockInput("MouseMove"), MPWatchMouse()
     }
     for k in ["w", "a", "s", "d"]                    ; held already: only a fresh press stops it
         MPOwn[k] := GetKeyState(k, "P")
@@ -171,7 +176,10 @@ MPDo(e) {
             d := MLTurned(Integer(e.a), Integer(e.b), MPSet["turn"], MPRest)
             if d[1] || d[2]
                 DllCall("mouse_event", "uint", 1, "int", d[1], "int", d[2], "uint", 0, "uptr", 0)
-        case "lock": MPLock(e.a = 1)
+        case "lock":
+            MPLock(e.a = 1)
+            if e.a = 1 && MPStop = ""
+                MPAlign()
         case "wheel": DllCall("mouse_event", "uint", 0x800, "int", 0, "int", 0, "int", Integer(e.a), "uptr", 0)
         case "wait": MPWaitPic(e.a)
     }
@@ -198,6 +206,73 @@ MPLock(want) {
     if said
         ToolTip(), MPWait(MPNow() - MPOff + 500)     ; (you let go of the key first)
     MPOff += MPNow() - t0
+}
+; turns the camera until the game looks like the start picture: look, turn by what's missing, look again. How far one mouse step
+; turns (your sensitivity) is learnt on the way and kept for the next time
+MPAlign() {
+    global MPShot, MPOff
+    if MPTest || MPShot = "" || MPHeld.Count || !MLPinned()
+        return
+    t0 := MPNow(), shot := MPShot, MPShot := ""      ; (once, not on every repeat)
+    tok := 0, si := Buffer(24, 0), NumPut("uint", 1, si)
+    DllCall("LoadLibrary", "str", "gdiplus"), DllCall("gdiplus\GdiplusStartup", "ptr*", &tok, "ptr", si, "ptr", 0)
+    buf := MLUnB64(shot), bmp := 0
+    if !IsObject(buf) || !(stm := DllCall("shlwapi\SHCreateMemStream", "ptr", buf, "uint", buf.Size, "ptr"))
+        return
+    DllCall("gdiplus\GdipCreateBitmapFromStream", "ptr", stm, "ptr*", &bmp)
+    if !bmp
+        return ObjRelease(stm)
+    ToolTip "Lining up the camera…", A_ScreenWidth // 2 - 80, 60
+    ref := ALRef(ALPic(bmp)), DllCall("gdiplus\GdipDisposeImage", "ptr", bmp), ObjRelease(stm)
+    gain := IniRead(MPIni, "MacroPanel", "TurnGain", ""), gain := IsNumber(gain) && gain > 0.00005 && gain < 0.02 ? gain + 0 : 0.0012
+    was := "", sent := [0, 0], first := "", best := "", learnt := false
+    loop 12 {
+        gr := RLTGrabWindow("ahk_group Roblox", MPWin.x, MPWin.y, MPWin.w, MPWin.h), bmp := 0
+        DllCall("gdiplus\GdipCreateBitmapFromScan0", "int", gr.w, "int", gr.h, "int", gr.w * 4, "int", 0x22009, "ptr", gr.buf, "ptr*", &bmp)
+        off := ALFind(ref, ALPic(bmp)), DllCall("gdiplus\GdipDisposeImage", "ptr", bmp)
+        if !IsObject(off) || off.fit < 0.3           ; another place, or nothing to go by
+            break
+        if IsObject(was) && Abs(was.n) >= 4 && (g := (was.x - off.x) / was.n) > 0.00005 && g < 0.02
+            gain := learnt ? (gain + g) / 2 : g, learnt := true
+        size := Abs(off.x) + Abs(off.y)
+        if best = "" || size < best.size
+            best := {size: size, at: sent.Clone()}
+        st := ALStep(off, gain), st := [Max(-150, Min(150, st[1])), Max(-80, Min(80, st[2]))]
+        if !st[1] && !st[2] || Abs(sent[1] + st[1]) > 600 || Abs(sent[2] + st[2]) > 300
+            break
+        MPTurn(st[1], st[2]), sent[1] += st[1], sent[2] += st[2], was := {x: off.x, n: st[1]}
+        if !MPWait(MPNow() - MPOff + 90)             ; (the game draws the new view)
+            return ToolTip()
+    }
+    if best != "" && (sent[1] != best.at[1] || sent[2] != best.at[2])          ; back to where it looked most like it
+        MPTurn(best.at[1] - sent[1], best.at[2] - sent[2])
+    else if best = ""
+        MPTurn(-sent[1], -sent[2])
+    if learnt
+        IniWrite(Round(gain, 6), MPIni, "MacroPanel", "TurnGain")
+    ToolTip()
+    MPWait(MPNow() - MPOff + 120)
+    MPOff += MPNow() - t0
+}
+MPTurn(dx, dy) => dx || dy ? DllCall("mouse_event", "uint", 1, "int", dx, "int", dy, "uint", 0, "uptr", 0) : 0
+
+; your own mouse while the camera is locked: what still reaches programs as raw steps reaches the game too, so it's turned back
+MPWatchMouse() {
+    global MPBumps
+    if MPBumps
+        return
+    MPBumps := Gui(), OnMessage(0xFF, MPInput)
+    rid := Buffer(8 + A_PtrSize, 0), NumPut("ushort", 1, "ushort", 2, "uint", 0x100, "ptr", MPBumps.Hwnd, rid)
+    DllCall("RegisterRawInputDevices", "ptr", rid, "uint", 1, "uint", 8 + A_PtrSize)
+}
+MPInput(wParam, lParam, *) {
+    static raw := Buffer(128), hdr := 8 + 2 * A_PtrSize
+    size := 128
+    if DllCall("GetRawInputData", "ptr", lParam, "uint", 0x10000003, "ptr", raw, "uint*", &size, "uint", hdr, "uint") > 128 || NumGet(raw, 0, "uint") != 0
+        return
+    if !NumGet(raw, 8, "ptr") || NumGet(raw, hdr, "ushort") & 1 || !MLPinned()      ; (no device: sent by a program, like our own)
+        return
+    MPTurn(-NumGet(raw, hdr + 12, "int"), -NumGet(raw, hdr + 16, "int"))
 }
 MPMove(x, y) {
     if !MPTest && MLPinned()

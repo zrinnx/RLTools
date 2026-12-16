@@ -7,7 +7,7 @@ For a guided walk-through instead: click ? next to the RLTOOLS title, then TUTOR
   1. Getting started
   2. Teaching (F1 and drag a box)
   3. FEATURES: Menu Macro, Gate Autofill, Backwards Run, Cd indicators, Autoclicker,
-     Subclass Automation, Subclass Training, Kill Counter, Edict Checklist
+     Subclass Automation, Subclass Training, Kill Counter, Checklists
   4. GUI: Mana overlay, General Overlay, Inventory Highlighting
   5. SETTINGS: hotkeys and options
   6. EXTERNAL: your own macros
@@ -152,11 +152,22 @@ KILL COUNTER
   SHOW ON SCREEN  a small box over the game. Drag it anywhere. BOX LOOK: text or icons.
   Every global profile has its own counts.
 
-EDICT CHECKLIST
+CHECKLISTS (EDICTS, CLASSES, YOUR OWN)
   Checklists for the Seer, Healer and Blademaster edicts. OPEN, create one, give it a title. Click a row to cross
   it off. Some rows have a tally with + and - (click the number to type it), or a list of spells. Under Blademaster's 150
   grips it works out how many accounts you still need: for sure, and on average. Tell it how many Phoenix Flowers you
-  have, and whether you let each account grip you once first (that gives 1 more grip per account). The icon in its corner hides and shows it.
+  have, and whether you let each account grip you once first (that gives 1 more grip per account). Tell it how many accounts
+  you've used up as well: then it also works out what's left at your own pace. The button under it makes a checklist for
+  those accounts, with the cheapest way known: 199 silver, a Health Potion and 100 Valu each, using a Necromancer's
+  Bound Shriekers for experience. The icon in its corner hides and shows it.
+  GET A CLASS (in the + list): pick a class and it fills in the whole way to it. Choose how many skills of each class, and
+  for how many accounts. It works out the silver, potions, ingredients, Orderly or Chaotic and monsters, and lists the steps.
+    - GOT IT       lower a class to 0 when you already have it: that class and what comes before it cost nothing.
+    - WHAT YOU NEED  type or + what you have. Potions you make take their ingredients off by themselves.
+    - THIS ACCOUNT IS DONE  clears the steps for the next account and takes off what it used. UNDO gives it back.
+    - COUNT EXPERIENCE IN  Zombie Scrooms, Shriekers or Evil Eyes.
+  MY OWN starts empty. + CLASS, + POTION and + OWN LINE work in both. A line like "50 Scrooms" counts to 50.
+  The numbers are from the Rogue Lineage wiki and can be out of date; monster counts are estimates.
 
 
 4. GUI
@@ -261,13 +272,17 @@ Waiting for something: while recording, put the mouse on it (a menu, a button) a
 on there only when it sees that again. After 20 seconds it stops.
 For a good route: start standing still, at the same window size and FPS as later, and don't touch the mouse while it
 plays. The game's physics differ a little each time, so long routes can drift: walk against a wall now and then.
+BEST FOR ROUTES: turn shift lock ON before you record, and turn the camera only with the mouse. A macro that starts in shift lock
+turns the camera onto its start picture by itself before it goes, so you only have to stand in the right spot. Holding the
+right button to turn works too, but every press and release can lose a little of the turn.
+Start with the same mana: while lining up, RLTools shows how much you had and how much you have now.
 Shift lock: the macro starts only with shift lock (or first person) as it was when you recorded, and tells you which.
 Turn off other macros that press keys while you record. The macro's file holds the start picture: look at it before you
 share the macro.
 
 MACRO PANEL
-PANEL shows all your macros at the side of the screen. The tab on its edge is always there: click it and the panel slides
-out or back in. Drag the tab, or the panel's top, to move it up, down or to the other side. The tab's dot is green while
+PANEL shows all your macros at the edge of the screen. The tab stays on the edge: click it and the panel slides
+out or back in. Drag the tab, or the panel's top, to move it along, or to any other edge: left, right, top or bottom. The tab's dot is green while
 a macro is on and red while you record.
 Every macro has an edit icon (settings, hotkey, group, rename, delete) and a run icon. With the mouse over a row you also get:
   ARROWS       move it one place up or down.

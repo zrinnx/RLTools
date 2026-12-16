@@ -3,17 +3,23 @@
 ;  Items are the Rogue Lineage wiki's requirement lists (rogue-lineage.fandom.com, Seer_Edict / Healer_Edict /
 ;  Blademaster_Edict, read 2026-12-01), in the wiki's order. The wiki itself calls the lists theories.
 ;    ECTypes                       ["Seer", "Healer", "Blademaster"]
-;    ECItems(type)                 [{id, text, kind: "check" | "tally" | "spells", max}]
+;                                  ("Custom" = classes, potions and own lines: ClassLogic.ahk)
+;    ECItems(type, state)          [{id, text, kind: "check" | "tally" | "spells", max}]   (state: only "Custom" needs it)
 ;    ECIsDone(item, state)         state = {checked: Map(id -> 1), tally: Map(id -> n), spells: [names]}
 ;    ECProgress(type, state)       {done, total}
 ;    ECSpellList(names)            "1. Ignis`n2. Gelidus ..." (numbered, as the user asked)
-;    ECBoost(grips, flowers, trick)  Blademaster: {left, per, sure, avg}: grips still to go, and how many accounts that takes
+;    ECBoost(grips, flowers, trick, accounts)  Blademaster: {left, per, sure, avg, pace, mine}: grips still to go, and how many
+;                                 accounts that takes; with the accounts done so far also your own grips per account and what's left at that pace
 ;    ECAddSpell(names, name)       adds it once (case-insensitive); returns true when added
 ; ============================================================================
 
+#Include %A_LineFile%\..\ClassLogic.ahk
+
 global ECTypes := ["Seer", "Healer", "Blademaster"]
 
-ECItems(type) {
+ECItems(type, state := "") {
+    if type = "Custom"
+        return IsObject(state) ? CLItems(state) : []
     I(id, text, kind := "check", max := 0) => {id: id, text: text, kind: kind, max: max}
     switch type {
         case "Seer":
@@ -63,7 +69,7 @@ ECIsDone(it, state) {
 }
 
 ECProgress(type, state) {
-    items := ECItems(type), done := 0
+    items := ECItems(type, state), done := 0
     for it in items
         done += ECIsDone(it, state)
     return {done: done, total: items.Length}
@@ -73,9 +79,14 @@ ECProgress(type, state) {
 ; sure. In Khei a death adds 10 % to the chance to wipe, which only counts once it has died 3 times (30 % on the next, 40 %,
 ; ... at most 90 %): on average 1.44 more. trick: grip it once, let it grip you once (its death is gone), then grip it till it
 ; wipes: 1 more, once per account. A Phoenix Flower takes one death off an account: 1 grip each, only as many as you have.
-ECBoost(grips, flowers, trick, need := 150) {
-    left := Max(0, need - grips - flowers), per := 3 + (trick ? 1 : 0)
-    return {left: left, per: per, sure: Ceil(left / per), avg: Ceil(left / (per + ECBoostMore()))}
+; Your own pace (user, 2026-12-15): a lucky account that gave 9 grips is still one account. With few accounts done it leans on the
+; average (as if 3 average ones came before), so one lucky start doesn't promise too much.
+ECBoost(grips, flowers, trick, accounts := 0, need := 150) {
+    left := Max(0, need - grips - flowers), per := 3 + (trick ? 1 : 0), usual := per + ECBoostMore()
+    out := {left: left, per: per, sure: Ceil(left / per), avg: Ceil(left / usual), pace: "", mine: ""}
+    if accounts > 0
+        out.pace := Round(grips / accounts, 1), out.mine := Ceil(left / ((grips + 3 * usual) / (accounts + 3)))
+    return out
 }
 ECBoostMore() {
     static more := 0

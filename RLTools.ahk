@@ -15,7 +15,7 @@ SendMode "Event"
 SetKeyDelay 40, 40
 SetMouseDelay 15
 
-global RLTVersion := "0.2.41"
+global RLTVersion := "0.2.42"
 ; --preview never shows an error box (it runs while the user plays): the error goes to a file and stdout, then it quits
 if A_Args.Length && A_Args[1] = "--preview"
     OnError((e, *) => (FileAppend("PREVIEW ERROR " e.Message " " e.Extra " (" e.What ", line " e.Line " in " e.File ")`n"
@@ -146,7 +146,7 @@ global RLTFeatures := [
         , on: TROn, off: TROff, isOn: TRIsOn, extras: TRExtras, extra: TRExtra, blurbFn: TRBlurb},
     {key: "KillCounter", group: "TRACKING", name: "Kill Counter", blurb: "Total, session and per-life kills; a hotkey adds one."
         , on: KCEnable, off: KCDisable, isOn: KCIsOn, extras: KCExtras, extra: KCExtra, blurbFn: KCBlurb},
-    {key: "EdictChecklist", group: "TRACKING", name: "Edict Checklist", blurb: "Seer, Healer and Blademaster checklists."
+    {key: "EdictChecklist", group: "TRACKING", name: "Checklists", blurb: "Edicts, classes and your own, with the maths."
         , on: ECEnable, off: ECDisable, isOn: ECIsOn, extras: ECExtras, extra: ECExtra, blurbFn: ECBlurb},
     {key: "AutoClicker", group: "COMBAT", name: "Autoclicker", blurb: "Like 7Clicker: a toggle key, CPS range, hold to click."
         , on: ACEnable, off: ACDisable, isOn: ACIsOn, view: ACView, extras: ACExtras, extra: ACExtra, blurbFn: ACBlurb}]
@@ -252,12 +252,19 @@ RLTPreview(dir) {
         EXDemo.Push("macros\" StrSplit("Bank Run|Alt to AFK Spot|Loot Circle|Shinobi", "|")[Mod(A_Index, 4) + 1] " " A_Index ".ahk")
     EXDemo[2] := A_ScriptFullPath, EXDemo[3] .= "|Farming", EXDemo[5] .= "|Farming", EXDemo[7] .= "|PvP"
     global CMDemo := Map("Pins", "m:" EXStored(EXDemo[1]) "|g:PvP", "Groups", "Trinkets", "keys", Map(EXStored(EXDemo[1]), "F6", EXStored(EXDemo[4]), "^F9"))
-    CMPTop := 0, CMP.x := A_ScreenWidth - 5, CMP.y := 300, RLTPreviewFile := dir "\macro-panel.png"
+    CMPTop := 0, CMP.x := A_ScreenWidth - 26, CMP.y := 300, CMP.side := "R", RLTPreviewFile := dir "\macro-panel.png"
     CMPRender()
     global CMPHz := "zrow:2"
-    CMP.x := 5, RLTPreviewFile := dir "\macro-panel-left.png"
+    CMP.x := 5, CMP.side := "L", RLTPreviewFile := dir "\macro-panel-left.png"
     CMPRender()
-    CMPHz := "pin:6", CMP.x := A_ScreenWidth - 5, CMP.open := false, RLTPreviewFile := dir "\macro-panel-hover.png"
+    CMP.x := 800, CMP.y := 0, CMP.side := "T", RLTPreviewFile := dir "\macro-panel-top.png"
+    CMPRender()
+    CMP.y := A_ScreenHeight - 26, CMP.side := "B", RLTPreviewFile := dir "\macro-panel-bottom.png"
+    CMPRender()
+    CMP.s := 0.0, CMP.open := false, RLTPreviewFile := dir "\macro-panel-shut.png"
+    CMPRender()
+    CMP.s := 1.0, CMP.y := 300
+    CMPHz := "pin:6", CMP.x := A_ScreenWidth - 26, CMP.side := "R", CMP.open := false, RLTPreviewFile := dir "\macro-panel-hover.png"
     CMPRender()
     CMP.open := true, CMPHz := "", CMP.drag := {k: 7, y: 130, to: 5, after: true, end: false}, RLTPreviewFile := dir "\macro-panel-drag.png"
     CMPRender()
@@ -266,7 +273,7 @@ RLTPreview(dir) {
         , "ping", 100, "repeat", 1, "align", 1, "note", "Stand on the crate and face the gate.", "size", "1920x1080", "turn", 100)}
     RLTPreviewFile := dir "\macro-settings.png"
     CMERender()
-    CMAl.path := "macros\Alt to AFK Spot.ahk", CMAl.note := "Stand on the crate, face the gate, zoom all the way out, then start.", CMAl.size := "1280x720"
+    CMAl.path := "macros\Alt to AFK Spot.ahk", CMAl.note := "Stand on the crate, face the gate, zoom all the way out, then start.", CMAl.size := "1280x720", CMAl.mana := 75, CMAl.now := 5
     RLTPreviewFile := dir "\macro-align.png"
     CMAlignDraw()
     CMRec.at := A_TickCount - 75000, CMRec.marks := 2, RLTPreviewFile := dir "\macro-sign.png"
@@ -308,7 +315,7 @@ RLTPreview(dir) {
     global BOEnabled, CDMatch
     cdWas := [BOLayers, BOEnabled, CDMatch], CDMatch := true, BOEnabled := true       ; in the frame's colour / gradient
     for i, t in [[0xFF2E6FD0, "", 0], [0xFF2E6FD0, "", 1.6], [0, GRReady[1][2], 0], [0, GRReady[1][2], 1.6]] {
-        BOLayers := [{kind: "image", file: BODefFrame, tint: t[1], grad: t[2]}], RLTPreviewFile := dir "\cooldown-match-" i ".png"
+        BOLayers := [{kind: "image", file: BODefFrame, tint: t[1], grad: t[2], dx: 0, yb: 0, w: 1, h: 1}], RLTPreviewFile := dir "\cooldown-match-" i ".png"
         bmp := RLTCanvas(CDW, CDH, &g, 0), CDDraw(g, CDList[1], t[3]), RLTShow(bmp, g, RLTBtnPic)
     }
     BOLayers := cdWas[1], BOEnabled := cdWas[2], CDMatch := cdWas[3]
@@ -444,16 +451,31 @@ RLTPreview(dir) {
     ECLists := [], ECShown := true
     RLTPreviewFile := dir "\edict-empty.png"
     ECRender()
-    bm := {file: "", title: "Blademaster run", type: "Blademaster", state: {checked: Map("b1", 1), tally: Map("b2", 87, "pf", 2, "x4", 1), spells: []}}
+    bm := {file: "", title: "Blademaster run", type: "Blademaster", state: {checked: Map("b1", 1), tally: Map("b2", 87, "pf", 2, "x4", 1, "ac", 18), spells: []}}
     he := {file: "", title: "Healer", type: "Healer", state: {checked: Map("h3", 1), tally: Map("h1", 50, "h6", 2)
         , spells: ["Ignis", "Gelidus", "Celeritas", "Armis", "Velo"]}}
+    cu := {file: "", title: "Grip accounts", type: "Custom", state: {checked: Map("s_1_Ubergripaccount_p1", 1, "s_1_Ubergripaccount_p2", 1), tally: Map("ac", 12, "dn", 3, "gear", 0, "i_Valu", 300, "i_Scroom", 8, "silver", 1250), spells: [], goals: []}}
+    CLAddGoal(cu.state, CLNewGoal("Uber grip account"))
+    ca := {file: "", title: "Bard run", type: "Custom", state: {checked: Map(), tally: Map(), spells: [], goals: []}}
+    CLAddGoal(ca.state, CLNewGoal("Cadence")), CLAddGoal(ca.state, {kind: "potion", name: "Feather Feet", n: 30}), CLAddGoal(ca.state, CLOwnLine("50 Scrooms")), CLAddGoal(ca.state, CLOwnLine("Meet at Alana"))
     ECLists := [bm, he, {file: "", title: "Seer try 2", type: "Seer", state: {checked: Map(), tally: Map(), spells: []}}], ECSel := 1
     RLTPreviewFile := dir "\edict-blademaster.png"
     ECRender()
     ECSel := 2, ECOpenSpells := true
     RLTPreviewFile := dir "\edict-healer.png"
     ECRender()
-    ECShown := false
+    global ECRowScroll
+    ECLists := [cu, ca], ECSel := 1
+    for i, at in [0, 420, 900] {
+        ECRowScroll := at, RLTPreviewFile := dir "\edict-class-" i ".png"
+        ECRender()
+    }
+    ECSel := 2
+    for i, at in [0, 420, 9999] {
+        ECRowScroll := at, RLTPreviewFile := dir "\edict-own-" i ".png"
+        ECRender()
+    }
+    ECRowScroll := 0, ECShown := false
     RLTPreviewFile := dir "\edict-hidden.png"
     ECRender()
     ECLists := keepE, ECSel := keepSel, ECShown := keepShown, ECOpenSpells := false

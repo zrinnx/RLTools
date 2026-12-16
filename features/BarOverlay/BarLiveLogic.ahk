@@ -8,7 +8,8 @@
 ;    BLCells(key, gr, x, y, w, cover) the bar's columns along one row, as text: f filled, e not, c covered by a layer
 ;    BLLevel(cells, prev)             how many columns are filled. Where the edge is under something (covered), it stays
 ;                                     where it was, inside the covered part (user, 2026-12-08); "" = the bar isn't there
-;    BLPct(gr, x, y, w, level)        that level in % to the half pixel (the edge's column is a mix of both colours)
+;    BLPct(gr, x, y, w, level)        that level in %, to the half. The fill ends in one dark pixel of its own (every half-filled bar in
+;                                     the user's screenshots, 2026-12-15): it counts. Without it the edge's column is a mix of both colours
 ;    BLShift(gr, x, y)                how far down the counters sit (-1, 0, 1), "" = not seen
 ;    BLTint(c, num, tile, edge)       a counter pixel recoloured: num = the number's colour, tile = the tile's (0 = as it is)
 ;    BLTempTick(pix, w, h)            the temperature's moving tick: each column's {tick, back}: how much of it (0-1) is the tick's copper
@@ -98,6 +99,9 @@ BLLevel(cells, prev) {
 BLPct(gr, x, y, w, level) {
     if level <= 0 || level >= w
         return level <= 0 ? 0 : 100
+    Lum(c) => (c >> 16 & 255) * 3 + (c >> 8 & 255) * 6 + (c & 255)
+    if Lum(RLTGrabPix(gr, x + level, y)) < 0.75 * Min(Lum(0x57444D), Lum(RLTGrabPix(gr, x + Max(0, level - 2), y)))
+        return BLHalf((level + 1) / w)
     f := RLTGrabPix(gr, x + Max(0, level - 4), y), e := RLTGrabPix(gr, x + Min(w - 1, level + 3), y), n := level - 1.0
     for at in [level - 1, level] {
         c := RLTGrabPix(gr, x + at, y), up := dn := 0
@@ -105,8 +109,9 @@ BLPct(gr, x, y, w, level) {
             d := (f >> sh & 255) - (e >> sh & 255), up += ((c >> sh & 255) - (e >> sh & 255)) * d, dn += d * d
         n += dn ? Max(0, Min(1, up / dn)) : at < level
     }
-    return Round(n * 100 / w)
+    return BLHalf(n / w)
 }
+BLHalf(part) => (n := Round(part * 200), Mod(n, 2) ? n // 2 ".5" : n // 2)
 
 BLWhite(c) => (c >> 16 & 255) >= 0xF8 && Abs((c >> 8 & 255) - 0xF3) <= 5 && Abs((c & 255) - 0xE2) <= 6
 ; gr holds the counters: the lives tile's top-left at (x, y) when they sit at their usual height

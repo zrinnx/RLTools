@@ -20,7 +20,8 @@ What's in it (menu tabs)
              Overlay (pictures, pixel art you draw yourself, also right on the screen, and ticks over the
              health / hunger / toxicity bars), gradients for the frames, spell watching.
   FEATURES   Subclass Automation (Alchemist / Blacksmith), Subclass Training, Menu Macro, Gate Autofill,
-             Backwards Run, cooldown indicators, Kill Counter, Edict Checklist.
+             Backwards Run, cooldown indicators, Kill Counter, checklists (edicts, getting
+             classes, your own) with the silver and potions worked out.
   SETTINGS   hotkeys, options, version, UPDATE, Discord, EXPORT ALL.
   EXTERNAL   record your own macros (RECORD or F7) and start your .ahk macros (only while Roblox is active). They can stay
              where they are or be moved into RLTools, and be put in groups.

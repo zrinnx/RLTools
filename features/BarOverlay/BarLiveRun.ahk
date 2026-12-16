@@ -129,7 +129,7 @@ BLLook() {
                 bx := ox + b.dx, by := top - b.yb + BLOff + row
                 st.level := BLLevel(BLCells(BLOver, gr, bx, by, b.w, cov), was = BLOver ? st.level : "")
                 if show := st.level != ""
-                    st.pc := SubStr(cov, st.level, 2) ~= "c" ? Round(st.level * 100 / b.w) : BLPct(gr, bx, by, b.w, st.level), key := BLOver st.pc
+                    st.pc := SubStr(cov, st.level, 2) ~= "c" ? BLHalf(st.level / b.w) : BLPct(gr, bx, by, b.w, st.level), key := BLOver st.pc
             }
         } else if l.kind = "bar" && l.file != "temp" {
             row := Buffer(s.w * 4), sig := st.cover "|" st.row
