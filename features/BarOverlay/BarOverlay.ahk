@@ -725,7 +725,7 @@ BODoZone(z) {
         return RLTAsk("The name to write (in the game's letters)", "", BNAdd, , , 260)
     else if z = "newbar" {
         WinGetPos &wx, &wy, , , BOPanel
-        return RLTDropdown(["HEALTH BAR", "HUNGER BAR", "TOXICITY BAR", "TEMPERATURE", "LIVES NUMBER", "DAYS NUMBER", "HOTBAR"], wx + 20, wy + 82, 180, BOAddLive)
+        return RLTDropdown(["HEALTH BAR", "HUNGER BAR", "TOXICITY BAR", "TEMPERATURE", "LIVES NUMBER", "DAYS NUMBER", "HOTBAR", "% OVER HUNGER / TOX"], wx + 20, wy + 82, 180, BOAddLive)
     }
     else if z = "newimg" {
         if (f := BOPickImage()) != "" {
@@ -825,7 +825,7 @@ BOAddLive(item) {
             BOStopEditing()
         return (BOPutOnTop(HBNew()), BOAdded(), BOResizePanel(), BORenderPanel(), HEOpen(BOLayers[1]))
     }
-    for p in [["HEALTH", "bar", "health"], ["HUNGER", "bar", "hunger"], ["TOX", "bar", "tox"], ["TEMP", "bar", "temp"], ["LIVES", "count", "lives"], ["DAYS", "count", "days"]]
+    for p in [["HEALTH", "bar", "health"], ["HUNGER", "bar", "hunger"], ["TOX", "bar", "tox"], ["TEMP", "bar", "temp"], ["LIVES", "count", "lives"], ["DAYS", "count", "days"], ["%", "bar", "pct"]]
         if InStr(item, p[1]) = 1 {
             if BOEditing
                 BOStopEditing()
@@ -853,6 +853,8 @@ BOMore(l, item) {
 ; the colour list for a layer: which = "tint" (its colour), "div" (a counter's tile, a name's outline; no gradient there)
 BOColorMenu(l, which) {
     names := which = "tint" ? ["ORIGINAL", "GRADIENT…"] : l.file = "temp" ? ["LIKE DEF. FRAME", "ORIGINAL"] : ["ORIGINAL"]
+    if l.file = "pct"
+        names := ["ORIGINAL"]                        ; (its text is one colour)
     for p in OBPalette
         names.Push(p[1])
     names.Push("PICK FROM SCREEN", "CUSTOM…")

@@ -3,7 +3,7 @@
 ;  A recorded macro is an ordinary .ahk file in features\External\macros (so renaming, groups, exports and backups work
 ;  like for any other macro). Its settings, steps and start picture are in a comment block at its end:
 ;    camera=locked | recorded | off     clicks=1   wasd=1   ping=100   repeat=1 (0 = until stopped)   align=1
-;    note=...   size=1920x1080
+;    note=...   size=1920x1080   turn=100 (the camera's speed, %)
 ;    [events]   one step a line: "ms since the step before", then
 ;                 down sc011 w / up sc011 w        a key
 ;                 press L 100 200 / release L      a mouse button, at x y in the game ("press R" alone: where it is)
@@ -11,6 +11,7 @@
 ;                 look 3 -1                        the camera turns (mouse steps while the game holds the cursor)
 ;                 wheel 120                        the mouse wheel
 ;                 wait 1                           go on once picture 1 is seen
+;                 lock 0 / lock 1                  first line: did the game hold the cursor (shift lock) when it started?
 ;    [pics]     1 x y w h <base64>               those pictures (24-bit)
 ;    [shot]     base64 lines                     the start picture (JPEG)
 ;
@@ -25,7 +26,7 @@ global MLHead := "; A macro recorded with RLTools (EXTERNAL > RECORD). Keep it i
     . "; Its settings are in RLTools: EXTERNAL > MORE > SETTINGS. The steps are below, one a line, and can be changed by hand.`r`n"
     . "#Requires AutoHotkey v2.0`r`n#SingleInstance Force`r`n#Include *i %A_ScriptDir%\..\..\CreateMacro\MacroPlay.ahk`r`n"
     . 'if !IsSet(MPLoaded)`r`n    MsgBox "This macro needs RLTools: use EXTERNAL > ADD MACRO > MOVE INTO RLTOOLS."`r`n`r`n'
-global MLKeys := ["camera", "clicks", "wasd", "ping", "repeat", "align", "note", "size"]
+global MLKeys := ["camera", "clicks", "wasd", "ping", "repeat", "align", "note", "size", "turn"]
 
 MLIs(text) => SubStr(text, 1, 120) ~= "^\x{FEFF}?; A macro recorded with RLTools"
 MLClean(s) => StrReplace(StrReplace(StrReplace(s, "*/", "* /"), "`r"), "`n", " ")
@@ -44,14 +45,14 @@ MLParse(text) {
     body := StrReplace(SubStr(text, p), "`r"), ev := InStr(body, "`n[events]`n"), pc := InStr(body, "`n[pics]`n"), sh := InStr(body, "`n[shot]`n")
     if !ev || !pc || !sh
         return ""
-    out := {set: Map("camera", "recorded", "clicks", 1, "wasd", 1, "ping", 100, "repeat", 1, "align", 0, "note", "", "size", "")
+    out := {set: Map("camera", "recorded", "clicks", 1, "wasd", 1, "ping", 100, "repeat", 1, "align", 0, "note", "", "size", "", "turn", 100)
         , events: [], pics: Map(), shot: ""}
     loop parse SubStr(body, 1, ev), "`n"
         if RegExMatch(A_LoopField, "^(\w+)=(.*)$", &m)
             out.set[m[1]] := m[2]
     for k in ["clicks", "wasd", "align"]
         out.set[k] := out.set[k] = 1 ? 1 : 0
-    out.set["ping"] := MLInt(out.set["ping"], 100), out.set["repeat"] := MLInt(out.set["repeat"], 1)
+    out.set["ping"] := MLInt(out.set["ping"], 100), out.set["repeat"] := MLInt(out.set["repeat"], 1), out.set["turn"] := MLTurn(out.set["turn"])
     loop parse SubStr(body, ev + 10, pc - ev - 9), "`n" {
         f := StrSplit(Trim(A_LoopField), " ")
         if f.Length < 2 || !IsNumber(f[1]) || SubStr(f[1], 1, 1) = "-"
@@ -67,6 +68,13 @@ MLParse(text) {
     return out
 }
 MLInt(v, def) => IsInteger(v) && v >= 0 ? Integer(v) : def
+MLTurn(v) => IsNumber(v := Trim(v "", " %")) && v > 0 ? Max(10, Min(500, Round(v))) : 100
+; a camera step at another speed: whole mouse steps, what's left over goes into the next one (rest = [x, y])
+MLTurned(dx, dy, turn, rest) {
+    x := dx * turn / 100 + rest[1], y := dy * turn / 100 + rest[2], out := [Round(x), Round(y)]
+    rest[1] := x - out[1], rest[2] := y - out[2]
+    return out
+}
 
 MLSetText(text, key, value) {
     ev := InStr(text, "`n[events]"), p := InStr(text, "/*RLTMACRO")
@@ -112,7 +120,7 @@ MLPlan(events, set) {
             turnR := turns.Has(i)
         keep := true
         switch e.c {
-            case "look": keep := camera != "off"
+            case "look", "lock": keep := camera != "off"
             case "press", "release": keep := e.a = "R" && turnR ? camera != "off" : clicks
             case "wheel", "at": keep := clicks
         }
@@ -135,7 +143,13 @@ MLPlan(events, set) {
     return out
 }
 
-; does the game hold the cursor (shift lock, first person)? The mouse's steps went (rx, ry) but the cursor only (cx, cy), and
+; does the game hold the cursor (shift lock, first person, turning with the right button)? Roblox keeps it in a box of 1 x 1 px
+; meanwhile (watched in game, 2026-12-15), and reads the mouse's own steps
+MLPinned() {
+    static r := Buffer(16)
+    return DllCall("GetClipCursor", "ptr", r) && NumGet(r, 8, "int") - NumGet(r, 0, "int") <= 2 && NumGet(r, 12, "int") - NumGet(r, 4, "int") <= 2
+}
+; the same without that box (never seen while recording): the mouse's steps went (rx, ry) but the cursor only (cx, cy), and
 ; it's still near the window's middle (ox, oy from it), where the game puts it back every frame. Too few steps: as before
 MLLocked(rx, ry, cx, cy, ox, oy, was) {
     if Abs(ox) > 90 || Abs(oy) > 90
@@ -153,7 +167,7 @@ MLDefaults(events) {
         else if e.c = "down" && (e.a = "sc011" || e.a = "sc01E" || e.a = "sc01F" || e.a = "sc020")     ; W A S D
             walk := true
     }
-    return Map("camera", walk ? "locked" : look ? "recorded" : "off", "clicks", 1, "wasd", 1, "ping", 100, "repeat", 1
+    return Map("camera", walk ? "locked" : look ? "recorded" : "off", "clicks", 1, "wasd", 1, "ping", 100, "repeat", 1, "turn", 100
         , "align", walk || look ? 1 : 0, "note", "")
 }
 MLLength(events) {

@@ -7,6 +7,7 @@
 ;    ECIsDone(item, state)         state = {checked: Map(id -> 1), tally: Map(id -> n), spells: [names]}
 ;    ECProgress(type, state)       {done, total}
 ;    ECSpellList(names)            "1. Ignis`n2. Gelidus ..." (numbered, as the user asked)
+;    ECBoost(grips, flowers, trick)  Blademaster: {left, per, sure, avg}: grips still to go, and how many accounts that takes
 ;    ECAddSpell(names, name)       adds it once (case-insensitive); returns true when added
 ; ============================================================================
 
@@ -66,6 +67,25 @@ ECProgress(type, state) {
     for it in items
         done += ECIsDone(it, state)
     return {done: done, total: items.Length}
+}
+
+; Blademaster boosting (the user's rules, 2026-12-15; the odds also on the wiki's Lives page). Each account to grip counts as 3 for
+; sure. In Khei a death adds 10 % to the chance to wipe, which only counts once it has died 3 times (30 % on the next, 40 %,
+; ... at most 90 %): on average 1.44 more. trick: grip it once, let it grip you once (its death is gone), then grip it till it
+; wipes: 1 more, once per account. A Phoenix Flower takes one death off an account: 1 grip each, only as many as you have.
+ECBoost(grips, flowers, trick, need := 150) {
+    left := Max(0, need - grips - flowers), per := 3 + (trick ? 1 : 0)
+    return {left: left, per: per, sure: Ceil(left / per), avg: Ceil(left / (per + ECBoostMore()))}
+}
+ECBoostMore() {
+    static more := 0
+    if !more {
+        e := 1 / 0.9                                 ; how many more deaths from 9 deaths on, then 8, 7 ... 3
+        loop 6
+            c := 9 - A_Index, e := 1 + (1 - c / 10) * e
+        more := e - 1                                ; (the last one is the wipe: not counted, like the 3)
+    }
+    return more
 }
 
 ECSpellList(names) {

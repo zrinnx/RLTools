@@ -8,6 +8,7 @@
 ;    BLCells(key, gr, x, y, w, cover) the bar's columns along one row, as text: f filled, e not, c covered by a layer
 ;    BLLevel(cells, prev)             how many columns are filled. Where the edge is under something (covered), it stays
 ;                                     where it was, inside the covered part (user, 2026-12-08); "" = the bar isn't there
+;    BLPct(gr, x, y, w, level)        that level in % to the half pixel (the edge's column is a mix of both colours)
 ;    BLShift(gr, x, y)                how far down the counters sit (-1, 0, 1), "" = not seen
 ;    BLTint(c, num, tile, edge)       a counter pixel recoloured: num = the number's colour, tile = the tile's (0 = as it is)
 ;    BLTempTick(pix, w, h)            the temperature's moving tick: each column's {tick, back}: how much of it (0-1) is the tick's copper
@@ -29,6 +30,7 @@ BLSpots() {
         "lives", {name: "Lives", dx: 118, yb: 102, w: 12, h: 16, tiles: 1},
         "days", {name: "Days", dx: 137, yb: 102, w: 38, h: 16, tiles: 3},
         "temp", {name: "Temperature", dx: 62, yb: 102, w: 30, h: 6},       ; (BLTempTick)
+        "pct", {name: "Hunger and Tox %", dx: -173, yb: 110, w: 207, h: 31},       ; (the % while the mouse is over either bar)
         "hotbar", {name: "Hotbar", dx: -431, yb: 81, w: 864, h: 78})      ; (HotbarLogic.ahk)
     return m
 }
@@ -90,6 +92,20 @@ BLLevel(cells, prev) {
     e := InStr(cells, "e", true, last + 1)           ; the edge is somewhere under the covered columns after it
     top := e ? e - 1 : StrLen(cells)
     return prev = "" ? top : Max(last, Min(top, prev))
+}
+
+; how full, in whole %: the filled columns, and how much of the edge's own colour is the fill's
+BLPct(gr, x, y, w, level) {
+    if level <= 0 || level >= w
+        return level <= 0 ? 0 : 100
+    f := RLTGrabPix(gr, x + Max(0, level - 4), y), e := RLTGrabPix(gr, x + Min(w - 1, level + 3), y), n := level - 1.0
+    for at in [level - 1, level] {
+        c := RLTGrabPix(gr, x + at, y), up := dn := 0
+        for sh in [16, 8, 0]
+            d := (f >> sh & 255) - (e >> sh & 255), up += ((c >> sh & 255) - (e >> sh & 255)) * d, dn += d * d
+        n += dn ? Max(0, Min(1, up / dn)) : at < level
+    }
+    return Round(n * 100 / w)
 }
 
 BLWhite(c) => (c >> 16 & 255) >= 0xF8 && Abs((c >> 8 & 255) - 0xF3) <= 5 && Abs((c & 255) - 0xE2) <= 6

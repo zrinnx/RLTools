@@ -28,6 +28,8 @@ for i, k in [A_Args[3], A_Args[4]]
         MCSkip[sc] := 1, i = 2 ? MCMark := sc : 0
 global MCFreq := 0, MCT0 := 0.0, MCLast := 0.0, MCOut := "", MCN := 0, MCPics := "", MCPicN := 0, MCOn := false, MCDone := false
 global MCHeld := Map(), MCHdr := 8 + 2 * A_PtrSize
+global MCPins := false                                ; the game held the cursor at some time (MLPinned)
+global MCStart := false                               ; it held it before the first step: shift lock or first person
 global MCSteps := [], MCFrom := [0, 0], MCLock := false      ; the mouse steps not written down yet
 DllCall("QueryPerformanceFrequency", "int64*", &MCFreq)
 global MCWin := Gui()                                ; never shown: raw input needs a window
@@ -56,23 +58,27 @@ MCNow() {
 ; (Critical: the mouse's messages wait until these are done, so no step is lost or timed wrong)
 MCFocus() {
     Critical
-    global MCOn
+    global MCOn, MCStart
     on := MCAll || WinActive("ahk_group Roblox") != 0
     if MCOn && !on                                   ; left Roblox: nothing stays held in the macro
         MCLetGo()
     MCOn := on
+    if !MCN && !GetKeyState("RButton", "P")           ; (the right button holds it too)
+        MCStart := MLPinned()
     MCMoves()
 }
 
 ; one step, at time t (the times are rounded from the start, so rounding never adds up)
 MCAdd(t, s) {
     global MCLast, MCOut, MCN
+    if !MCN
+        MCOut := "0.0 lock " (MCStart ? 1 : 0) "`n", MCN := 1
     t := Max(MCLast, Round(t, 1))
     MCOut .= Format("{:.1f} ", t - MCLast) s "`n", MCLast := t, MCN++
 }
 
 ; the mouse steps since the last look, written down before anything that comes after them: as camera turns while the
-; game holds the cursor (the right button is down, or shift lock / first person: MLLocked), else as where the pointer went
+; game holds the cursor (each step knows: MLPinned) or the right button is down, else as where the pointer went
 MCMoves(all := false) {
     global MCSteps, MCFrom, MCLock
     if !MCSteps.Length || !all && MCNow() - MCSteps[1][1] < 50
@@ -80,15 +86,14 @@ MCMoves(all := false) {
     steps := MCSteps, MCSteps := [], dx := 0, dy := 0, last := steps[steps.Length]
     for p in steps
         dx += p[2], dy += p[3]
-    if MCHeld.Has("R")
-        look := true
-    else {
+    look := MCHeld.Has("R")
+    if !look && !MCPins {                            ; (a Roblox that doesn't box the cursor in)
         c := MCMiddle()
         look := MCLock := MLLocked(dx, dy, last[4] - MCFrom[1], last[5] - MCFrom[2], last[4] - c[1], last[5] - c[2], MCLock)
     }
     was := 0.0, at := MCFrom
     for i, p in steps {
-        if look
+        if look || p[6]
             (p[2] || p[3]) && MCAdd(p[1], "look " p[2] " " p[3])
         else if (p[1] - was >= 12 || i = steps.Length) && (p[4] != at[1] || p[5] != at[2])
             MCAdd(p[1], "at " MCPlace(p[4], p[5])), was := p[1], at := [p[4], p[5]]
@@ -153,6 +158,7 @@ MCKey(t, raw) {
 MCName(sc) => StrReplace(GetKeyName(sc), " ", "_")
 
 MCMouse(t, raw) {
+    global MCPins
     static Btns := [[1, 2, "L"], [4, 8, "R"], [16, 32, "M"], [0x40, 0x80, "X1"], [0x100, 0x200, "X2"]], pt := Buffer(8)
     fl := NumGet(raw, MCHdr, "ushort"), bf := NumGet(raw, MCHdr + 4, "ushort"), bd := NumGet(raw, MCHdr + 6, "short")
     dx := NumGet(raw, MCHdr + 12, "int"), dy := NumGet(raw, MCHdr + 16, "int")
@@ -160,12 +166,12 @@ MCMouse(t, raw) {
         dx := 0, dy := 0
     if dx || dy || fl & 1 {
         DllCall("GetCursorPos", "ptr", pt)
-        cx := NumGet(pt, 0, "int"), cy := NumGet(pt, 4, "int")
+        cx := NumGet(pt, 0, "int"), cy := NumGet(pt, 4, "int"), pin := MLPinned(), MCPins := MCPins || pin
         ; each step of a 1000 Hz mouse by itself, a faster mouse's steps together
-        if MCSteps.Length && t - MCSteps[MCSteps.Length][1] < 0.8
+        if MCSteps.Length && t - MCSteps[MCSteps.Length][1] < 0.8 && MCSteps[MCSteps.Length][6] = pin
             p := MCSteps[MCSteps.Length], p[2] += dx, p[3] += dy, p[4] := cx, p[5] := cy
         else
-            MCSteps.Push([t, dx, dy, cx, cy])
+            MCSteps.Push([t, dx, dy, cx, cy, pin])
         MCMoves()
     }
     if !bf

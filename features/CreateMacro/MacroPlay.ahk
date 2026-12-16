@@ -4,6 +4,8 @@
 ;    * Each step waits for its exact time (a high resolution timer, then a short spin), counted from the start: no drift.
 ;    * The stop key (RLTools' Settings > Hotkeys, F8 unless changed), a fresh W / A / S / D of yours (wasd=1) or leaving
 ;      Roblox stops it. However it ends, every key and button it holds is let go.
+;    * While the game holds the cursor (MLPinned) it's never sent to a place, only turned: a place there turned the camera by
+;      hundreds of pixels on every click (0.2.40; user, 2026-12-15).
 ;    * camera=locked: your own mouse can't move the camera while it plays.
 ;  Tests: "--test <ms lead> <done file>" plays without Roblox.
 ; ============================================================================
@@ -23,7 +25,7 @@ GroupAdd "Roblox", "ahk_exe Windows10Universal.exe"
 global MPLoaded := true
 global MPHeld := Map(), MPStop := "", MPOff := 0.0, MPTimer := 0, MPFreq := 0
 global MPTest := A_Args.Length && A_Args[1] = "--test"
-global MPStopKey := "F8", MPOwn := Map(), MPNextLook := 0, MPSet := Map(), MPPics := Map(), MPScale := {x: 1, y: 1}, MPWin := {x: 0, y: 0, w: 0, h: 0}
+global MPStopKey := "F8", MPOwn := Map(), MPNextLook := 0, MPSet := Map(), MPPics := Map(), MPScale := {x: 1, y: 1}, MPWin := {x: 0, y: 0, w: 0, h: 0}, MPRest := [0.0, 0.0]
 DllCall("QueryPerformanceFrequency", "int64*", &MPFreq)
 MPTimer := DllCall("CreateWaitableTimerExW", "ptr", 0, "ptr", 0, "uint", 2, "uint", 0x1F0003, "ptr")     ; HIGH_RESOLUTION (Windows 10 1803+)
 OnExit((*) => (MPRelease(), 0))
@@ -66,7 +68,7 @@ MPRun() {
     if MPTest && A_Args.Length > 1
         Sleep Integer(A_Args[2])
     while !n || round < n {
-        round++, MPFit()
+        round++, MPFit(), MPRest[1] := MPRest[2] := 0.0
         start := MPNow(), MPOff := 0.0
         for e in plan {
             if !MPWait(start + e.t)
@@ -165,7 +167,11 @@ MPDo(e) {
             if MPHeld.Has(e.a)
                 MPHeld.Delete(e.a)
         case "at": MPMove(e.a, e.b)
-        case "look": DllCall("mouse_event", "uint", 1, "int", Integer(e.a), "int", Integer(e.b), "uint", 0, "uptr", 0)
+        case "look":
+            d := MLTurned(Integer(e.a), Integer(e.b), MPSet["turn"], MPRest)
+            if d[1] || d[2]
+                DllCall("mouse_event", "uint", 1, "int", d[1], "int", d[2], "uint", 0, "uptr", 0)
+        case "lock": MPLock(e.a = 1)
         case "wheel": DllCall("mouse_event", "uint", 0x800, "int", 0, "int", 0, "int", Integer(e.a), "uptr", 0)
         case "wait": MPWaitPic(e.a)
     }
@@ -175,7 +181,27 @@ MPButton(b, down) {
     if f.Has(b)
         DllCall("mouse_event", "uint", f[b][down ? 1 : 2], "int", 0, "int", 0, "uint", f[b][3], "uptr", 0)
 }
+; it starts with shift lock (or first person) as it was when recorded: otherwise every turn and click would go wrong
+MPLock(want) {
+    global MPStop, MPOff
+    if MPTest || MLPinned() = want
+        return
+    t0 := MPNow(), said := false
+    while MLPinned() != want {
+        if MPNow() - t0 > 15000
+            return MPStop := "Macro stopped: shift lock (or first person) wasn't as it was when recorded."
+        if !said && MPNow() - t0 > 300
+            said := true, ToolTip("Turn shift lock " (want ? "ON" : "OFF") ", as it was when you recorded. Then it starts.", A_ScreenWidth // 2 - 180, 60)
+        if !MPWait(MPNow() - MPOff + 20)
+            return ToolTip()
+    }
+    if said
+        ToolTip(), MPWait(MPNow() - MPOff + 500)     ; (you let go of the key first)
+    MPOff += MPNow() - t0
+}
 MPMove(x, y) {
+    if !MPTest && MLPinned()
+        return
     vx := SysGet(76), vy := SysGet(77), vw := SysGet(78), vh := SysGet(79)
     px := MPWin.x + Round(x * MPScale.x), py := MPWin.y + Round(y * MPScale.y)
     DllCall("mouse_event", "uint", 0xC001, "int", Ceil((px - vx) * 65536 / vw), "int", Ceil((py - vy) * 65536 / vh), "uint", 0, "uptr", 0)
@@ -215,7 +241,7 @@ MPEnd(msg) {
         FileAppend msg = "" ? "done" : msg, A_Args[3]
     else if msg != "" {
         ToolTip msg, A_ScreenWidth // 2 - 120, 60
-        Sleep 1800
+        Sleep StrLen(msg) > 60 ? 4000 : 1800
     }
     ExitApp
 }

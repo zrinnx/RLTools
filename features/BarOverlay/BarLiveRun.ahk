@@ -19,6 +19,7 @@ GroupAdd "Roblox", "ahk_exe Windows10Universal.exe"
 #Include %A_LineFile%\..\..\..\core\Overlay.ahk
 #Include %A_LineFile%\..\..\..\core\Screen.ahk
 #Include %A_LineFile%\..\..\..\core\GradientLogic.ahk
+#Include %A_LineFile%\..\..\..\core\RLStyle.ahk
 #Include %A_LineFile%\..\BarLiveLogic.ahk
 #Include %A_LineFile%\..\HotbarLogic.ahk
 
@@ -80,7 +81,7 @@ BLTick() {
             next := A_TickCount + (BLNow.speed ? Max(20, A_TickCount - t) : Max(50, 3 * (A_TickCount - t)))
             return
         }
-        next := !BLPart && BLNow.live.Length = 1 && BLNow.live[1].file = "temp" ? A_TickCount + 40 : 0      ; only the temperature's tick: calmer
+        next := !BLPart && BLNow.live.Length = 1 && (BLNow.live[1].file = "temp" || BLNow.live[1].file = "pct" && BLOver = "") ? A_TickCount + 40 : 0      ; only the temperature's tick: calmer
         until_ := Max(A_TickCount + 1, BLPart ? HBBurst : 0)       ; (after a hotbar key: every screen frame for a moment)
         while BLNow.on && BLNow.live.Length && A_TickCount < until_ {
             if BLPart ? HBTick() : BLLook()          ; something moved: every screen frame, until it's been still for 300 ms
@@ -94,10 +95,26 @@ BLTick() {
 ; the screen there, or (show in recordings) the Roblox window's own picture there
 BLGrab(x, y, w, h) => BLNow.rec ? RLTGrabWindow("ahk_group Roblox", x, y, w, h) : RLTGrab(x, y, w, h)
 
+; hunger or tox, when the mouse is over it ("" = neither)
+global BLOver := ""
+BLMouseOver(now) {
+    static pt := Buffer(8)
+    DllCall("GetCursorPos", "ptr", pt), mx := NumGet(pt, 0, "int") - now.cx - now.cw // 2, my := now.cy + now.ch + BLOff - NumGet(pt, 4, "int")
+    for key in ["hunger", "tox"]                     ; (my = how far up; the gap between the two is shared out)
+        if (s := BLSpots()[key]) && mx >= s.dx && mx < s.dx + s.w && my <= s.yb + (key = "tox" ? 1 : 4) && my > s.yb - s.h - (key = "tox" ? 4 : 2)
+            return key
+    return ""
+}
+
 ; one look; true = something changed
 BLLook() {
-    global BLOff, BLSaid
-    now := BLNow, ver := BLVer, ox := 203, top := 133, moved := false
+    global BLOff, BLSaid, BLOver
+    now := BLNow, ver := BLVer, ox := 203, top := 133, moved := false, BLOver := ""
+    for l in now.live
+        if l.file = "pct"
+            BLOver := BLMouseOver(now)
+    if now.live.Length = 1 && now.live[1].file = "pct" && BLOver = ""       ; nothing to look at
+        return (BLGet("pct").over := "", 0) || BLPut(1, now.live[1], BLSpots()["pct"], false, "-", BLOff, now, ver)
     gr := BLGrab(now.cx + now.cw // 2 - ox, now.cy + now.ch - top, 406, 49)        ; all the bars and counters
     if (d := BLShift(gr, ox + 118, top - 102)) != ""
         BLOff := d
@@ -105,7 +122,16 @@ BLLook() {
         BLSaid := BLOff, DllCall("PostMessage", "ptr", BLHost, "uint", 0x8024, "ptr", BLOff + 1, "ptr", 0)
     for i, l in now.live {
         s := BLSpots()[l.file], st := BLGet(l.file), x := ox + s.dx, y := top - s.yb + BLOff
-        if l.kind = "bar" && l.file != "temp" {
+        if l.file = "pct" {
+            show := false, key := "-", was := st.HasOwnProp("over") ? st.over : "", st.over := BLOver
+            if BLOver != "" {
+                b := BLSpots()[BLOver], tox := BLOver = "tox", cov := StrSplit(l.cover "/", "/")[tox ? 2 : 1], row := tox ? Mod(l.row, 100) : l.row // 100
+                bx := ox + b.dx, by := top - b.yb + BLOff + row
+                st.level := BLLevel(BLCells(BLOver, gr, bx, by, b.w, cov), was = BLOver ? st.level : "")
+                if show := st.level != ""
+                    st.pc := SubStr(cov, st.level, 2) ~= "c" ? Round(st.level * 100 / b.w) : BLPct(gr, bx, by, b.w, st.level), key := BLOver st.pc
+            }
+        } else if l.kind = "bar" && l.file != "temp" {
             row := Buffer(s.w * 4), sig := st.cover "|" st.row
             DllCall("RtlMoveMemory", "ptr", row, "ptr", gr.buf.Ptr + ((y + st.row) * gr.w + x) * 4, "uptr", s.w * 4)
             if !IsObject(st.pix) || st.sig != sig || DllCall("ntdll\RtlCompareMemory", "ptr", row, "ptr", st.pix, "uptr", s.w * 4, "uptr") != s.w * 4
@@ -292,6 +318,12 @@ BLPaint(g, l, s) {
         if !IsObject(st.pix) || !IsObject(at := BLTempTick(st.pix, s.w, s.h))
             return
         return BLPutPixels(g, BLTempPaint(st.pix, s.w, s.h, at, BLInk(l.div, l.cover, 416, 56, s.dx + 208, 139 - s.yb), BLInk(l.tint, l.grad, s.w, s.h)), s)
+    }
+    if l.file = "pct" {                              ; "73%" in the middle of the bar under the mouse, white with a dark edge
+        y := s.yb - BLSpots()[st.over].yb + 3 - 10, t := st.pc "%"
+        for p in [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1], [0, 2], [1, 2]]
+            RLText(g, t, p[1], y + p[2], s.w, 20, 14, 0xFF160F08)
+        return RLText(g, t, 0, y, s.w, 20, 14, l.tint ? l.tint | 0xFF000000 : 0xFFFFFFFF)
     }
     if l.kind = "bar" {
         if st.level = ""

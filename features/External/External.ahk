@@ -326,7 +326,7 @@ EXAddFiles(files, move) {
             skipped += !EXAdd(list, f)
     }
     EXSave(list)
-    RLTRenderMenu()
+    RLTRenderMenu(), CMPRender()
     if skipped
         EXTip(skipped " skipped (already in the list, RLTools itself, running, or not an .ahk file).")
     else if moved
@@ -400,7 +400,7 @@ EXMore(i, item) {
             list[i] := EXWithGroup(e, "")
     }
     EXSave(list)
-    RLTRenderMenu()
+    RLTRenderMenu(), CMPRender()
 }
 
 EXGroupPicked(i, item) {
@@ -414,7 +414,7 @@ EXGroupNamed(i, text) {
         return
     list[i] := EXWithGroup(list[i], text)
     EXSave(list)
-    RLTRenderMenu()
+    RLTRenderMenu(), CMPRender()
 }
 
 ; a moved-in macro gets a new file name (only those: a file elsewhere is yours to rename)

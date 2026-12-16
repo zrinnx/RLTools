@@ -11,6 +11,7 @@
 ;      off; with OnMessage(0x8090, ...) in it, the key runs that instead while it's on (CMKeyLine, HELP > EXTERNAL).
 ; ============================================================================
 #Include %A_LineFile%\..\MacroLogic.ahk
+#Include %A_LineFile%\..\PanelLogic.ahk
 
 global CMDir := RegExReplace(A_LineFile, "\\[^\\]+$")
 global CMRec := {on: false, pid: 0, hwnd: 0, at: 0, shot: "", size: "", redo: "", marks: 0, saving: false, file: A_Temp "\rlt-macro-recording.txt"}
@@ -35,7 +36,7 @@ CMPanelBack() {                                      ; as it was when RLTools cl
         return
     if !RLTShownNow
         return SetTimer(CMPanelBack, -500)
-    IniRead(RLTINI, "MacroPanel", "Tab", 0) = 1 ? CMTabShow() : CMPanelShow()
+    CMPanelShow()
 }
 
 ; recording or playing: Backwards Run keeps still (it would change the S key's steps)
@@ -73,6 +74,8 @@ CMSet(stored, key, val) {
 
 ; ------------------------------ hotkeys of the macros -------------------------
 CMKeys() {                                           ; macro -> key
+    if IsObject(CMDemo)
+        return CMDemo["keys"]
     m := Map(), m.CaseSense := false, body := ""
     try body := IniRead(RLTINI, "MacroKeys")
     loop parse body, "`n", "`r"
@@ -89,7 +92,8 @@ CMSaveKeys(m) {
             i++, IniWrite(key "|" st, RLTINI, "MacroKeys", "K" i)
     CMBindKeys()
 }
-CMKeyMoved(old, new) {                               ; renamed or moved ("" = gone): its key follows
+CMKeyMoved(old, new) {                               ; renamed or moved ("" = gone): its key and its pin follow
+    CMPinsFollow(old, new)
     m := CMKeys()
     if !m.Has(old)
         return
@@ -293,7 +297,7 @@ CMRecKeep() {
         return EXTip("The recording couldn't be read.")
     try FileDelete CMRec.file
     parts := StrSplit(StrReplace(text, "`r"), "[pics]`n", , 2)
-    if parts[1] = ""
+    if RegExReplace(parts[1], "^\S+ lock \d\n") = ""
         return EXTip("Nothing was recorded. Roblox has to be the active window.")
     pics := parts.Length > 1 ? parts[2] : ""
     set := MLDefaults(MLParse(MLBuild(Map(), parts[1])).events), set["size"] := size
@@ -423,6 +427,7 @@ CMPick(st, item) {
         case item = "EDIT" || item = "EDIT THE STEPS": EXMore(i, "EDIT")
         case SubStr(item, 1, 7) = "HOTKEY:": CMAskKey(st)
         case item = "RENAME": EXMore(i, "RENAME")
+        case item = "GROUP…" || SubStr(item, 1, 12) = "TAKE OUT OF ": EXMore(i, item)
         case item = "COPY THE RLTOOLS KEY LINE":
             A_Clipboard := CMKeyLine
             EXTip("Copied. Paste it near the top of your macro and put your own function's name in it.")

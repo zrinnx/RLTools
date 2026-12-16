@@ -7,7 +7,8 @@
 ;  (delete, after asking) to their left. A checklist = rows split by lines, one per requirement (EdictLogic.ahk,
 ;  from the wiki); hovering one lights it up; clicking one darkens it and strikes its text through (still
 ;  readable). Tallies (Blademaster's 150 Uber grips, Healer's 50 force-feeds and 5 Spire sacrifices): - / + and
-;  crossed off when full. Healer's 15 spells: a list you open (v), numbered spells, + ADD SPELL (pick or type),
+;  crossed off when full (click the number to type it). Under Blademaster's 150: how many accounts that still takes (ECBoost;
+;  user, 2026-12-15), with your Phoenix Flowers and the "let it grip you once" trick (tally pf, x4). Healer's 15 spells: a list you open (v), numbered spells, + ADD SPELL (pick or type),
 ;  (COUNT was removed: user, 2026-12-01).
 ;  Saved in features\EdictChecklist\checklists\<id>.ini (one file per checklist; personal, not in git).
 ; ============================================================================
@@ -267,7 +268,8 @@ ECRender() {
             bx := x + w - right
             ECZones["tm:" it.id] := [bx, y + (h - 24) // 2, 24, 24], RLBox(g, bx, y + (h - 24) // 2, 24, 24, ECHz = "tm:" it.id ? "hover" : "normal")
             RLText(g, "−", bx, y + (h - 24) // 2, 24, 24, 13, RL.ink)
-            RLText(g, n " / " it.max, bx + 26, y, 70, h, 12, n >= it.max ? RL.green : RL.fill)
+            ECZones["tn:" it.id] := [bx + 26, y + (h - 24) // 2, 70, 24]
+            RLText(g, n " / " it.max, bx + 26, y, 70, h, 12, ECHz = "tn:" it.id ? 0xFFFFFFFF : n >= it.max ? RL.green : RL.fill)
             ECZones["tp:" it.id] := [bx + 98, y + (h - 24) // 2, 24, 24], RLBox(g, bx + 98, y + (h - 24) // 2, 24, 24, ECHz = "tp:" it.id ? "hover" : "normal")
             RLText(g, "+", bx + 98, y + (h - 24) // 2, 24, 24, 13, RL.ink)
         } else if it.kind = "spells" {
@@ -278,6 +280,23 @@ ECRender() {
         }
         y += h
         RLChamfer(g, x, y, w, 1, 0, 0x60E6AB71)      ; the line between rows
+        if it.id = "b2" && !done {                   ; the accounts it still takes
+            pf := l.state.tally.Has("pf") ? l.state.tally["pf"] : 0, x4 := l.state.tally.Has("x4") && l.state.tally["x4"]
+            b := ECBoost(l.state.tally.Has("b2") ? l.state.tally["b2"] : 0, pf, x4), bx := x + w - 124
+            RLChamfer(g, x, y + 1, w, 88, 0, 0x30E6AB71)
+            RLText(g, "Phoenix Flowers you have (1 grip each)", x + 14, y + 4, w - 150, 26, 12, RL.fill, 0)
+            for k, z in ["pf-", "pf+"] {
+                zx := bx + (k - 1) * 98, ECZones[z] := [zx, y + 5, 24, 24]
+                RLBox(g, zx, y + 5, 24, 24, ECHz = z ? "hover" : "normal"), RLText(g, k = 1 ? "−" : "+", zx, y + 5, 24, 24, 13, RL.ink)
+            }
+            RLText(g, pf "", bx + 26, y + 4, 70, 26, 12, RL.fill)
+            RLText(g, "Each account grips you once first (+1)", x + 14, y + 32, w - 150, 26, 12, RL.fill, 0)
+            ECZones["x4"] := [bx, y + 33, 122, 24], RLBox(g, bx, y + 33, 122, 24, ECHz = "x4" ? "hover" : x4 ? "selected" : "normal")
+            RLText(g, x4 ? "ON" : "OFF", bx, y + 33, 122, 24, 12, x4 ? RL.green : RL.ink)
+            RLTextFit(g, b.left " to go: " b.sure " accounts for sure (" b.per " each), about " b.avg " on average.", x + 14, y + 60, w - 24, 26, 13, RL.gold, 0, 10)
+            y += 90
+            RLChamfer(g, x, y, w, 1, 0, 0x60E6AB71)
+        }
         if it.kind = "spells" && ECOpenSpells {      ; the spells, numbered, and + ADD SPELL
             for i, n in l.state.spells {
                 RLText(g, i ". " n, x + 24, y, w - 60, 24, 12, RL.fill, 0)
@@ -291,6 +310,14 @@ ECRender() {
             RLChamfer(g, x, y, w, 1, 0, 0x60E6AB71)
         }
     }
+    for z, r in ECZones.Clone()                      ; what's scrolled out of the list can't be clicked
+        if !(z ~= "^(toggle|close|new|plus|trash|tab:.*)$") {
+            t := Max(r[2], cy0), b := Min(r[2] + r[4], cy0 + ch)
+            if b > t
+                ECZones[z] := [r[1], t, r[3], b - t]
+            else
+                ECZones.Delete(z)
+        }
     ECContentH := y + ECRowScroll - cy0
     if ECRowScroll > Max(0, ECContentH - ch) {       ; the list got shorter (spells closed): back into view
         ECRowScroll := Max(0, ECContentH - ch)
@@ -401,6 +428,15 @@ ECZone(z, sx, sy) {
                     n := Max(0, Min(it.max, n))
             l.state.tally[p[2]] := n
             ECSaveState(l)
+        case "tn":
+            for it in ECItems(l.type)
+                if it.id = p[2]
+                    top := it.max
+            return RLTAsk("How many so far? (0 - " top ")", l.state.tally.Has(p[2]) ? l.state.tally[p[2]] : 0
+                , (t) => IsInteger(t := Trim(t)) ? (l.state.tally[p[2]] := Max(0, Min(top, Integer(t))), ECSaveState(l), ECRefresh()) : 0)
+        case "pf-", "pf+":
+            l.state.tally["pf"] := Max(0, (l.state.tally.Has("pf") ? l.state.tally["pf"] : 0) + (z = "pf+" ? 1 : -1)), ECSaveState(l)
+        case "x4": l.state.tally["x4"] := l.state.tally.Has("x4") && l.state.tally["x4"] ? 0 : 1, ECSaveState(l)
         case "sx": ECOpenSpells := !ECOpenSpells
         case "sdel": l.state.spells.RemoveAt(Integer(p[2])), ECSaveState(l)
         case "sadd":

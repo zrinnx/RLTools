@@ -5,6 +5,7 @@
 ;    div = the tile's colour, 0 = as it is), so it is the game's font by itself.
 ;    HOTBAR (kind "hotbar"): the 12 slots' cards, names, borders and keys; its colours are all in grad (HBRead).
 ;    HEALTH's TEXT (div): the colour of the numbers the game writes on it while the mouse is over it; 0 = their white.
+;    HUNGER AND TOX % (kind "bar", file "pct"; user, 2026-12-15): how full the bar under the mouse is; tint = the text's colour, 0 = white.
 ;    TEMPERATURE (kind "bar", file "temp"): the blue-to-red behind its tick. TICK (div) is its moving tick's colour; 0 = it takes a recoloured
 ;    DEF. FRAME's colour by itself, with or without that layer (BLFrame).
 ;  They sit exactly on the HUD (fixed spots, BarLiveLogic.ahk): no moving or resizing.
@@ -67,8 +68,8 @@ BLAny(kind := "") {                                  ; is one showing?
 }
 BLNew(kind, key) {
     s := BLSpots()[key], temp := key = "temp"         ; (the temperature starts violet to orange: one colour would say nothing)
-    return {kind: kind, file: key, div: 0, dx: s.dx, yb: s.yb, w: s.w, h: s.h, name: s.name " Colour", alpha: 100, hidden: false
-        , tint: temp ? 0 : kind = "bar" ? 0xFF6F8FE0 : 0xFFBA0000, keep: false, grad: temp ? "linear,0,100,0,0,1,0~0,FF7A3BFF~100,FFFFB020" : "", ticks: []}
+    return {kind: kind, file: key, div: 0, dx: s.dx, yb: s.yb, w: s.w, h: s.h, name: s.name (key = "pct" ? "" : " Colour"), alpha: 100, hidden: false
+        , tint: temp || key = "pct" ? 0 : kind = "bar" ? 0xFF6F8FE0 : 0xFFBA0000, keep: false, grad: temp ? "linear,0,100,0,0,1,0~0,FF7A3BFF~100,FFFFB020" : "", ticks: []}
 }
 BLNewRange() => {kind: "range", file: "", div: BLRangeDiv(0, 20), dx: -200, yb: 130, w: 400, h: 24, name: "Range", alpha: 100, hidden: false
     , tint: 0xFFFFDDA2, keep: false, grad: "", ticks: []}
@@ -89,6 +90,7 @@ BLFrame() {                                          ; the DEF. FRAME that shows
             return BOHow(l) != "" ? l : ""
     return ""
 }
+BLPctCover() => {row: BLGet("hunger").row * 100 + BLGet("tox").row, cover: BLGet("hunger").cover "/" BLGet("tox").cover}
 BLTickInk(t, how) {
     t.div := IsNumber(how) ? how : 0, t.cover := IsNumber(how) ? "" : how
     return t
@@ -132,7 +134,7 @@ BLSyncPart(part, run_) {
     live := []
     for l in BOLayers
         if BLShows(l) && BLPartOf(l) = part
-            st := BLGet(l.file), live.Push({kind: l.kind, file: l.file, tint: l.tint, div: l.div, alpha: BOLayerAlpha(l), grad: l.grad, row: st.row, cover: st.cover})
+            st := l.file = "pct" ? BLPctCover() : BLGet(l.file), live.Push({kind: l.kind, file: l.file, tint: l.tint, div: l.div, alpha: BOLayerAlpha(l), grad: l.grad, row: st.row, cover: st.cover})
     if !part && IsObject(l := BLFrame()) {           ; the temperature's tick: on its own layer(s), or one of its own,
         how := BOHow(l), has := false                 ; last, so the layers' windows keep their numbers (BLWinOf)
         for t in live
@@ -196,12 +198,15 @@ BLLookShift(cx, cy, cw, ch) {
 BLCoverStart() {
     c := Map()
     for l in BOLayers
-        if l.kind = "bar" && l.file != "temp" && BLSpots().Has(l.file) && !c.Has(l.file) {
-            s := BLSpots()[l.file], rows := []
-            for f in (s.h > 10 ? [0.5, 0.3, 0.7] : [0.5, 0.34, 0.67])
-                rows.Push({y: Floor(s.h * f), at: Map()})
-            c[l.file] := rows
-        }
+        if l.kind = "bar" && l.file != "temp" && BLSpots().Has(l.file)
+            for key in (l.file = "pct" ? ["hunger", "tox"] : [l.file]) {
+                if c.Has(key)
+                    continue
+                s := BLSpots()[key], rows := []
+                for f in (s.h > 10 ? [0.5, 0.3, 0.7] : [0.5, 0.34, 0.67])
+                    rows.Push({y: Floor(s.h * f), at: Map()})
+                c[key] := rows
+            }
     return c
 }
 BLCoverAdd(c, bmp, r, cx, cy, cw, ch) {

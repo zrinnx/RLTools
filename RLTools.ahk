@@ -15,7 +15,7 @@ SendMode "Event"
 SetKeyDelay 40, 40
 SetMouseDelay 15
 
-global RLTVersion := "0.2.40"
+global RLTVersion := "0.2.41"
 ; --preview never shows an error box (it runs while the user plays): the error goes to a file and stdout, then it quits
 if A_Args.Length && A_Args[1] = "--preview"
     OnError((e, *) => (FileAppend("PREVIEW ERROR " e.Message " " e.Extra " (" e.What ", line " e.Line " in " e.File ")`n"
@@ -250,17 +250,25 @@ RLTPreview(dir) {
     EXDemo := []
     loop 12
         EXDemo.Push("macros\" StrSplit("Bank Run|Alt to AFK Spot|Loot Circle|Shinobi", "|")[Mod(A_Index, 4) + 1] " " A_Index ".ahk")
-    EXDemo[2] := A_ScriptFullPath, CMPTop := 1, RLTPreviewFile := dir "\macro-panel.png"
+    EXDemo[2] := A_ScriptFullPath, EXDemo[3] .= "|Farming", EXDemo[5] .= "|Farming", EXDemo[7] .= "|PvP"
+    global CMDemo := Map("Pins", "m:" EXStored(EXDemo[1]) "|g:PvP", "Groups", "Trinkets", "keys", Map(EXStored(EXDemo[1]), "F6", EXStored(EXDemo[4]), "^F9"))
+    CMPTop := 0, CMP.x := A_ScreenWidth - 5, CMP.y := 300, RLTPreviewFile := dir "\macro-panel.png"
     CMPRender()
+    global CMPHz := "zrow:2"
+    CMP.x := 5, RLTPreviewFile := dir "\macro-panel-left.png"
+    CMPRender()
+    CMPHz := "pin:6", CMP.x := A_ScreenWidth - 5, CMP.open := false, RLTPreviewFile := dir "\macro-panel-hover.png"
+    CMPRender()
+    CMP.open := true, CMPHz := "", CMP.drag := {k: 7, y: 130, to: 5, after: true, end: false}, RLTPreviewFile := dir "\macro-panel-drag.png"
+    CMPRender()
+    CMP.drag := "", CMDemo := ""
     CMEdit := {stored: "macros\Alt to AFK Spot.ahk", len: 83000, n: 1240, pics: 1, shot: true, set: Map("camera", "locked", "clicks", 1, "wasd", 1
-        , "ping", 100, "repeat", 1, "align", 1, "note", "Stand on the crate and face the gate.", "size", "1920x1080")}
+        , "ping", 100, "repeat", 1, "align", 1, "note", "Stand on the crate and face the gate.", "size", "1920x1080", "turn", 100)}
     RLTPreviewFile := dir "\macro-settings.png"
     CMERender()
     CMAl.path := "macros\Alt to AFK Spot.ahk", CMAl.note := "Stand on the crate, face the gate, zoom all the way out, then start.", CMAl.size := "1280x720"
     RLTPreviewFile := dir "\macro-align.png"
     CMAlignDraw()
-    RLTPreviewFile := dir "\macro-tab.png"
-    CMTabDraw(false)
     CMRec.at := A_TickCount - 75000, CMRec.marks := 2, RLTPreviewFile := dir "\macro-sign.png"
     CMSignDraw()
     EXDemo := ""
@@ -436,7 +444,7 @@ RLTPreview(dir) {
     ECLists := [], ECShown := true
     RLTPreviewFile := dir "\edict-empty.png"
     ECRender()
-    bm := {file: "", title: "Blademaster run", type: "Blademaster", state: {checked: Map("b1", 1), tally: Map("b2", 87), spells: []}}
+    bm := {file: "", title: "Blademaster run", type: "Blademaster", state: {checked: Map("b1", 1), tally: Map("b2", 87, "pf", 2, "x4", 1), spells: []}}
     he := {file: "", title: "Healer", type: "Healer", state: {checked: Map("h3", 1), tally: Map("h1", 50, "h6", 2)
         , spells: ["Ignis", "Gelidus", "Celeritas", "Armis", "Velo"]}}
     ECLists := [bm, he, {file: "", title: "Seer try 2", type: "Seer", state: {checked: Map(), tally: Map(), spells: []}}], ECSel := 1
@@ -720,7 +728,7 @@ RLTResetPositions() {
 
 ; the tray item activates the menu, so it stays visible even if Roblox isn't open
 ; ------------------------------ panels: kept open while tabbed out; Esc closes the active one -----------
-RLTPanels() => [RLTMenu, MOPanel, BOPanel, BOTkPanel, HEWin, SWPicker, OBEd, OBPx, TRPanel, KCPanel, ECWin, ACPanel, IHPanel, GRWin, SDWin, HLWin, HPWin, CMPanel, CMTab, CMEWin]
+RLTPanels() => [RLTMenu, MOPanel, BOPanel, BOTkPanel, HEWin, SWPicker, OBEd, OBPx, TRPanel, KCPanel, ECWin, ACPanel, IHPanel, GRWin, SDWin, HLWin, HPWin, CMPanel, CMEWin]
 
 ; the visible panels (plus the ask box / dropdown when withAsk), front one first (test run 12: a panel still
 ; opened under another sometimes; coming back from a tab-out re-showed them in list order)
@@ -778,7 +786,7 @@ RLTPosNames() {
         m := Map()
         for p in [[MOPanel, "ManaCustomize"], [BOPanel, "GeneralOverlay"], [SWPicker, "Picker"], [TRPanel, "Training"]
                 , [KCPanel, "KillCounter"], [OBEd, "Builder"], [OBPx, "PixelEditor"], [IHPanel, "InvHighlight"], [GRWin, "Gradient"], [SDWin, "ScreenDraw"], [HEWin, "HotbarEditor"], [HLWin, "Tutorial"], [HPWin, "Help"]
-                , [CMPanel, "MacroPanel"], [CMEWin, "MacroSettings"]]
+                , [CMEWin, "MacroSettings"]]
             if IsObject(p[1])
                 m[p[1].Hwnd] := p[2]
     }

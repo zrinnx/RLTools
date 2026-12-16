@@ -154,7 +154,9 @@ KILL COUNTER
 
 EDICT CHECKLIST
   Checklists for the Seer, Healer and Blademaster edicts. OPEN, create one, give it a title. Click a row to cross
-  it off. Some rows have a tally with + and -, or a list of spells. The icon in its corner hides and shows it.
+  it off. Some rows have a tally with + and - (click the number to type it), or a list of spells. Under Blademaster's 150
+  grips it works out how many accounts you still need: for sure, and on average. Tell it how many Phoenix Flowers you
+  have, and whether you let each account grip you once first (that gives 1 more grip per account). The icon in its corner hides and shows it.
 
 
 4. GUI
@@ -191,6 +193,8 @@ GENERAL OVERLAY
               outline's colour. Save a General Overlay preset per account to switch names.
   DEF. FRAME  the game's own frame, so you can recolour it. The temperature's moving tick takes its colour too.
               RECOLOUR > TEMPERATURE > TICK gives the tick a colour of its own.
+  % OVER HUNGER / TOX   (under RECOLOUR) how full the hunger or toxicity bar is, in %, while your mouse is over it. It
+              works with and without a recolour; C = the text's colour.
   HEALTH TEXT the numbers the game shows on the health bar while your mouse is over it stay readable on a recoloured
               bar. RECOLOUR > HEALTH > TEXT gives them a colour of their own.
   PIXEL ART   DRAW ON A GRID, or DRAW ON SCREEN: on a close-up picture of your game, and
@@ -242,6 +246,8 @@ its settings open:
   HOTKEY       starts the macro; the same key stops it.
   CAMERA       LOCKED TO ROUTE: plays your camera turns, and your own mouse can't turn it meanwhile. For walking routes.
                RECORDED: plays your turns, your mouse stays free. OFF: the macro never turns the camera.
+  CAMERA SPEED 100 % plays your turns exactly as recorded. Lower it if they go too far in game, raise it if they stop short
+               (your sensitivity in Roblox has to be the same as when you recorded).
   MOUSE CLICKS plays your clicks and where the mouse was.
   LINE UP FIRST  shows your screen from when you recorded, see-through over the game, with your INSTRUCTIONS. Walk and
                look until both match, then START (or F7). PICTURE: over the game, in the corner, or off.
@@ -255,13 +261,19 @@ Waiting for something: while recording, put the mouse on it (a menu, a button) a
 on there only when it sees that again. After 20 seconds it stops.
 For a good route: start standing still, at the same window size and FPS as later, and don't touch the mouse while it
 plays. The game's physics differ a little each time, so long routes can drift: walk against a wall now and then.
+Shift lock: the macro starts only with shift lock (or first person) as it was when you recorded, and tells you which.
 Turn off other macros that press keys while you record. The macro's file holds the start picture: look at it before you
 share the macro.
 
 MACRO PANEL
-PANEL shows a small list of all your macros over the game. The red dot records. Every macro has an edit icon (settings,
-hotkey, rename, delete) and a run icon. The arrow closes the list into a tab at the side of the screen: click the
-tab to open it, drag it to move it.
+PANEL shows all your macros at the side of the screen. The tab on its edge is always there: click it and the panel slides
+out or back in. Drag the tab, or the panel's top, to move it up, down or to the other side. The tab's dot is green while
+a macro is on and red while you record.
+Every macro has an edit icon (settings, hotkey, group, rename, delete) and a run icon. With the mouse over a row you also get:
+  ARROWS       move it one place up or down.
+  PIN          keeps the macro or group at the very top.
+You can drag a row too: onto a group's macros or name to put it in that group, between others to take it out. A group
+moves with everything in it. Click a group's name to fold it. The three dots: ADD MACRO, NEW GROUP, turn the panel off.
 
 A HOTKEY FOR YOUR OWN .AHK MACROS
 MORE > HOTKEY gives any macro a key that turns it ON or OFF. To let the key run one of its functions instead, while it's
