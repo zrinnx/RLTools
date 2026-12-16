@@ -110,7 +110,10 @@ BLLook() {
             DllCall("RtlMoveMemory", "ptr", row, "ptr", gr.buf.Ptr + ((y + st.row) * gr.w + x) * 4, "uptr", s.w * 4)
             if !IsObject(st.pix) || st.sig != sig || DllCall("ntdll\RtlCompareMemory", "ptr", row, "ptr", st.pix, "uptr", s.w * 4, "uptr") != s.w * 4
                 st.level := BLLevel(BLCells(l.file, gr, x, y + st.row, s.w, st.cover), st.level), st.pix := row, st.sig := sig
-            show := st.level != "" && st.level > 0 && (l.tint || l.grad != ""), key := show ? st.level : "-"      ; (no colour = ORIGINAL)
+            colour := l.tint || l.grad != "", txt := ""                  ; (no colour = ORIGINAL)
+            if l.file = "health" && (colour || l.div)
+                txt := BLTextLook(st, gr, x, y, s)
+            show := st.level != "" && (st.level > 0 && colour || IsObject(txt)), key := show ? st.level "|" (IsObject(txt) ? st.txtN : "") : "-"
         } else {
             if show := d != "" || l.file = "temp" {
                 pix := Buffer(s.w * s.h * 4)
@@ -291,10 +294,15 @@ BLPaint(g, l, s) {
         return BLPutPixels(g, BLTempPaint(st.pix, s.w, s.h, at, BLInk(l.div, l.cover, 416, 56, s.dx + 208, 139 - s.yb), BLInk(l.tint, l.grad, s.w, s.h)), s)
     }
     if l.kind = "bar" {
-        if st.level = "" || st.level < 1 || !(art := BLBarArt(l, s))
+        if st.level = ""
             return
-        return DllCall("gdiplus\GdipDrawImageRectRectI", "ptr", g, "ptr", art, "int", 0, "int", 0, "int", st.level, "int", s.h
-            , "int", 0, "int", 0, "int", st.level, "int", s.h, "int", 2, "ptr", 0, "ptr", 0, "ptr", 0)
+        art := l.tint || l.grad != "" ? BLBarArt(l, s) : 0
+        if art && st.level > 0
+            DllCall("gdiplus\GdipDrawImageRectRectI", "ptr", g, "ptr", art, "int", 0, "int", 0, "int", st.level, "int", s.h
+                , "int", 0, "int", 0, "int", st.level, "int", s.h, "int", 2, "ptr", 0, "ptr", 0, "ptr", 0)
+        if l.file = "health" && st.HasOwnProp("txt") && IsObject(st.txt)
+            BLPaintText(g, l, s, st, art)
+        return
     }
     if !IsObject(st.pix)
         return
@@ -309,6 +317,55 @@ BLPaint(g, l, s) {
             num := IsObject(o) ? GRAt(o, GRSpot(geo, x, y)) : l.tint
             NumPut("uint", BLTint(NumGet(st.pix, (y * s.w + x) * 4, "uint") & 0xFFFFFF, num, l.div, BLEdge(x, y, s.h)), out, (y * s.w + x) * 4)
         }
+    }
+    BLPutPixels(g, out, s)
+}
+; the health numbers, read again when their part of the bar changed; "" = not there (the mouse isn't over the bar)
+BLTextLook(st, gr, x, y, s) {
+    if st.level = ""
+        return (st.txtSig := "", st.txt := "")
+    pix := Buffer(s.w * s.h * 4), a := BLTextArea(), same := st.HasOwnProp("txtPix") && st.txtSig = (sig := st.cover "|" st.row)
+    if !st.HasOwnProp("txtPix")
+        st.txtN := 0, st.txt := "", sig := st.cover "|" st.row
+    loop s.h
+        DllCall("RtlMoveMemory", "ptr", pix.Ptr + (A_Index - 1) * s.w * 4, "ptr", gr.buf.Ptr + ((y + A_Index - 1) * gr.w + x) * 4, "uptr", s.w * 4)
+    if same
+        loop a.h
+            if DllCall("ntdll\RtlCompareMemory", "ptr", pix.Ptr + (at := ((a.y + A_Index - 1) * s.w + a.x) * 4), "ptr", st.txtPix.Ptr + at, "uptr", a.w * 4, "uptr") != a.w * 4 {
+                same := false
+                break
+            }
+    if same && (!IsObject(st.txt) || st.txtLevel = st.level)
+        return st.txt
+    txt := BLTextRead(pix, s.w, s.h, st.level, st.cover)
+    if IsObject(txt) {                               ; the letters can hide the bar's edge in the middle row: above and below them it's free
+        for r in [4, 21]
+            loop st.row != r ? s.w - st.level : 0
+                if BLIsFill("health", NumGet(pix, (r * s.w + s.w - A_Index) * 4, "uint")) {
+                    st.level := s.w - A_Index + 1
+                    break
+                }
+        txt := BLTextRead(pix, s.w, s.h, st.level, st.cover)
+    }
+    st.txtPix := pix, st.txtSig := sig, st.txtLevel := st.level
+    if IsObject(txt) || IsObject(st.txt)
+        st.txtN++
+    return st.txt := txt
+}
+; over the recoloured bar: the numbers with their shadow, in the layer's TEXT colour (div, 0 = the game's white)
+BLPaintText(g, l, s, st, art) {
+    ink := l.div ? l.div : 0xFFFFFFFF, out := Buffer(s.w * s.h * 4, 0), argb := 0
+    for p in st.txt {
+        if p[1] < st.level {
+            if art
+                DllCall("gdiplus\GdipBitmapGetPixel", "ptr", art, "int", p[1], "int", p[2], "uint*", &argb)
+            else
+                argb := NumGet(st.txtPix, (p[2] * s.w + 20) * 4, "uint")
+        } else if l.div
+            argb := 0x57444D
+        else                                         ; on the empty part the game's own shows
+            continue
+        NumPut("uint", BLTextMix(argb, p[3], p[4], ink), out, (p[2] * s.w + p[1]) * 4)
     }
     BLPutPixels(g, out, s)
 }

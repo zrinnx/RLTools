@@ -4,9 +4,9 @@
 ;  slower Windows 10 PC the "/" came only now and then, and keeping you moving while it pressed it failed now and then
 ;  too (the same fix as Backwards Run's keys). Here nothing else runs.
 ;    It looks for the Gate box (its taught title, gate-title.png) every 40 / 20 / 10 ms (NORMAL / FAST / INSTANT). When it
-;    opens, it presses "/" once, unless you're typing already; NORMAL and FAST wait until you let go of the movement keys
-;    and the mouse. INSTANT doesn't wait: held keys keep you moving, their repeats don't type into the box, and letting go
-;    of one reaches Roblox at once (GSHoldBack).
+;    opens, it presses "/" once, unless you're typing already. Held keys keep you moving at every speed (user, 2026-12-15;
+;    before, only INSTANT): their repeats don't type into the box, and letting go of one reaches Roblox at once (GSHoldBack).
+;    Only a held left button is waited for (a click outside the box closes its typing); turning with the right one is fine.
 ;  It also draws the quick-selection menu (2026-12-10): numbered buttons under the Gate box while it's open (RLTools types the
 ;  numbers' locations; a click on a button is sent to RLTools, 0x8046 with its number). It runs for either one.
 ;  Started with RLTools' window and settings.ini as its arguments. Messages: it sends 0x8041 (its window) and 0x8045 ("/"
@@ -28,7 +28,7 @@ GroupAdd "Roblox", "ahk_exe Windows10Universal.exe"
 global GSHost := A_Args.Length ? Integer(A_Args[1]) : 0, GSIni := A_Args.Length > 1 ? A_Args[2] : ""
 global GSPng := RegExReplace(A_LineFile, "\\[^\\]+$") "\gate-title.png"
 global GSPaused := true, GSTyping := false, GSSpeed := 0, GSTitle := "", GSAt := "", GSNextLook := 0, GSNextFind := 0
-global GSSt := {seen: 0, done: false}
+global GSSt := {seen: 0, done: false}, GSSpots := "", GSSize := "" 
 global GSSlashOn := false, GSQuickOn := false, GSQuick := {slots: [], color: 0}, GSMenu := "", GSMenuKey := "", GSRects := [], GSDown := false
 global GSMenuBmp := 0, GSMenuBmpKey := ""             ; the buttons, drawn once (shown at once when the box opens)
 if !DllCall("IsWindow", "ptr", GSHost)
@@ -54,9 +54,8 @@ GSState(wParam, lParam, *) {
     return 0
 }
 GSReload() {
-    global GSTitle := "", GSAt := "", GSMenuKey := ""
-    if GSIni != "" && RegExMatch(IniRead(GSIni, "GateAutofill", "TitleSpot", ""), "^(-?\d+),(-?\d+)$", &m)
-        GSAt := [Integer(m[1]), Integer(m[2])]
+    global GSTitle := "", GSAt := "", GSMenuKey := "", GSSize := ""
+    global GSSpots := GSIni != "" ? IniRead(GSIni, "GateAutofill", "TitleSpots", "") : ""      ; (GSBoxSeen takes its size's)
     if GSIni = ""
         return
     n := Max(3, Min(5, Integer(IniRead(GSIni, "GateAutofill", "QuickN", 3)))), GSQuick.slots := []
@@ -88,17 +87,17 @@ GSTick() {
     if !GSSlashOn
         return
     if open && !GSSt.done {
-        for k in ["w", "a", "s", "d", "q", "e", "f", "g", "Space"]
+        for k in GAMoveKeys
             if GetKeyState(k, "P")
                 keys.Push(k)
-        mouse := GetKeyState("LButton", "P") || GetKeyState("RButton", "P")
+        mouse := GetKeyState("LButton", "P")
     }
-    if !GASlashStep(GSSt, open, GSTyping, mouse || GSSpeed < 2 && keys.Length, GSSpeed ? 1 : 2, 320)
+    if !GASlashStep(GSSt, open, GSTyping, mouse, GSSpeed ? 1 : 2, 320)
         return
     if keys.Length
         GSHoldBack(keys)                             ; (first: a repeat can't slip into the box meanwhile)
     SetKeyDelay 0, 20
-    SendEvent "/"
+    SendEvent "{Blind}/"                             ; (Blind: a held Shift or Ctrl isn't let go of for it, as with your own "/")
     GSTyping := true
     DllCall("PostMessage", "ptr", GSHost, "uint", 0x8045, "ptr", 0, "ptr", 0)    ; RLTools listens like after your own "/"
 }
@@ -117,6 +116,9 @@ GSBoxSeen() {
     catch
         return false
     t := GSTitle, mx := wx + ww // 2, my := wy + wh // 2
+    global GSSize, GSSpots
+    if GSSize != ww "x" wh                           ; another window size: the box sits elsewhere
+        GSSize := ww "x" wh, GSAt := GASpotGet(GSSpots, GSSize), GSNextLook := GSNextFind := 0
     if IsObject(GSAt) {
         gw := t.w + 4, gh := t.h + 4
         if IsObject(at := GATitleFind(t, {w: gw, h: gh, buf: RLTGrab(mx + GSAt[1] - 2, my + GSAt[2] - 2, gw, gh).buf})) {
@@ -130,21 +132,21 @@ GSBoxSeen() {
     GSNextLook := A_TickCount + (IsObject(GSAt) ? (GSQuickOn ? [300, 200, 150] : [1000, 600, 300])[GSSpeed + 1] : 600)
     half := t.w // 2 + 80
     hit := false
-    try hit := ImageSearch(&fx, &fy, Max(wx, mx - half), wy + wh // 8, Min(wx + ww, mx + half), wy + wh * 5 // 8, "*60 *TransFF00FF " GSPng)
+    try hit := ImageSearch(&fx, &fy, Max(wx, mx - half), wy, Min(wx + ww, mx + half), wy + wh * 5 // 8, "*60 *TransFF00FF " GSPng)
     if !hit || !GATitleHere(t, RLTGrab(fx, fy, t.w, t.h)) {
-        if IsObject(GSAt) || A_TickCount < GSNextFind
+        if A_TickCount < GSNextFind
             return false
-        GSNextFind := A_TickCount + 1500
-        x0 := mx - t.w // 2 - 6, y0 := wy + wh // 8, gw := t.w + 12, gh := wh // 2
+        GSNextFind := A_TickCount + (IsObject(GSAt) ? 5000 : 1500)     ; (it's slower: seldom once the spot is known)
+        x0 := mx - t.w // 2 - 6, y0 := wy, gw := t.w + 12, gh := wh * 5 // 8
         if !IsObject(at := GATitleFind(t, {w: gw, h: gh, buf: RLTGrab(x0, y0, gw, gh).buf}))
             return false
         fx := x0 + at[1], fy := y0 + at[2]
     }
-    GSAt := [fx - mx, fy - my]
+    GSAt := [fx - mx, fy - my], GSSpots := GASpotPut(GSSpots, GSSize, GSAt)
     return true
 }
 
-; INSTANT: keys still held down keep you moving, as with your own "/" (user, 2026-12-09), but their repeats don't type into
+; Keys still held down keep you moving, as with your own "/" (user, 2026-12-09), but their repeats don't type into
 ; the box. Letting go of one reaches Roblox at once (you stop), and pressing it again types it ("s" let go of, then "sk").
 GSHoldBack(keys) {
     static guard := "", left := Map()
@@ -157,19 +159,22 @@ GSHoldBack(keys) {
     guard.OnKeyUp := Up
     guard.OnEnd := Ended
     guard.Start()
+    for k in keys                                    ; let go of just before it started: not held back any more
+        if !GetKeyState(k, "P")
+            Up(guard, GetKeyVK(k), 0)
     Up(ih, vk, sc) {
         if !left.Has(vk)
             return
         k := left.Delete(vk)
         ih.KeyOpt("{" k "}", "-S -N")
-        SendEvent "{" k " up}"                       ; its key-up was held back: Roblox gets it now
+        SendEvent "{Blind}{" k " up}"                ; its key-up was held back: Roblox gets it now
         if !left.Count
             ih.Stop()
     }
     Ended(ih) {                                      ; (10 s, or a new box): none stays held in Roblox
         for vk, k in left.Clone()
             if !GetKeyState(k, "P")
-                SendEvent "{" k " up}"
+                SendEvent "{Blind}{" k " up}"
         left.Clear()
     }
 }

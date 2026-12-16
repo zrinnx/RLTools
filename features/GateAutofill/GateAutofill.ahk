@@ -33,7 +33,7 @@ global GAHook := ""
 global GASlash := IniRead(RLTINI, "GateAutofill", "AutoSlash", 0) = 1
 global GATitle := "", GANextLook := 0
 ; where the title was last time, from the window's middle (kept between sessions: the first Gate is as quick)
-global GAAt := RegExMatch(IniRead(RLTINI, "GateAutofill", "TitleSpot", ""), "^(-?\d+),(-?\d+)$", &gaM) ? [Integer(gaM[1]), Integer(gaM[2])] : ""
+global GAAt := "", GASize := ""                      ; (read for the window's size: GABoxSeen)
 ; how fast (user, 2026-12-08): 0 NORMAL: two looks 40 ms apart, waits until you let go of the movement keys. 1 FAST: one
 ; look every 20 ms. 2 INSTANT: one look every 10 ms; held keys keep you moving and stay out of the box. The looking and
 ; pressing is GateSlashRun.ahk, a small program of its own (2026-12-09, why: see there); this file starts it and tells it
@@ -135,6 +135,9 @@ GABoxSeen(now := false, quick := false) {
     catch
         return false
     t := GATitle, mx := wx + ww // 2, my := wy + wh // 2
+    global GASize
+    if GASize != ww "x" wh                           ; another window size: the box sits elsewhere
+        GASize := ww "x" wh, GAAt := GASpotGet(IniRead(RLTINI, "GateAutofill", "TitleSpots", ""), GASize)
     if IsObject(GAAt) {                              ; where it was, give or take 2 px (the auto "/" missed a box 1 px off, Win10 PC 2026-12-09)
         gw := t.w + 4, gh := t.h + 4
         if IsObject(at := GATitleFind(t, {w: gw, h: gh, buf: RLTGrab(mx + GAAt[1] - 2, my + GAAt[2] - 2, gw, gh).buf})) {
@@ -148,19 +151,19 @@ GABoxSeen(now := false, quick := false) {
     GANextLook := A_TickCount + (IsObject(GAAt) ? [1000, 600, 300][GASpeed + 1] : 600)
     half := t.w // 2 + 80                            ; its text is centred
     hit := false
-    try hit := ImageSearch(&fx, &fy, Max(wx, mx - half), wy + wh // 8, Min(wx + ww, mx + half), wy + wh * 5 // 8, "*60 *TransFF00FF " GATitlePng)
+    try hit := ImageSearch(&fx, &fy, Max(wx, mx - half), wy, Min(wx + ww, mx + half), wy + wh * 5 // 8, "*60 *TransFF00FF " GATitlePng)
     if !hit || !GATitleHere(t, RLTGrab(fx, fy, t.w, t.h)) {      ; nothing, or only something white: the title may still be there
         static nextFind := 0
         if !now && (IsObject(GAAt) || A_TickCount < nextFind)      ; (slower: only until its place is known, or when you press /)
             return false
         nextFind := A_TickCount + 1500
-        x0 := mx - t.w // 2 - 6, y0 := wy + wh // 8, gw := t.w + 12, gh := wh // 2          ; its text is centred
+        x0 := mx - t.w // 2 - 6, y0 := wy, gw := t.w + 12, gh := wh * 5 // 8          ; its text is centred
         if !IsObject(at := GATitleFind(t, {w: gw, h: gh, buf: RLTGrab(x0, y0, gw, gh).buf}))
             return false
         fx := x0 + at[1], fy := y0 + at[2]
     }
     GAAt := [fx - mx, fy - my]
-    IniWrite GAAt[1] "," GAAt[2], RLTINI, "GateAutofill", "TitleSpot"              ; (TitleAt, before 2026-12-08, could be a white spot)
+    IniWrite GASpotPut(IniRead(RLTINI, "GateAutofill", "TitleSpots", ""), GASize, GAAt), RLTINI, "GateAutofill", "TitleSpots"
     GASlashReload()
     return true
 }
@@ -386,6 +389,10 @@ GAStartFill() {
 GAFill(dest, guard, st) {
     Thread "NoTimers"                               ; nothing else of RLTools in between (the typed letters sat there meanwhile)
     global GAFilling, GAOpen
+    held := []
+    for k in GAMoveKeys                             ; the keys you hold now (not another macro's)
+        if GetKeyState(k, "P")
+            held.Push(k)
     try {
         Sleep 25                                    ; let the user's last key-up reach Roblox first
         n := StrLen(GABuf) + GAMore, GAOpen := false    ; everything typed until your keys were held back
@@ -400,6 +407,9 @@ GAFill(dest, guard, st) {
             GAPaste(dest, () => GAEnterNow(GAAutoEnter || st.enter))
     } finally
         guard.Stop(), GAFilling := false, GAOpen := false
+    for k in held                                    ; let go of while your keys were held back: Roblox never saw it (it kept walking)
+        if GetKeyState(k) && !GetKeyState(k, "P")
+            SendEvent "{Blind}{" k " up}"
     if st.enter && !GAAutoEnter && !GAEntered      ; pressed while the clipboard was being put back
         GAEnterNow(true)
 }
@@ -440,9 +450,9 @@ GASetup() {
 }
 
 GASetTitle(x, y, w, h) {
-    global GATitle := "", GAAt := ""                 ; (read again)
+    global GATitle := "", GAAt := "", GASize := ""   ; (read again)
     ok := RLTSaveMask(x, y, w, h, GATitlePng, GAIsWhite)
-    IniDelete RLTINI, "GateAutofill", "TitleSpot"
+    try IniDelete RLTINI, "GateAutofill", "TitleSpots"
     GASlashReload()
     ToolTip ok ? "Gate Autofill is set up." : "No white text in that box. Try again from SET UP.", x, y + h + 8
     SetTimer () => ToolTip(), -2500

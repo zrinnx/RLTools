@@ -33,7 +33,7 @@ PRSetupKey(section, key) {
     if section = "Presets"
         return key = "Global"
     if section = "GateAutofill"
-        return key = "TitleAt" || key = "TitleSpot"                       ; where the Gate box was seen
+        return key = "TitleAt" || key = "TitleSpot" || key = "TitleSpots"                       ; where the Gate box was seen
     if section = "MenuMacro"
         return key = "Button"                        ; a screen box, like the hotbar
     return false

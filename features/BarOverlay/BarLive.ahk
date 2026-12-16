@@ -4,6 +4,7 @@
 ;    follows the bar. LIVES / DAYS COLOUR (kind "count"): the game's own number, recoloured (tint / grad = the number,
 ;    div = the tile's colour, 0 = as it is), so it is the game's font by itself.
 ;    HOTBAR (kind "hotbar"): the 12 slots' cards, names, borders and keys; its colours are all in grad (HBRead).
+;    HEALTH's TEXT (div): the colour of the numbers the game writes on it while the mouse is over it; 0 = their white.
 ;    TEMPERATURE (kind "bar", file "temp"): the blue-to-red behind its tick. TICK (div) is its moving tick's colour; 0 = it takes a recoloured
 ;    DEF. FRAME's colour by itself, with or without that layer (BLFrame).
 ;  They sit exactly on the HUD (fixed spots, BarLiveLogic.ahk): no moving or resizing.

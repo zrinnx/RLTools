@@ -604,11 +604,11 @@ BORenderPanel() {
             RLText(g, l.div " PARTS", x, y + 3, 70, 26, 11, RL.ink), x += 74
         }
         ; image: ASSET swaps its picture; bar ticks: EDIT opens the tick editor (user, 2026-11-30); range: its from - to;
-        ; lives / days: the tile's colour; temperature: its tick's
-        if l.kind != "bar" || l.file = "temp" {
+        ; lives / days: the tile's colour; temperature: its tick's; health: the numbers on it
+        if l.kind != "bar" || l.file = "temp" || l.file = "health" {
             BOPZones["pic:" i] := [x, y + 3, 66, 26], RLBox(g, x, y + 3, 66, 26, "normal")
             rg := l.kind = "range" ? BLRange(l.div) : ""
-            RLText(g, l.kind = "ticks" ? "EDIT" : l.kind = "range" ? rg.a "-" rg.b " %" : l.kind = "count" ? "TILE" : l.kind = "bar" ? "TICK" : l.kind = "hotbar" ? "EDIT" : l.kind = "name" ? "TEXT" : BOIsArt(l.file) ? "DRAW ▾" : "ASSET"
+            RLText(g, l.kind = "ticks" ? "EDIT" : l.kind = "range" ? rg.a "-" rg.b " %" : l.kind = "count" ? "TILE" : l.kind = "bar" ? (l.file = "health" ? "TEXT" : "TICK") : l.kind = "hotbar" ? "EDIT" : l.kind = "name" ? "TEXT" : BOIsArt(l.file) ? "DRAW ▾" : "ASSET"
                 , x, y + 3, 66, 26, 11, RL.ink), x += 70
         }
         BOPZones["op:" i] := [x, y + 3, 16, 26], RLBox(g, x, y + 3, 16, 26, "normal"), RLTOpacityIcon(g, x + 4, y + 12)
@@ -865,7 +865,7 @@ BOTilePick(l, item) {
         return OBScreenPick(Put)
     if item = "CUSTOM…" {
         BOPanel.Opt("+OwnDialogs")
-        if c := OBAskColor(l.div ? l.div : l.kind = "name" ? 0xFF423529 : l.file = "temp" ? 0xFFE5B779 : 0xFFFFF3E2)
+        if c := OBAskColor(l.div ? l.div : l.kind = "name" ? 0xFF423529 : l.file = "temp" ? 0xFFE5B779 : l.file = "health" ? 0xFFFFFFFF : 0xFFFFF3E2)
             Put(c)
         return
     }

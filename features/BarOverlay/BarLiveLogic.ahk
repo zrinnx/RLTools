@@ -168,6 +168,61 @@ BLTempPaint(pix, w, h, at, tick, back) {
     return out
 }
 
+; the health numbers the game writes on the bar while the mouse is over it ("124/124 (100%)", user's screenshots, 2026-12-15): white
+; letters with a black shadow, in the middle. BLTextArea: where, in the bar's 400 x 24.
+BLTextArea() => {x: 120, y: 5, w: 160, h: 17}
+; pix = the bar's picture (w x h); level = its filled columns; cover = columns under other layers ("c"). Each pixel of the
+; text -> [x, y, t, k]: t = how much of it is letter (0-1), k = how much of the bar shows (less in the shadow). "" = no text.
+BLTextRead(pix, w, h, level, cover := "") {
+    static shade := BLSpots()["health"].shade
+    a := BLTextArea(), bright := 0
+    for y in [8, 11, 14]
+        loop a.w {
+            x := a.x + A_Index - 1, c := NumGet(pix, (y * w + x) * 4, "uint")
+            bright += Min(c >> 16 & 255, c >> 8 & 255, c & 255) >= 0x90 && SubStr(cover, x + 1, 1) != "c"
+        }
+    if bright < 8 || bright > a.w * 3 * 0.6          ; no letters, or something big and bright is over the bar
+        return ""
+    ref := 0                                         ; a filled column away from the text: each row's own red
+    loop Min(60, level) {
+        x := 19 + A_Index
+        if x < level && SubStr(cover, x + 1, 1) != "c" && BLIsFill("health", NumGet(pix, (h // 2 * w + x) * 4, "uint")) {
+            ref := x
+            break
+        }
+    }
+    out := []
+    loop a.h {
+        y := a.y + A_Index - 1, s := shade[y + 1], c := ref ? NumGet(pix, (y * w + ref) * 4, "uint") : 0
+        if !BLIsFill("health", c)
+            c := Round(0xC8 * s) << 16 | Round(0x3A * s) << 8 | Round(0x2E * s)
+        fr := c >> 16 & 255, fg := ((c >> 8 & 255) + (c & 255)) / 2
+        loop a.w {
+            x := a.x + A_Index - 1
+            if SubStr(cover, x + 1, 1) = "c"
+                continue
+            c := NumGet(pix, (y * w + x) * 4, "uint"), r := c >> 16 & 255, g := ((c >> 8 & 255) + (c & 255)) / 2
+            if x < level                             ; on the red: white adds the same to red and green, red only what shows of it
+                k := (r - g) / (fr - fg), t := (g - fg * k) / 255
+            else {                                   ; on the empty part (nearly grey): brighter = letter, darker = shadow
+                l := (r + 2 * g) / 3, e := 0x57 / 3 + (0x44 + 0x4D) / 3
+                t := l > e ? (l - e) / (255 - e) : 0, k := l > e ? 1 - t : l / e
+            }
+            t := Max(0, Min(1, t)), k := Max(0, Min(1 - t, k))
+            if t > 0.07 || k < 0.9
+                out.Push([x, y, t, k])
+        }
+    }
+    return out
+}
+; a text pixel over colour c, its letters in ink
+BLTextMix(c, t, k, ink) {
+    out := 0xFF000000
+    for sh in [16, 8, 0]
+        out |= Min(255, Round((c >> sh & 255) * k + (ink >> sh & 255) * t)) << sh
+    return out
+}
+
 BLRangeDiv(a, b) => Min(a, b) * 1000 + Max(a, b)
 BLRange(div) => {a: Min(100, div // 1000), b: Min(100, Mod(div, 1000))}
 BLRangeText(text) {

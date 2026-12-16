@@ -11,7 +11,8 @@ global MMDir := RegExReplace(A_LineFile, "\\[^\\]+$")
 global MMCombatPng := MMDir "\combat.png"           ; yellow pixels of "IN DANGER", the rest magenta
 global MMEnabled := IniRead(RLTINI, "Features", "MenuMacro", 0) = 1
 global MMWaiting := false, MMGoneSince := 0, MMDots := 0
-global MMGoneMs := 300                              ; combat text must be gone this long (it can flicker)
+global MMGoneMs := 120                              ; combat text must be gone this long (it can flicker; pressed too early, MMCheck waits again)
+global MMAt := ""                                   ; where the text was, from the window's corner: looked at first (quick)
 
 ; the game's Menu button: its centre 224 + 0.051 x width px left of the window's right edge, 78 px down, never
 ; scaled (measured at 4 widths, core/HealthBar.ahk RLTMenuLookBox; user, 2026-12-04: the "..." must stay above it
@@ -44,19 +45,19 @@ MMOpenMenu(retry := true) {
     if !RLTCanAct()
         return
     Send "{vkDC}"                                   ; "\" : Roblox UI navigation, Menu button selected first
-    Sleep 80
+    Sleep retry ? 35 : 90                           ; quick (2 frames); the second try gives a slow PC more time
     Send "{Enter}"
-    Sleep 120
+    Sleep retry ? 60 : 120
     Send "{vkDC}"                                   ; "\" again: leave UI navigation
     if retry                                        ; check it worked: the game's Menu button goes away
         MMCheckStart()
 }
 
-; after a press: if the game's Menu button is still on screen 2 s later (and no combat started), the keys
+; after a press: if the game's Menu button is still on screen 1.5 s later (and no combat started), the keys
 ; were probably lost, so press once more. Only one retry.
 global MMCheckUntil := 0
 MMCheckStart() {
-    global MMCheckUntil := A_TickCount + 2000
+    global MMCheckUntil := A_TickCount + 1500
     SetTimer RLTP(MMCheck), 200
 }
 
@@ -75,7 +76,7 @@ MMCheck() {
 
 MMStartWaiting() {
     global MMWaiting := true, MMGoneSince := 0
-    SetTimer RLTP(MMWatch), 100
+    SetTimer RLTP(MMWatch), 30
     SetTimer RLTP(MMAnimate), 300
     MMAnimate()
 }
@@ -110,9 +111,19 @@ MMInCombat() {
     try WinGetClientPos &wx, &wy, &ww, &wh, "ahk_group Roblox"
     catch
         return false
-    try
-        return ImageSearch(&fx, &fy, wx + ww // 5, wy, wx + ww * 4 // 5, wy + wh * 3 // 10, "*60 *TransFF00FF " MMCombatPng)
-    catch
+    global MMAt
+    try {
+        if IsObject(MMAt) && ImageSearch(&fx, &fy, wx + MMAt[1] - 3, wy + MMAt[2] - 3, wx + MMAt[1] + MMAt[3] + 3, wy + MMAt[2] + MMAt[4] + 3, "*60 *TransFF00FF " MMCombatPng)
+            return true
+        if !ImageSearch(&fx, &fy, wx + ww // 5, wy, wx + ww * 4 // 5, wy + wh * 3 // 10, "*60 *TransFF00FF " MMCombatPng)
+            return false
+        if b := RLTLoadImage(MMCombatPng) {
+            iw := ih := 0
+            DllCall("gdiplus\GdipGetImageWidth", "ptr", b, "uint*", &iw), DllCall("gdiplus\GdipGetImageHeight", "ptr", b, "uint*", &ih)
+            DllCall("gdiplus\GdipDisposeImage", "ptr", b), MMAt := [fx - wx, fy - wy, iw, ih]
+        }
+        return true
+    } catch
         return false
 }
 
@@ -150,6 +161,7 @@ MMSetup() {
 }
 
 MMSetCombat(x, y, w, h) {
+    global MMAt := ""
     if MMSaveYellow(x, y, w, h, MMCombatPng)
         ToolTip "Menu Macro is set up.", x, y + h + 8
     else

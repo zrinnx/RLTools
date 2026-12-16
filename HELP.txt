@@ -75,8 +75,8 @@ GATE AUTOFILL  (Gaia only)
     a button to fill that location. Saved in global profiles.
   AFTER TEXT (on its row) adds your own text after every name it fills in.
   Options (SETTINGS > OPTIONS): press / by itself when the Gate box opens (NORMAL, FAST or INSTANT), press Enter
-  after filling, type the name instead of pasting it. NORMAL and FAST wait until you let go of the movement keys;
-  INSTANT doesn't: you keep moving, and the keys you hold don't type into the box until you let go of them.
+  after filling, type the name instead of pasting it. You keep moving while it does: the keys you hold
+  stay held, and don't type into the box until you let go of them. INSTANT sees the box soonest (the most CPU).
   Your own short names: edit features\GateAutofill\gates.ini in Notepad, then restart RLTools. An update can
   replace that file, so keep a copy of what you add.
 
@@ -191,6 +191,8 @@ GENERAL OVERLAY
               outline's colour. Save a General Overlay preset per account to switch names.
   DEF. FRAME  the game's own frame, so you can recolour it. The temperature's moving tick takes its colour too.
               RECOLOUR > TEMPERATURE > TICK gives the tick a colour of its own.
+  HEALTH TEXT the numbers the game shows on the health bar while your mouse is over it stay readable on a recoloured
+              bar. RECOLOUR > HEALTH > TEXT gives them a colour of their own.
   PIXEL ART   DRAW ON A GRID, or DRAW ON SCREEN: on a close-up picture of your game, and
               it then sits exactly where you drew it. Both have frames for animations, UNDO,
               BRIGHTEN and DARKEN.

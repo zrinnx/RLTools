@@ -47,6 +47,7 @@ GAMatch(m, typed) {
     return dest
 }
 
+global GAMoveKeys := ["w", "a", "s", "d", "q", "e", "f", "g", "Space", "Up", "Down", "Left", "Right"]
 ; ---- pressing "/" when the Gate box opens (2026-12-06)
 ; the taught title's pixels ({w, h, buf}; 0xFF00FF = not text) as lists: its white cells (on) and the cells touching them
 ; (rim: the game draws a thin dark outline there)
@@ -133,6 +134,16 @@ GASlashStep(st, open, typing, held, need := 2, gone := 320, now := A_TickCount) 
         return false
     }
     return held ? false : st.done := true
+}
+
+; ---- the title's spot, one per window size (user, 2026-12-15: "every resolution"): "1920x1080:-18,-278;1036x610:..."
+GASpotGet(text, size) => RegExMatch(text, "(?:^|;)" size ":(-?\d+),(-?\d+)(?:;|$)", &m) ? [Integer(m[1]), Integer(m[2])] : ""
+GASpotPut(text, size, at) {
+    out := size ":" at[1] "," at[2], n := 1
+    for s in StrSplit(text, ";")                     ; the newest first, ten at most
+        if s != "" && InStr(s, size ":") != 1 && ++n <= 10
+            out .= ";" s
+    return out
 }
 
 ; ---- the quick-selection menu (user, 2026-12-10): 3-5 numbered buttons under the Gate box, each with a location

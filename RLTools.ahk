@@ -15,7 +15,7 @@ SendMode "Event"
 SetKeyDelay 40, 40
 SetMouseDelay 15
 
-global RLTVersion := "0.2.38"
+global RLTVersion := "0.2.39"
 ; --preview never shows an error box (it runs while the user plays): the error goes to a file and stdout, then it quits
 if A_Args.Length && A_Args[1] = "--preview"
     OnError((e, *) => (FileAppend("PREVIEW ERROR " e.Message " " e.Extra " (" e.What ", line " e.Line " in " e.File ")`n"
@@ -88,7 +88,7 @@ global RLTCapturing := ""                                  ; hotkey row waiting 
 global RLTOptions := Map("GAAutoEnter", {label: "Press Enter after filling", get: GAGetAutoEnter, set: GASetAutoEnter}
     , "GASlash", {label: "Press / by itself", get: GAGetSlash, set: GASetSlash
         , mode: {get: GAGetSpeed, set: GASetSpeed, names: ["NORMAL", "FAST", "INSTANT"]}
-        , note: ["Needs Gate Autofill's SET UP once (Gate Autofill itself can be off).", "NORMAL and FAST wait until you let go of the movement keys and the mouse.", "INSTANT doesn't wait: you keep moving, and held keys don't type (the most CPU)."]}
+        , note: ["Needs Gate Autofill's SET UP once (Gate Autofill itself can be off).", "You keep moving: held keys stay held and don't type into the box.", "How fast it sees the box: NORMAL, FAST, INSTANT (the most CPU)."]}
     , "GATypeIt", {label: "Type the name (not paste)", get: GAGetTypeIt, set: GASetTypeIt}
     , "CDMatchFrame", {label: "Cd indicators: DEF. FRAME colour", get: CDGetMatch, set: CDSetMatch
         , note: ["The Cd indicators take the colour of the General Overlay's DEF. FRAME."]}
