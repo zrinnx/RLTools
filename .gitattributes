@@ -1,0 +1,3 @@
+# files exactly as they are in the download
+* -text
+*.ahk diff

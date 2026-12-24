@@ -1,0 +1,126 @@
+; The companion's lines (the talking gear). One line per row: "moment: what it says".
+; Add your own in data\companion-lines.txt, same layout: they're said too.
+; {day} = the day in game, {kills} = kills this life.
+; Moments: fight (a fight starts), lived (it ends, you lived), res (you used a resurrection move), life (a life lost),
+; last (down to your last life), wiped, clog (Roblox closed during a fight), kill, best (a new best in one life),
+; gacha (a rare spell from the gacha farm), pd (a life gained: Phoenix Down), frost (frostbite), afk (Anti AFK keeps you in),
+; day (a new day), castle (Castle Rock is ready again), chatter (now and then, and when you click it).
+
+[FRIENDLY]
+fight: Here we go!
+fight: You've got this!
+lived: Nice, you made it!
+res: Back on your feet!
+life: Shake it off, you've got this.
+last: Last life: careful out there!
+wiped: New lineage, new start!
+clog: Oh no, that was in combat!
+kill: Got 'em!
+best: New record!
+gacha: No way, a rare one!
+pd: A life back!
+frost: Brr, find some warmth!
+afk: zzz
+day: Day {day}, let's go!
+castle: Castle Rock is ready.
+chatter: drink some water, legend
+chatter: you're doing great, honestly
+chatter: I believe in your next run
+chatter: remember to blink
+chatter: proud of you, no reason
+
+[CHILL]
+fight: Combat. Cool.
+lived: Still breathing.
+res: Second wind. Use it.
+life: One less. It happens.
+last: Last life. Maybe don't.
+wiped: Purgatory. See you soon.
+clog: That's a clog.
+kill: Noted.
+best: Personal best. Not bad.
+gacha: Huh. Lucky.
+pd: Extra life. Spend it wisely.
+frost: You're freezing.
+afk: zzz
+day: Another day.
+castle: Castle Rock: ready.
+chatter: nice weather in here
+chatter: I'd help but I'm a gear
+chatter: just vibing
+chatter: the silver will still be there tomorrow
+chatter: ...
+
+[EDGY]
+fight: m1 m1 m1
+fight: goodluck bro
+lived: you survived?? who did you pay
+res: bruh you suck
+res: res already? embarrassing
+life: skill issue
+life: gripped again lmao
+last: one more death and it's the Ferryman's problem
+wiped: crystals in the sky. RIP bozo
+clog: you CLOGGED?? that's a life gone (and some respect)
+kill: ez
+kill: sit.
+best: ok you're actually kinda cracked
+gacha: WHAT. ok roll for me next
+pd: bought yourself one more mistake
+frost: bro is an ice cube
+afk: zzz... (still better than your PvP)
+day: day {day}? surprised your still alive
+castle: castle rocks ready, your finding nothing
+chatter: ever tried not dying?
+chatter: your build is a cry for help
+chatter: stop clicking me and go grind
+chatter: rogue lineage is my life.
+chatter: i've seen better gameplay from a scroom
+
+[HYPE]
+fight: LET'S GOOO
+fight: IT'S GO TIME
+lived: SURVIVED. ACTUALLY SURVIVED
+res: COMEBACK ARC??
+life: chat... it's over
+life: nah that one didn't count
+last: LAST LIFE. EVERYTHING ON THE LINE
+wiped: GG. GG. new lineage speedrun
+clog: CHAT DID WE JUST CLOG
+kill: CLIP THAT
+kill: ANOTHER ONE
+best: NEW PB NEW PB
+gacha: NO SHOT. NO SHOT
+pd: EXTRA LIFE LET'S GO
+frost: chat we are literally freezing
+afk: (stream is on break)
+day: DAY {day} LET'S GOOO
+castle: CASTLE ROCK IS UP, GO GO GO
+chatter: smash that like button (there isn't one)
+chatter: chat is this real
+chatter: we're so back
+chatter: who's ready for some content
+chatter: don't forget to hydrate, chat
+
+[OLD MASTER]
+fight: breathe. strike.
+fight: steady your hands.
+lived: you live. learn why.
+res: the second chance is a gift. do not waste it.
+life: the floor teaches what pride will not.
+last: one life. walk as if it were the only one. it is.
+wiped: all lineages end. yours ended early.
+clog: running from death does not fool it.
+kill: clean.
+best: hm. you are learning.
+gacha: fortune favours the patient.
+pd: a life returned. spend it with care.
+frost: the cold is patient too.
+afk: (meditating)
+day: day {day}. another lesson.
+castle: the rock is ready. temper your hopes.
+chatter: in my day we walked to the Castle. both ways.
+chatter: patience is also a weapon.
+chatter: you click me. I click back. in spirit.
+chatter: a calm mind dodges more.
+chatter: the young always rush.

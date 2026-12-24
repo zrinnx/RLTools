@@ -1,0 +1,953 @@
+RLTOOLS HELP
+============
+
+How every part of RLTools works.
+
+WHERE TO START
+  1. Start RLTools (section 1) and click the small RL button: the menu opens.
+  2. SETTINGS > SETUP: everything RLTools has to be shown once, in order, each with a tick when it's done. Start with TEACH
+     RLTOOLS: ITEMS, then HOTBAR and MANA BAR. Most features need those.
+     At the bottom of SETUP, COMPAT CHECK: your Windows, monitors and scaling, the Roblox window, Account Manager, Sync and RLTools'
+     programs, with a note by anything that may get in the way. Screenshot it when you ask for help.
+  3. Switch on what you want (a page per kind: GENERAL, CRAFTING, TRACKING, OVERLAYS...). Each feature's section below says
+     what it does, how to switch it on and what its buttons do.
+
+HELP INSIDE RLTOOLS
+  ? at the top of the window (right of the search box): HELP (this text in a window), TUTORIAL (a guided walk-through; it opens by itself the first
+  time) and SETUP GUIDES (everything that can be set up, ticked when done: pick one for its steps). HOW on a feature's row
+  explains that feature.
+
+GOOD TO KNOW
+  - Every list you pick from (races, classes, accounts...) has a search box on top: just type, Enter takes the first one, Esc
+    closes it. In a list of kinds (BASE / SUPER..., the weapons, RACE / CLASS) typing finds what's inside them too.
+  - The window, the checklist panel and the help window get bigger if you drag their bottom right corner.
+  - Colours (THEME) and how RLTools looks and moves (INTERFACE) are in section 5, SETTINGS.
+
+  1. Getting started
+  2. Teaching (F1 and drag a box)
+  3. FEATURES (the pages GENERAL, CRAFTING and TRACKING, and ACCOUNTS): Menu Macro, Gate Autofill, Backwards Run, Cd indicators, Frostbite
+     Alert, Key rebinds, Autoclicker, Subclass Automation and Training, Accounts, Anti AFK and the spell gacha farm, Roblox
+     Account Manager, The bank, Kill Counter, Death Log, Clips, Shift Lock display, Snap Trainer, Mana shield tech, Item keys, Discord
+     pings, Housemates, Builds, Checklists
+  4. OVERLAYS: Mana overlay, General Overlay, Inventory Highlighting, Inventory Search, the Companion
+  5. SETTINGS: layout and LOOK, undo, pause all, theme, hotkeys and options
+  6. MACROS: your own macros
+  7. PRESETS
+  8. Updates and backups, moving to another PC
+  9. Common problems
+
+
+1. GETTING STARTED
+------------------
+You need Windows and AutoHotkey v2 (https://www.autohotkey.com). Double-click RLTools.ahk to start.
+
+- A small RL button appears. Click it to open or close the menu. Drag it to move it.
+- The pages are on the left: ACCOUNTS, BANK, TRACKING, PRESETS, GENERAL, CRAFTING, OVERLAYS, MACROS, SETTINGS and HOTKEYS. The mouse wheel scrolls a page.
+  SETTINGS lists its headings under it: click one to go there.
+- The search box at the top searches the page you're on (ACCOUNTS: your accounts; SETTINGS: keys and options; a page of features: its features). The + at its right end searches all of RLTools: features, keys, options and your macros. What it finds works right there.
+- Every feature has an ON / OFF switch. A green stripe on its left means it's on.
+- Drag any RLTools window by an empty spot. Esc closes the one you clicked last.
+- The button, the overlays and windows you opened in the game hide while Roblox isn't the active window. A window you
+  open on your desktop stays there until you close it.
+- RLTOOLS TAB (SETTINGS > INTERFACE, or the tray icon): with it on, drag the RL button to an edge of the screen and it folds into
+  a small tab.
+    Click the tab: a panel slides out. Click the logo on it to open RLTools, the tab again to put it back.
+    Drag the tab along the edge, to another edge, or away from it (the RL button is back).
+    "Always show the RL button or tab" shows it outside Roblox too; turning the tab on turns that on.
+  On the panel:
+    your kills, checklists, bank, OVERLAYS ON / OFF, + KILL and I DIED.
+    ILLU ALT JOIN launches your account tagged ILLU ALT (only Khei ones while you're on a Khei account, Gaia ones on Gaia).
+      With several, a click asks: JOIN WITH THE BEST (one not open yet, then one with Nightstone unless it's on 1 life, then
+      the most lives) or PICK ONE (a list with their lives and NIGHTSTONE). It has a hotkey too (SETTINGS > HOTKEYS).
+    QUICK JOIN: your last played accounts, 5 STARRED and 5 NON-STARRED, most recent first. Click one to launch it.
+- The tray icon (next to the Windows clock), right-clicked: open the menu, put the button back in its default
+  place, hide RLTools (every window and overlay gone, everything still works), make it see-through, the RLTOOLS tab, always show it, or exit RLTools.
+  "Lag check (60 s)" restarts RLTools and times what it does for a minute (play and use it as usual meanwhile).
+  It then opens lag-report.txt; with Roblox open it also saves window-copy-test.png. Send both if RLTools feels slow.
+- Task Manager shows the parts of RLTools that run on their own by name: "RLTools Animation", "RLTools HUD", "RLTools Death Log"
+  and so on (copies of AutoHotkey in RLTools' bin folder, made by itself). RLTools itself is "AutoHotkey 64-bit", like your own macros.
+
+The icons at the top of the window, right of the search box:
+  Arrow    update RLTools
+  Discord  the RLTools Discord
+  Chest    export everything into one backup file
+  ?        this help, or the tutorial
+
+
+2. TEACHING (F1 AND DRAG A BOX)
+-------------------------------
+RLTools finds things by how they look on your own screen, so nothing comes taught. Almost everywhere it goes
+like this:
+
+  1. Click SET UP, TEACH or ADD. A tip follows your mouse and says what to box.
+  2. Get ready in game (open the inventory, cast Gate, select the spell...).
+  3. Press F1.
+  4. Hold the left mouse button and drag a box around it, then let go.
+
+If an RLTools window is over what you need to box, drag it away first.
+Esc or a right-click cancels. If you don't drag anything for a minute, it cancels by itself.
+If you change your Roblox window size or your screen, teach again whatever stops being found.
+
+
+3. FEATURES
+-----------
+
+MENU MACRO
+  One key opens the game's menu. In combat the menu can't open, so it waits (... shows above the Menu button)
+  and opens it once you're out of danger. Press the key again while it waits to cancel.
+  Set up:  SET UP, get into combat so the yellow IN DANGER text shows, F1, box that text. The letters must be exactly that yellow, so
+           yellow sand or light behind the place doesn't count as IN DANGER.
+           RLTools comes with an IN DANGER picture that may already work on your screen; SETUP > IN DANGER (FIGHTS) is only ticked
+           once you've boxed your own.
+           Then pick its key in SETTINGS > HOTKEYS. It has none until you do.
+
+GATE AUTOFILL  (Gaia and Khei)
+  Type a short name in the Gate box and it fills in the whole one.
+  Set up:  SET UP, cast Gate so its box shows, F1, box the white "Gate" title.
+           Do this once in a dark place. After that it also works in white places.
+  Use:     cast Gate, press / and type the short name:
+  - d1-d5 = desert, t1-t7 = tundra, f1-f5 = forest, df1-df5 = deepforest
+  - s1-s4 = shore, c1-c9 = canyon
+  - sk or sky = skycastle, sn = snail, si = sigil, co = counts, ca = cancel
+  - z1 = skycastle, z2 = sigil, z3 = snail, z4 = counts (as well as the keys above)
+  - KHEI: while the account you're on is tagged KHEI (ACCOUNTS): d1-d3 = desert, t1-t3 = tundra, j1-j2 = jungle, p1-p3 = plains,
+    f1-f4 = forge, ca = cancel (gates-khei.ini).
+  - QUICK MENU (on its row): numbered buttons under the Gate box while it's open. Set how many (3-5), each
+    one's location (type the location or its key) and their colour. Type the number (1, 2, 3 ...) or click
+    a button to fill that location. Saved in global profiles. LOCATIONS FOR: all accounts, or this one only: then it has its
+    own buttons, and they change with the account you're on.
+  AFTER TEXT (on its row) adds your own text after every name it fills in.
+  Options (SETTINGS > OPTIONS): press / by itself when the Gate box opens (NORMAL, FAST or INSTANT), press Enter
+  after filling, type the name instead of pasting it. You keep moving while it does: the keys you hold
+  stay held, and don't type into the box until you let go of them. INSTANT sees the box soonest (the most CPU).
+  Your own short names: edit features\GateAutofill\gates.ini in Notepad, then restart RLTools. An update can
+  replace that file, so keep a copy of what you add.
+
+BACKWARDS RUN
+  Double-tap S and keep it held to run backwards or block run. Let go of S or press W to stop. One S is a
+  normal S.
+  PAUSE ALL (SETTINGS > HOTKEYS; no key at first) pauses it, with everything else of RLTools that presses keys. Press it again to carry on.
+
+CD INDICATORS
+  Small round icons by the health bar: they go dark and count down while your dash or potion is on cooldown.
+  The dash (Q) works by itself.
+  SETTINGS opens a panel with all of it (drag it by its title).
+  AUTOMATIC (on at first): RLTools reads the names on your hotbar, so every move it knows gets its cooldown by itself, and it knows your race
+           and class from the account's tags (ACCOUNTS). Left and right clicks count. Move it to another slot and its cooldown goes along.
+  YOUR OWN TEACH ITEMS, and ADD / CHANGE for a move RLTools doesn't know: type any move's name, or a name and seconds of your own, and say
+           which slot it's in. SLOT ... RIGHT CLICK is for a second attack, A KEY for things like a double jump (Space). What you set
+           yourself always goes first, and every account has its own.
+           The seconds are the wiki's (ABOUT = the wiki isn't sure). Needs Selection Watching ON (SETTINGS).
+           ON THEIR CARD: SHADE = a move on cooldown is shaded on its own hotbar slot, the shade shrinking from
+           the top until it's ready, with the seconds small in the top right; INVERT = the slot's colours inverted instead; RINGS = the
+           old rings, with two letters. SHADE COLOUR picks the shade's colour. A skill started by a key has no slot: its
+           ring shows while it's on cooldown.
+           A slot with a left click and a right click skill (two cooldowns) is shaded in two halves: the left half for the left
+           click, the right half for the right click.
+           SNAPS: a spell's cast (left click) has no cooldown; its snap (right click) has its own, and every other snap waits as long:
+           Ignis 10 s, Celeritas 5, Telorum 5, Sagitta Sol 3, Percutiens 10 (the others 5), Manus Dei only itself, Verdien 3,
+           Floresco 6. The rest have no cooldown yet (their seconds aren't known; ADD / CHANGE gives one your own). Snarvindur's cast puts the snaps on cooldown too. Snap Gelidus starts it when it ends (Gaia: your left click after it;
+           Khei: when you let go of the right button), Snap Gate when you press Enter.
+  Some help came from the Rogue Lineage Assist Tool by Super Gaian: a few moves' seconds, counting a click right at a cooldown's end,
+  and reading keys and clicks the instant they happen (see Credits in README.txt).
+  POTIONS  teach the potions you use: pick one, press its hotbar key so its slot turns cream, F1, box that cream
+           slot. The list has a button to set up the hotbar first. Needs Selection Watching ON (SETTINGS).
+  MOVE     drag the icons somewhere else, then DONE.
+  RESET    puts them back.
+  BERSERK MODE (Dinakeri, Wraith Knight: Soul Rip M2 with a rune): for its 25 s a small violet fire burns round a coin on the game's
+           rune count (bottom left), with the seconds left in it. Then the seconds till you can use it again (its 35 s cooldown) show as
+           small text on the game's rune coin. It starts the moment you right click with Soul Rip; the game's rune count (Gaia and
+           Khei) confirms it a second later, and takes it back if no rune went (no rune left: it doesn't start). A rune used another
+           way starts it from the rune count. A Reaper (its other moves use runes too): only Soul Rip's right click.
+  DOUBLE JUMP starts on the second Space within 1.5 s of the first.
+  DODGES: a Fischeran (Wind Shield) or a Dzin (Awakened) gets a bar right above the game's DODGES: x. It empties from the right; the round
+  emblem at its left end counts the seconds. Fischeran: 4 cyan dodges and a teal one, the last, which only takes the stun away; the seconds until
+  they are back. Dzin: red; nothing comes back while Awakened is on, the emblem counts how long it lasts, then its cooldown. The bar stays when
+  you have them all. MOVE puts it somewhere else.
+  The rings take the colour of the General Overlay's DEF. FRAME (SETTINGS > OPTIONS can turn that off).
+  A WRONG COOLDOWN (in the Cd indicators' SETTINGS):
+    CLEAR KEY   press it with a card in your hand: that card is ready again, and the wait its snap put on your other snaps goes
+                too. No key at first (SET KEY, or the HOTKEYS page). Typing in chat it types as usual.
+  SNAP TENEBRIS (as in the Assist Tool): its own cooldown; it never waits for your other snaps or makes them wait. A right click
+    counts only when your mana was 20 % or more and falls below 20 % within a second (the mana bar must be readable: SETUP). The
+    first is the cast; 2 s later the 4 orbs are out and each counted right click sends one; the 4th orb starts its cooldown (once
+    its seconds are known; until then it has none).
+
+BACKFIRE PROTECTION
+  While a spell is selected and your mana isn't in its range, a click on the game is dropped, so the spell can't backfire. Left
+  click = a cast, right click = a snap, each with its own range (the Mana Overlay's spell ranges). Clicks on the hotbar and in the
+  open inventory always go through. BOTH / SNAPS ONLY / CASTS ONLY: what it blocks. MAY BACKFIRE: spells it never blocks.
+  Needs Selection Watching ON. It reads your mana 60 times a second from the game's own picture.
+
+FROSTBITE ALERT
+  A frozen warning sign flashes above the health bar, over the temperature, while the temperature is very low.
+  TEST  shows it for a few seconds (in game).
+
+KEY REBINDS
+  Your own keys for the game's: say Mouse 4 for Q, or Caps Lock for Shift. Alt and mouse buttons can be rebound too. Only while Rogue Lineage is in front and
+  you're not typing in chat. SET THEM UP > + ADD A REBIND: press the key you'll press (a mouse button works: middle, 4, 5), then the key the
+  game should get. They're listed on SETTINGS > HOTKEYS & REBINDS (SET THEM UP opens it): change the key one gives, or remove it. A chain is fine: Tab can give ' while ' gives 9.
+  Can't be taken, so you can't lock yourself out: Esc, Enter, /, the left and right mouse buttons, the Windows keys, and RLTools' own
+  hotkeys. With Alt rebound, Alt+Tab doesn't work in Roblox: the Windows key still does. PAUSE ALL turns rebinds off; so does typing.
+  It runs in a small program of its own, so a key is never late or left held.
+
+AUTOCLICKER
+  Turning it on shows a small mouse button on screen: bright = clicking, dark = not. Click it, or press the
+  toggle key, to switch. Drag it to move it.
+  SETTINGS:
+             TOGGLE KEY  a keyboard key or a mouse button. It has none until you pick one.
+             MODE        HOLD TO CLICK clicks only while you hold the mouse button. ALWAYS clicks on its own.
+             BUTTON      which mouse button it clicks.
+             CPS         the lowest and highest clicks per second. Each click picks a speed in between.
+             START AFTER with HOLD TO CLICK: how long you hold the button before it starts (a normal single click
+                         stays one click). 0 = at once.
+             COLOUR      the colour of the button on screen.
+             BYPASS AUTOCLICKER ITEMS  items that stop the clicking while one is in your hand (your own click still goes
+                         through). Put the item away and it goes on at once, with no new START AFTER.
+             RIGHT CLICK HOLD ITEMS  items that get right clicks instead, up to 10 a second, while you hold the right click hold
+                         key (it wins over BYPASS).
+             SET RIGHT CLICK HOLD KEY  the key to hold for those right clicks. It has none until you pick one. While
+             you hold your own right button (the camera) it never right clicks, unless that is the key.
+             Both lists know your items from SETUP > TEACH RLTOOLS: ITEMS (it reads every hotbar slot's name). Each account
+             keeps its own items: run TEACH ITEMS once on each account. RLTools follows
+             your hotbar keys, and Selection Watching (if it's on) sees an item put away by itself. They work for an item picked
+             in the open inventory too: its name is read the first time you pick that card. A move that puts itself away after
+             one use is known: Demon Flip, and Demon Step when no mana is charged. Its key then always takes it out again.
+  While clicking is ON, a small see-through mouse shows at the bottom right of the shift lock's crosshair.
+  The old one: SETTINGS > AUTOCLICKER > "Old autoclicker" loads the simple macro players used before, instead of this
+  one: the middle mouse button switches it on and off, then it clicks while you hold the left button.
+  It only clicks while Roblox is active and you aren't typing.
+
+SUBCLASS AUTOMATION
+  Brews potions (Alchemist) or forges weapons (Blacksmith) for you, in its own window.
+  The eye on that window: click it to hide or show the window. Right-click it to switch between ALCHEMIST and
+  BLACKSMITH, or to put the eye on the side or on top.
+
+  Set up (once per place you stand):
+    1. Stand at the cauldron or anvil. Don't move yourself or the camera afterwards.
+    2. Set Cauldron / Set Anvil, then click the water or the anvil's top. Pick a spot that the OPEN inventory
+       won't cover.
+    3. Set Handle / Set Hammer, then click the handle or the hammer. A green dot means it's set.
+    4. Pick a potion or weapon in the dropdown, open your inventory in game, click Teach, and drag a box around
+       the card of each item it names (no F1 needed here). You only do this once per item.
+       One item at a time: open Ingredients / Ingots, right-click the item, F1, box its card.
+    5. Keep any item in hotbar slot 1. It's used to empty your hands.
+
+  Use:
+    Amount and MAKE    makes that many. F8 stops.
+    Ingredients        (Ingots for Blacksmith) UPDATE counts what you have. Click any of them to type how many you
+                       really have (green); it stays until the next UPDATE.
+    Bulk               (top of the dropdown) a list, one "Name, Amount" on each line. On the CONFIRM
+                       screen, click an amount to change it.
+    Silver             (Blacksmith) works out which weapons make the most silver from your bars. MAX uses
+                       everything; or type how much silver you want and click PLAN.
+    Beaker tab         (Alchemist) turn it on if each of your brews makes 2 potions.
+    Anvil tab          (Blacksmith) your smith skill, for the right selling prices.
+    Click ms           the wait after each click. Raise it if the game misses clicks.
+    Double ms          extra wait between two of the same ingredient (0 = none). Raise it if the second is missed.
+    Brew ms / Forge ms the wait after the handle or hammer. Raise it if the next one starts too soon.
+  It pauses when Roblox isn't the active window and carries on when you go back.
+
+SUBCLASS TRAINING
+  Works out what to make for your next subclass skill and stops at the right count. It uses Subclass Automation's
+  spots and item pictures, so set that up first and leave it ON.
+  TRAIN > pick your CLASS and the skill you're TRAINING FOR > PLAN counts your inventory and shows what to make >
+  START, then CONFIRM in the Subclass Automation window.
+
+ACCOUNTS
+  Every account you play: the list on the left, the one you clicked on the right.
+  + ADD           type Roblox names, with commas between, or BRING THEM OVER: from Roblox Account Manager (next topic), and from what RLTools
+                  has itself. It makes an account of every account in your bank, and asks what each global profile is: an account of its own, the same as
+                  another one, or only settings. Their kills go along. It makes a copy of your old files first and compares the sums.
+  + FOLDER        makes a folder. Click a folder to shut or open it. On it: its colour (the small square), + puts an account in, RENAME, and the cross deletes it (the
+                  accounts in it stay). An account's folder is also on its sheet, under FOLDER.
+  DRAGGING        hold a card or a folder and drag it: it goes where the gold line is. Onto a folder: into that folder. From then on SORT is
+                  MY ORDER. Esc while you drag leaves everything as it was.
+  I'M ON THIS     click it at the account you're playing: kills, I DIED and "Playing" at the top are that one's. Again: no account, and the
+                  Kill Counter counts for the open global profile, as before. With Account Manager connected it follows your Roblox window.
+  LIVES, DAY ...  with FROM THE GAME on, lives and day are read from the game's own counters under the health bar, for the account you're on
+                  (Gaia only). With Account Manager connected they go to the account whose Roblox window you're in. If the day doesn't
+                  follow on from the one you had, it asks first: GAME: DAY 12. USE IT. You can always type them or use - and +.
+                  + on KILLS works like the kill key.
+  ROLLED TODAY    you rolled the gacha on the day the account is on. The check mark goes when you change the day.
+  CASTLE ROCK     START begins its 30 minutes and counts down. STOP ends it. It goes on while RLTools is closed.
+  HISTORY         every death and every used Phoenix Down of the account, with the date and the day. It starts with what you do from 3.0 on.
+                  UNDO DEATH takes its line off again.
+  SEVERAL AT ONCE Ctrl+click adds an account or takes it off, Shift+click takes everything in between, a plain click is one again. The right side
+                  then has LAUNCH SELECTED, MOVE TO FOLDER and APPLY TAG TO ALL (a tag they all have comes off all). Drag one of them: they all go.
+                  The arrow on LAUNCH > DELAY BETWEEN: AUTO starts the next one when the last one's window is there; OFF starts all at
+                  once; or so many seconds after its window is there, so each can load into the game first.
+  LAUNCH on a folder starts everything in it, one after the other; what's open already or isn't in Account Manager is skipped. It waits for each
+                  window, 30 seconds at most. The button says how far it is: click it to stop. Every LAUNCH has the arrow with JOIN WITH USERNAME.
+  SHOW > NOT ROLLED TODAY   who can still roll the gacha. An account without a day is in it too, until you mark it ROLLED TODAY.
+  PDs (the orange rings) beside the number of accounts: how many Phoenix Downs your bank has.
+  I DIED          one life less, one death more, this life's kills start at 0 and the best one is kept. UNDO DEATH takes it back.
+  K/D             beside KILLS: this account's kills over its deaths. At the top of ACCOUNTS and in the Kill Counter: all accounts' kills
+                  over the deaths of accounts tagged ULTRA, UBER or MAIN only (an alt's deaths don't count).
+  A NEW LINEAGE   (under EDIT, bottom left) asks, then starts the account again: its race and edict stay; its class, artifact, days and lives start
+                  over. Its kills, deaths, best life, build and your notes stay. UNDO WIPE takes it back.
+                  When the game's lives go from 0 straight up to 3 or more, a LINEAGE row asks: NEW LINEAGE? YES / NO /
+                  DON'T ASK AGAIN (with a note). YES keeps the lives and day the game shows. Asking again: SETTINGS > ACCOUNTS >
+                  Ask about a new lineage. 0 -> 1 (a Phoenix Down) and 1 -> 3 never ask.
+                  A Cameo only loses a life, until its last one.
+  SNAPS           (under LINEAGE) the snaps this account has: click it and tick each. Every account its own. They decide which spell
+                  ranges show, which right clicks are snaps for the cooldowns, and the Ignis shield tech. Not set yet: the list you
+                  had before (PRESETS > EDIT on the global preset sets the one of the account you're on).
+                  A class's own spells (bought from its trainer: Verdien, Krusa, Worm Bombs...) aren't in it: their snap is part of
+                  the skill, so its range always shows. Hystericus, Tenebris and godspells are in it like any spell.
+  LIVES           3 at most, Azael 2, Kasparan 4, Cameo 9. With one missing, PDs BANKED shows how many your bank has: click it, pick
+                  who has one, and that account is launched. Once you've used it: USED IT. The account gets its life and the bank one less.
+  GREEN EDGE      and ON SCREEN: the account whose Roblox window is in front. PLAYING = the one you're on, RUNNING = open, CLOSED.
+                  When your last Roblox window closes, you're on nobody again (after about 6 s).
+  DASHBOARD       (VIEW > DASHBOARD, its hotkey, or the DASHBOARD page in the left bar): a tile for each of your accounts open in
+                  Roblox, starred first: a rounded square of its window, live, fading to black at the bottom, with its name, build /
+                  alias, lives and day (1 LIFE in red), IN DANGER, and a border in the account's colour (the window you're in also
+                  has a light glow round it and PLAYING). Click a tile: that window in front, where it is.
+                  Right click: it comes onto this screen. With many accounts it grows up to the screen's size, then scrolls (wheel).
+                  Account Manager tells RLTools which window is whose.
+                  It opens on the monitor your mouse is on; a window you right click comes to that monitor.
+                  On each tile, top right (see-through until the mouse is on them): MENU menus that account's game, PLAY when it
+                  is in the menu already, AFK â¾ = ANTI AFK and the SPELL GACHA FARM (below), GAINS while a farm runs.
+                  MENU and PLAY go into that window for a moment (Roblox takes keys no other way) and straight back to the Roblox
+                  window you were in last. W A S D, the arrows or G (mana) that you hold go on there; let go of them and they stop.
+                  CTRL + CLICK picks several tiles: MENU, PLAY and AFK / GACHA for all of them then show on top (here and on the
+                  DASHBOARD page). MENU leaves the ones in the menu alone, PLAY the ones in game, and with several picked MENU
+                  leaves one that's IN DANGER alone.
+                  The DASHBOARD page has its settings: WATCH OTHER WINDOWS (off at first) reads the other windows' lives and day every
+                  5 s and IN DANGER every second (Menu Macro's IN DANGER set up); COMBAT WARNINGS: a soft sound and a note at the top of
+                  the screen when another account is in danger (never the window you're playing in); HOTKEY (also in SETTINGS > HOTKEYS);
+
+                  LEANING DASHBOARD (off at first): the dashboard leans like the other panels (needs SETTINGS > INTERFACE: ANIMATED on),
+                  its pictures still live. While it's open, Windows 10 draws a yellow border round each Roblox window (that's Windows
+                  showing a window is being captured; Windows 11 doesn't). A window that can't be captured gets a copy about 2 times a second;
+                  LIVE IN A FIGHT (off at first): another window in a fight moves live on that page, and the Death Log clips it like your own;
+                  CLOSE WHEN TIME'S UP (off at first): when Windows' screen time runs out, Roblox windows with Anti AFK on are closed;
+                  ANTI AFK WAITS WHILE YOU FIGHT (on at first): while the Roblox window you're in is in a fight (Menu Macro's SET UP),
+                  Anti AFK and the gacha farm don't switch to another window until it's over; off, they wait 45 s at most. PAUSE ALL
+                  stops all of it too;
+                  ANTI AFK STAYS ON WHEN CLOSED (off at first): off, an account's Roblox closed for a minute turns its Anti AFK and
+                  gacha farm off; on, they wait for that account to be opened again. The PC is only kept awake while one of them is open;
+                  OUTSIDE ROBLOX (on at first): the hotkey works in any window; TOGGLE / HOLD: what the hotkey does.
+  LIVES: 3        beside the heart: how many lives it has. LIFE: 1 in red: its last one. Khei: a skull and the death chance. The sun: its day.
+  HISTORY, BUILD  right beside GAIA / KHEI, under its name on the right side.
+  + TAG           EDICT (gold, always first), RACE, CLASS (also hybrids), SUBCLASS, ARTIFACT (one at a time; a Khei account has Khei's), SHARED
+                  (with an icon beside the name), WHAT IT'S FOR (main, alt, bank, grip), GAIA / KHEI, VAMPIRE, or WRITE YOUR OWN. Click a tag
+                  to change it. Right-click a tag to take it off. Click one of your own for its COLOR: it has that on every account.
+                  SCROOM GRIP ACC (in WHAT IT'S FOR): a Scroom account you kill off spawn for grips. Grip steps on checklists then have a
+                  button that launches it; with several, it asks how many. The search box on top finds accounts by any tag, name or note; SHOW shows only one tag.
+  ALIAS           a short name of your own, also on the card. Empty: its build's name (for now that's its class).
+  DESCRIPTION     as much text as you like.
+  EDIT has everything else: names, Gaia or Khei, kills this life, COLOR, DELETE. The star puts an account first (not in MY ORDER).
+  COLOR           click the stripe at the left of a card to give the account a color. The card is tinted too; SETTINGS > ACCOUNTS switches that off.
+  VIEW            DEFAULT, or SMALL: thin cards, so you see more accounts at once.
+  Scroll bars, here and everywhere else: drag them with the mouse, or use the wheel.
+  OVERLAYS        the mana and the general overlay for this account: LIKE EVERYONE, OFF ON THIS ACCOUNT, one of your presets, or A COPY OF
+                  WHAT'S OPEN NOW to change from there. They switch by themselves when you go to that account's Roblox window (or click
+                  I'M ON THIS), without a restart. What you change in an overlay is kept for the account you're on, or for everyone if it
+                  has none of its own. While you're editing an overlay it waits until you're done.
+  GLOBAL PROFILE: the profile that belongs to it. LOAD loads it (RLTools restarts). Loading it on PRESETS picks the account too.
+
+ANTI AFK AND THE SPELL GACHA FARM
+  Per account: AFK â¾ on its dashboard tile, or ANTI AFK / GACHA on the RLTOOLS tab (the account, or a list when several are open).
+  Roblox only takes keys in the window in front, so RLTools goes into that window for about a quarter of a second and straight back
+  (W A S D and G that you hold are kept; it waits while you type, hold a mouse button, or are in a fight, 45 s at most).
+  It looks before every press whether the account is in game or in the menu, and afterwards whether it worked: started in the menu it
+  presses PLAY first, and when you menu an account yourself it stays there until the next round. Were you in that window yourself, it
+  gets a new forcefield 15 s after you leave it (moving ends the old one). CAN'T GET IN on a tile: PLAY didn't
+  work three times, look at that window. A minimized window is put behind the others, or nothing of it can be seen. A gacha roll takes about a minute: it only starts when you have not touched
+  mouse or keyboard for a minute (also in the window you were playing in), and stops if you go to another window. An account IN
+  DANGER is left alone. Why a due roll waits: %TEMP%\RLTools\antiafk.log.
+  STAY IN FF      starts at once: in the menu it presses PLAY, in game MENU and PLAY. Then every 90 seconds (the forcefield lasts about 115): menu, then PLAY as soon as LOADING... starts to fade, so the spawn forcefield stays on.
+  With other accounts on STAY IN FF: before a gacha roll all of them get a new forcefield, and none is menued during the roll (80 s at
+  most). Touch the mouse or a key and the roll stops and gives you your window back; it's done again once you've been away for a minute.
+  The window you touched in the last minute counts as the one you're playing in and is left alone (a key, a mouse button, or the mouse
+  moved over that window: moving it on another screen doesn't count); after that it's looked after too, also when it's the only one open. Before every press RLTools looks whether "\" navigation's frame is on MENU or PLAY, and switches
+  navigation off when it was left on.
+  AUTO CHAIR (in the same list): put a chair on a hotbar slot and pick that slot. Every time RLTools' PLAY puts the account in game
+  (STAY IN FF and the gacha farm) it takes the chair out, sets it down below you, sits and puts it away again, before a roll: nobody can
+  push you out of your forcefield ("FF pushing"). It tries 3 times, never while IN DANGER.
+  UNTIL DAYâ¦      asked after you pick a mode (NO END = it goes on): at that day of the account it goes to the menu, and only when it's
+                  really there it's stopped. The day is read from its window (ACCOUNTS' reading from the game has to be on).
+  NO FF / MENU SIT  every 15 minutes (Roblox kicks idle players after 20): a click in the middle of that window. The 15 minutes
+                  start again when you leave that window, since you were playing there.
+  SPELL GACHA FARM  pick what to roll for: ENDLESS (until under 250 silver), or any of SNARVINDUR / HOPPA / PERCUTIENS (until each
+                  was got once; then the account stays in the menu). STAY IN FF between rolls. Once each game day (and when it starts):
+                  the inventory is read, Xenyari is found (the camera turns until he's on screen) and clicked, the creature minigame
+                  answered (the creature is told by its shape, matched with 127 real examples and every one it got right since; about
+                  9 in 10 right), I'll pay. (with 250 silver or more), Bye, and the inventory read again: what's new is in GAINS.
+                  "You failed a minigame": Bye when he offers it, then tried again 5 minutes after that Bye (not counted as one of the day's 3 tries, also when you
+                  come back meanwhile). Several accounts: one roll at a time, never more than 80 s, and only right after every STAY IN FF
+                  account got a new forcefield, so none runs out meanwhile. Stand next to
+                  Xenyari before starting it.
+  While any account has it on, the PC doesn't sleep and its screen stays on, so Windows doesn't lock by itself: a locked PC
+  takes no key presses and shows Roblox to nobody. Locking it yourself (Win+L) still stops it until you're back.
+  NOT TRIED IN GAME YET: tell the RLTools maker what goes wrong.
+
+ROBLOX ACCOUNT MANAGER
+  Brings in all your accounts, launches them and shows which ones run. While it isn't connected, the bottom of the ACCOUNTS page has
+  CONNECT IT (also: + ADD > ROBLOX ACCOUNT MANAGER).
+  SET IT ALL UP FOR ME does step 1 and 2 by itself: it closes Account Manager for a moment, turns the switches below on or off, gives it a
+  Webserver Password if it has none (RLTools keeps it, locked by Windows; you never need to type it), and starts it again. Then CHECK.
+  By hand, these steps; the page shows a check mark or a cross at every switch:
+  1. In Roblox Account Manager: its settings, the Developer tab.
+       ON:   Enable Web Server, Every Request Requires Password, Allow GetAccounts Method, Allow LaunchAccount Method
+       OFF:  Allow External Connections
+     Every Request Requires Password: without it, any program on your PC can use Account Manager without a password. With Allow
+     GetCookie Method on, it could even take your logins. RLTools doesn't use GetCookie: on or off both work, and while it's on the page
+     warns you (off is safer).
+     Type a Webserver Password there: 6 or more letters and numbers, not one you use anywhere else. Then close Account Manager and open it
+     again.
+  2. In RLTools: TYPE IT, the same password.
+  3. CHECK, then BRING THEM IN. From then on new ones come in by themselves.
+  LAUNCH on an account asks Account Manager to start it in Rogue Lineage, always that game, whatever Account Manager is set to. The arrow on
+  LAUNCH > JOIN WITH USERNAME: type a Roblox username, or click one of the last 6 you joined, and the account joins that player. That only works
+  if Roblox lets this account join them (their privacy settings). When it's running there are SHOW, which goes to its window, and STOP,
+  which closes its Roblox. STOP asks SURE? first: click it again. It also ends Roblox programs left running without a window (Roblox
+  leaves some behind when it closes), but none that started in the last 2 minutes or while an account is launching.
+  Folders: an account goes into the folder of its group there, until you move it here. USE ITS FOLDERS puts all of them back.
+  An account you delete in Account Manager stays here.
+  Follow the Roblox window I'm in: kills, deaths and rolls count for the account of the window you're playing in. It knows which one that is
+  a moment after that account has joined a game.
+  Same aliases and descriptions in both (on): what you change in Account Manager comes into RLTools while the ACCOUNTS page is open, and what
+  you change in RLTools goes there. For that second part, switch Allow Account Modification Methods ON in Account Manager. An account without
+  an alias gets its build's name there too. Changed a description in both at once? Both texts are kept, one under the other.
+  Your own tags (ACCOUNTS > + TAG) are the description's last line there, like __BANK__Scroom Grip Acc: so they reach your other computer's
+  Account Manager and RLTools too. Changed on both? Every tag of either is kept.
+  RLTools never asks for your logins. Its copy of the password is locked by Windows, only works on this PC, and isn't in exports or OneDrive.
+  TWO COMPUTERS: the same Account Manager on both, through OneDrive. RLTools never opens its files with logins: you move it yourself.
+    1. In Account Manager, give it its own encryption password (in its settings). Without one, its accounts file only opens on the PC that made it.
+    2. Close Account Manager and move its whole folder into your OneDrive folder. Wait until OneDrive has uploaded it.
+    3. Start it from the new place. RLTools finds it there by itself.
+    4. On the other PC: start Account Manager from that OneDrive folder (it asks for its password), then in RLTools ACCOUNTS > Account
+       Manager > SET IT ALL UP FOR ME. It keeps the same web server password, so both PCs work with it.
+  Open it on one PC at a time: open on both, OneDrive keeps two copies of its accounts and one gets lost. RLTools puts a small file of its own
+  beside it (RLTools-open-here.txt) while it's open, asks before starting it when it's open on your other PC, and warns when it's open on both.
+  The Account Manager page shows a tick when its folder is in OneDrive.
+  REFRESH ALL SIGN-INS (SETTINGS > ACCOUNT MANAGER): opens every account in Account Manager once, 2 at a time, and closes each once it's
+  loaded in (its LOADING... gone, or 25 s; 90 s at most), so sign-ins don't expire from not being used. It asks first, with how many and
+  about how long. Accounts you have open are left alone. At the end it says which ones need signing in again in Account Manager. STOP, or
+  closing Account Manager, stops it. Never by itself: 30 days after the last full refresh, RLTools reminds you once a day (also on
+  ACCOUNTS). Whether opening an account keeps Roblox from ending its sign-in isn't known for sure; it's the cheapest way to try.
+  START WITH RLTOOLS (SETTINGS > ACCOUNT MANAGER): Account Manager opens by itself a few seconds after RLTools starts, on this PC.
+
+THE BANK (the page BANK)
+  What's banked on which account. An account is in the bank when it has the tag BANK, or when something is on it.
+  SILVER's count: what's banked, and in brackets the total with the silver on your other accounts.
+  GAIA / KHEI / TOTAL   which world's bank. TOTAL adds both up. Every account is a Gaia or a Khei one.
+  THE LIST         SILVER (Valu in Khei), PHOENIX DOWNS (PHOENIX FLOWERS in Khei), ARTIFACTS, OTHER. Click one: who has it. A number in
+                   a light tile can be typed over. + ADD AN ITEM: scrolls, potions, meat, or type anything.
+  + AND -          ask which account, the best one first: type to search, or type a new name to add that account. LAUNCH beside a
+                   name starts it, so you can put it there in the game first.
+  SILVER           + and - ask how much, then show a plan: the fullest account is filled up to 10,000 first, the emptiest is used
+                   first when you take. LAUNCH each, then DONE: only then it counts. Not enough room: ADD IT names a new account.
+                   ALL ON ONE ACCOUNT puts it on the one you pick.
+  SILVER ON NON-BANK ACCOUNTS   under SILVER (VALU in Khei): the silver your accounts that aren't bank accounts had when you last
+                   played them, the most first, ten of them (More... for all). RLTools reads the game's silver count, bottom left,
+                   every 7 seconds while you play (Valu, the gold coin, on a Khei account). Its sum is in the brackets behind what's banked.
+  ROOM             2 artifacts an account (Ice Essence, Scroll of Telorum and Scroll of Trahere take one of those places, and only
+                   one of them fits on an account), 1 Phoenix Down, 10 Phoenix Flowers, 10,000 silver. Anything else: as much as you like.
+  ONE ACCOUNT      click it on the right: what's on it, a line of info beside its name, GAIA / KHEI, LAUNCH. OUT OF THE BANK takes
+                   its things off your counts and the tag off; the account itself stays.
+  HISTORY          every change, with UNDO. Nothing is ever counted twice.
+  MORE             EXPORT THE BANK / IMPORT A BANK. The file has your accounts' names in it: think before you share one.
+  The bank you had before 3.0 comes over by itself the first time you start, and its old file stays where it was.
+
+KILL COUNTER
+  Press its key (F6 at first) after every kill. OPEN shows the counts:
+  START SESSION   also counts your kills for this session, until END SESSION.
+  I DIED          starts a new life and keeps your best one. It can have its own key.
+  SHOW ON SCREEN  a small box over the game. Drag it anywhere. BOX LOOK: text or icons.
+  START A TEMPORARY COUNT  counts only itself: not the total, the session or this life. Choose how it counts: the kill
+                  key (it takes that key over until you end it), or the small - and tick buttons on the box in game.
+  ALL ACCOUNTS    your kills on every account together. RESET leaves it alone. To type a number, click TOTAL KILLS: ALL ACCOUNTS changes along.
+                  ON SCREEN puts it in the box too.
+  With an account picked on the page ACCOUNTS, the total, this life and the best are that account's. Else every global profile has its own
+  counts. ALL ACCOUNTS is the same everywhere.
+
+DEATH LOG
+  The page DEATH LOG (left bar, under YOU), or TRACKING > Death Log (off at first). Every death becomes a short video, shown as
+  cards, newest first: the account, its name in game, when, lives before -> after, and WIPED in red when it was the last one (a
+  Cameo only counts its wipe). Click a card: the video in a player, SHOW IN FILES and COPY (paste it into Discord). Drag a card: the video
+  file itself goes along (into Discord, a folder...). Older videos stay in the folder (OPEN FOLDER).
+  A video is 30 s before the death and 10 s after. In a fight (IN DANGER: Menu Macro's SET UP once) it's the whole fight, at least
+  30 s, from 15 s before it began; a break out of danger under 15 s still counts as the same fight. SETTINGS changes every
+  number, the pictures a second, the VIDEO SIZE and how many cards show.
+  A death is seen from your lives (ACCOUNTS: reading from the game) about 5 s late, which the video allows for, or at once with
+  I DIED. Up to 60 pictures a second (as many as your PC manages: a smaller VIDEO SIZE helps); they're kept for a moment in
+  your Temp folder (about 3 minutes' worth, which can be a few GB at 60). The pictures are the copy of the Roblox window
+  RLTools already takes for its other features (no second recorder): only
+  while Roblox is the active window, and without RLTools' overlays. SETTINGS > WITH OVERLAYS adds a second video of the screen
+  itself, overlays and all: that one is a real second recording, more work for the PC, so it's off at first. In the video
+  window, WITH / WITHOUT OVERLAYS switches between the two. Videos: Videos\RLTools Death Log (not synced to OneDrive).
+  KEEP (SETTINGS, 15 at first): how many clips are kept, in the Death Log and in CLIPS each; older ones are deleted.
+  Past 300 it says ALL: then nothing is ever deleted.
+  SETTINGS > SOUND (on at first): the clips have sound: what your PC plays (so Discord or music too). Clips from OTHER
+  WINDOWS have none.
+  SETTINGS > OTHER WINDOWS (off at first): clips of deaths on your accounts in the Roblox windows you're not playing in. Their
+  lives are read every 5 s (ACCOUNTS' reading from the game, and Account Manager to know which account is in which window), and
+  each of those windows is copied only while that account is IN DANGER (Menu Macro's SET UP; it looks where IN DANGER shows in
+  your own window): THEIR FRAMES a second (15 at first), THEIR LENGTH seconds a clip (15 at first), and THEIR AREA: how much of
+  the window, from its middle (less = less work). A card from another window says "other window". It's a second recorder of
+  its own, so it only runs while this is on.
+
+CLIPS
+  The page CLIPS (left bar, under SETUP; off at first): press its hotkey in the game and the last 30 s of the Roblox window you're
+  in become a video with sound, as a card on that page. Click a card to watch it, drag it into Discord. LENGTH: 10 to 120 s.
+  In a fight (IN DANGER, as the Death Log sees it) the clip goes back to the start of the fight, with the Death Log's seconds before a
+  fight, and AFTER (0 to 30 s, 0 at first) keeps that many seconds after the key; LENGTH is then the least it keeps. Out of a fight
+  it's just the last LENGTH seconds, nothing after. It reaches back at most as far as the Death Log does (MOST, 3 minutes at first).
+  The extra seconds are only kept on your PC while a fight lasts: out of a fight it keeps just LENGTH.
+  It has no recorder of its own: RLTools keeps the last seconds in your Temp folder while it's on and Roblox is the active window,
+  as the Death Log does (both together cost no more). FRAMES, VIDEO SIZE and SOUND are DEATH LOG > SETTINGS'. Videos:
+  Videos\RLTools Clips (not synced to OneDrive).
+
+SHIFT LOCK DISPLAY
+  GENERAL > Shift lock display (on at first). In shift lock, a tiny picture at the top right of the crosshair: the spell in your
+  hand, faded while your mana is out of its range, with a spark while it's in the snap's range; and what's left of the cooldown of the
+  item in your hand (skills you gave a slot in Cd indicators, and potions). Needs your spells taught, and Cd indicators on for the
+  cooldowns.
+
+SNAP TRAINER
+  GENERAL > Snap Trainer > OPEN. Casts one spell again and again, for the uses its snap needs. Put the spell on your hotbar (any slot, also
+  - and =), pick it here, or take it in your hand, then START. It holds G until your mana is in the spell's range, lets go at each click,
+  clicks only while the spell is in your hand and takes it again when the game put it away. Left click only. Gate: it jumps right after the
+  click, so the gate is cancelled. Every other spell: after each cast it is put away and taken out again. The spells of a class (Verdien...) aren't in the list. STOP, F8 or its hotkey (SETTINGS > HOTKEYS) ends it;
+  it waits while you type, hold something else, are in the inventory or leave Roblox. Needs the mana bar set up and Selection Watching on.
+
+MANA SHIELD TECH
+  COMBAT > Mana Shield tech (off at first). Set ONE key for it (SET KEY on its row, or SETTINGS > HOTKEYS). In game:
+  - Viribus in your hand, press the key: RLTools casts it and holds F (the mana shield) 500 ms later, as it backfires, for 0.7 s.
+    VIRIBUS F changes that timing. YOUR PING: set your usual ping (Roblox's Shift+F3) and RLTools moves F itself: VIRIBUS F is the
+    timing at 75 ping, and every ms more or less moves F as much. SET YOUR PING: with the wrong ping the shield comes too early or
+    too late and misses. Every server has its own ping: on an account whose class is SUPER, ULTRA or UBER (or a hybrid), a small
+    note under the game's Menu button asks you to check it each time you join another server. Click the note to type it.
+  - Ignis in your hand, press the key (or snap it yourself with a right click): right after the snap RLTools presses G, then holds F.
+    Only on an account with Ignis in its SNAPS (ACCOUNTS > the account > SNAPS). Every snap gets its shield, also one RLTools still
+    shows as cooling: the game decides. G is timed from your click itself, and Anti AFK never switches windows while it's pressing.
+  The key does whichever of the two is in your hand. Viribus always gets past Backfire protection while this is on. Both spells need to
+  be taught (SETUP) and Selection Watching on. HOW on its row says the same.
+
+OPTIONS AND FOLDS
+  A feature with several buttons beside its switch shows one OPTIONS ▾: click it for those buttons. On ACCOUNTS, KILLS, DEATHS,
+  GACHA, CASTLE ROCK and GOES WITH THIS ACCOUNT are folded headings: click one to open it, again to shut it.
+
+PERFORMANCE MODE
+  SETTINGS, at the top. PERFORMANCE: no leaning panels, hotbar recolour and fade back at NORMAL, no recolours in recordings.
+  CUSTOM puts each back as you had it. No feature is switched off.
+
+CRAFT ALL POTIONS
+  A checklist with potions: the button on its needed things. Subclass Automation opens; click the cauldron water, then the handle.
+  It makes every potion still needed. F8 stops.
+
+MENU ALL
+  SETTINGS > HOTKEYS > MENU ALL (no key at first). Every Roblox window goes to the menu at once, one after the other, quickly; those in the
+  menu already are left alone, one in a fight is skipped (its menu won't open; the dashboard's MENU on its tile waits for the fight to end).
+
+ITEM KEYS
+  GENERAL > Item keys (off at first) > ITEMS > ADD AN ITEM: type its name as on its card, then press a key for it. On the hotbar RLTools presses
+  its number; in the inventory it opens that, clicks the card and shuts it again. The keys are on the page HOTKEYS too.
+
+DISCORD PINGS
+  GENERAL > Discord pings (off at first) > SETUP. GANK PING: its key sends a picture of the game window and your name to a
+  Discord channel; ALSO PINGS: nobody, @here or @everyone. SPELL ALERT: a message when the gacha farm rolls Snarvindur, Hoppa or Percutiens.
+  Each needs a webhook: in Discord the channel's settings > Integrations > Webhooks > New Webhook > Copy Webhook URL, then paste it in SETUP.
+  Whoever has that address can post in the channel: RLTools keeps it locked by Windows, never shows it and never syncs it.
+  The picture is only the Roblox window, without RLTools' overlays.
+
+HOUSEMATES
+  GENERAL > Housemates (off at first) > SETUP. MAKE A NEW HOUSE copies a code; everyone who uses it (JOIN WITH A CODE) sees each other's
+  health on their screen. SIDE, HEIGHT and SIZE: where it shows. It goes through a free public server, locked with the house code: the server
+  can't read it, but it does see the internet address you connect from. LEAVE THE HOUSE ends it.
+  The idea of seeing your housemates' health comes from the Rogue Lineage Assist Tool by Super Gaian (see Credits in README.txt).
+
+BUILDS (THE BUILD MAKER)
+  Plan a whole character; RLTools works out the quickest way there and makes one long checklist of it. Build Name: your own, or by itself (Edict) (Race) (Class) (Artifact). MORE > SHARE IT AS A CODE copies the plan as a code for a chat (nothing about your account); + NEW BUILD > FROM A COPIED CODE reads one. + NEW BUILD asks which account it's
+  for (or nobody's yet). The card on the left says what it costs; the right side has three pages:
+    - BUILD    account, name, race, class, a second super for a hybrid, subclass, base classes (YES, GOT IT, NO) and how many skills
+               of each class. Warrior, Scholar and Thief are on from the start. Heavy Armor is one skill: bought once. Red lines say
+               what can't be or what the wiki isn't sure about.
+    - EXTRAS   Sigil Helmet, Tomeless (Orderly or Chaotic), Rem's Training, Gate, snaps, vampire, Dragon Speech, a prosthetic arm, an
+               edict with the tier you want and the wipes it has, artifacts, and lines of your own. GOT IT = no steps for it. Snaps:
+               the first is a normal one (a Castellan has two, an Azael's Snap Gate is free), the rest soul snaps. Click a snap
+               again for GOT IT, once more to take it off.
+    - ROUTE    the quickest order of everything that needs Orderly or Chaotic, why, and what the other way round would take. Choose
+               which Orderly quests you do: easy, medium, hard, or one by one. That counts for every build. How hard they are and how
+               long things take is RLTools' own guess.
+  What the account has already (its class and race on ACCOUNTS) counts as done. MAKE ITS CHECKLIST makes the checklist; it's on
+  CHECKLISTS and at the screen's edge. Change the build and the checklist changes along: what you ticked stays ticked. An edict comes
+  first, because every wipe for it takes the classes with it.
+  Gate and snaps come at the end, before the artifacts; rare gacha spells (Hoppa, Percutiens, Snarvindur, Fimbulvetr, Manus Dei, Ice
+  Essence) come last of all. The checklist's silver shows (your silver) / (still needed): what you tick off that cost silver comes off.
+  MORE > COPY IT makes a second one to compare. SEVERAL AT ONCE: tick the builds you play at the same time (two or more), then MAKE
+  ONE LIST OF THESE: one checklist of them in the fewest stops, saying who does what. Each build needs its checklist first.
+  On ACCOUNTS, BUILD on an account opens its build.
+
+CHECKLISTS (EDICTS, CLASSES, YOUR OWN)
+  The page CHECKLISTS has all of them with how far each is: click one for its next steps and what's still to get. Everything can be
+  ticked there too. FOR says which of your accounts it's for: classes that account already has then count as done.
+  While Checklists is on, a tab LISTS sits at an edge of the screen (at first the top; left, right or bottom too): a click opens the
+  checklist, another one puts it back. At the top the tab stays where it is and the list opens under it. The â of a free panel puts it
+  back in its tab. Drag the panel's bottom right corner to make it bigger, also as a tab.
+  Completed steps show at first (SHOW COMPLETED). Counted steps (grips and others) have â and + on their row too.
+  Grip steps have â¶ SCROOM: it launches your Scroom grip account (the tag SCROOM GRIP ACC on ACCOUNTS). Drag it along the edge or to another one. The icon at the panel's top left puts a free panel back at the edge. Pulled away from the edge it's a window of its own; dropped at an edge it's
+  a tab again. TAB AT THE EDGE on the page switches the tab off.
+  FROM THE BANK: a row whose item is in your bank has an IN BANK button with how many are there. It asks which account (you can launch it
+  from there) and how many, counts them in and takes them off the bank. HISTORY on BANK can undo it.
+  SEVERAL LISTS AT ONCE (in the + NEW list): one list made of two or more of yours, for playing them at the same time. It puts them
+  together in the fewest stops: what two of them need at the same place is one step, with who does it. Ticks count on the lists
+  themselves, so they always agree. Its NEEDED RESOURCES adds everything up. Potions' ingredients are on the lists themselves.
+  Checklists for the Seer, Healer and Blademaster edicts: + NEW, give it a title. Click a row to cross
+  it off. Some rows have a tally with + and - (click the number to type it), or a list of spells. Under Blademaster's 150
+  grips it works out how many accounts you still need: for sure, and on average. Tell it how many Phoenix Flowers you
+  have, and whether you let each account grip you once first (that gives 1 more grip per account). Tell it how many accounts
+  you've used up as well: then it also works out what's left at your own pace. The button under it makes a checklist for
+  those accounts, with the cheapest way known: 199 silver, a Health Potion, 100 Valu and 8 Bound Books each, using a Necromancer's
+  Bound Shriekers for experience. "Kills from before, or on real players" count towards the 150, but not towards your
+  accounts' pace. I USE A PHOENIX FLOWER NOW takes one off there, and off the bank if it came from it.
+  GET A CLASS (in the + NEW list): pick a class and it fills in the whole way to it. Choose how many skills of each class, and
+  for how many accounts. It works out the silver, potions, ingredients, Orderly or Chaotic and monsters, and lists the steps.
+    Three pages: TO DO (the step you're at on top; DONE, NEXT STEP crosses it off), NEEDED RESOURCES (counts with a bar and
+    percent, each potion's ingredients right under it) and CHANGE IT (what you want).
+    - GOT IT       lower a class to 0 when you already have it: that class and what comes before it cost nothing.
+    - NEEDED RESOURCES  type or + what you have. Potions you make take their ingredients off by themselves.
+    - THIS ACCOUNT IS DONE  clears the steps for the next account and takes off what it used. UNDO gives it back.
+    - COUNT EXPERIENCE IN  Zombie Scrooms, Shriekers or Evil Eyes.
+    - SIGIL HELMET FIRST  (CHANGE IT) the helmet's quest is in front of every class, also Chaotic ones. It needs 3 Orderly and
+                   makes you more Orderly, so you need more grips after it. That's counted in. Turn it off if you skip it.
+    - GATE, ARTIFACT  (CHANGE IT) adds a Rift Gem for Gate, or one artifact, with its step. AN AZAEL has Gate already: no Rift
+                   Gem then. GOES TO KHEI shows the Khei artifacts (pick as many as you want) and Fairfrozen.
+    - GRIPS        a step with grips has its own counter: - and +, or COUNT WITH THE KILL KEY: then your kill key counts
+                   them (not as kills) until you have them all, and the step crosses itself off.
+                   COUNT ITS DEATHS (beside LAUNCH SCROOM GRIP ACC) counts by itself: every life your Scroom grip account loses
+                   is a grip. A Dinakeri's Soul Rip counts as three on steps that want Chaotic (6 instead of 2). Its window must be open on
+                   this PC, not minimized, and RLTools must know whose window it is (Roblox Account Manager). It takes up to 10 s.
+  A HYBRID (TWO SUPERS) (in the + NEW list): pick the pair; what both need is counted once. It's also a build, on the page BUILDS.
+  GRIP ACCOUNTS (in the + NEW list, and under Blademaster's 150 grips): accounts that grip you, six ways, with what each costs: Duelist (with
+  a Necromancer's Bound Shriekers) or one skill of Sigil Knight Commander and Pilgrim Knight (without), each also with the Seer or
+  the Healer edict on the way. Sigil Knight with Seer works out: 5 elixirs and all the Seer quests make 58 Orderly, it needs 55.
+  TWO NECROMANCERS (in the + NEW list) is a ready-made example: two Master Necromancers, one also a Blacksmith, one a Worm
+  Prophet, 50 bounds each to keep.
+  MY OWN starts empty. + CLASS, + POTION and + OWN LINE work in both. A line like "50 Scrooms" counts to 50.
+  MORE has WHOSE IT IS, RENAME, COPY IT, EXPORT IT and DELETE IT; IMPORT ONE is in the + NEW list. Every checklist has an id of its own: importing one you already have asks
+  if it should update yours.
+  The numbers are from the Rogue Lineage wiki and can be out of date; monster counts are estimates.
+
+
+4. OVERLAYS
+-----------
+
+MANA OVERLAY
+  A picture over the game's mana bar, and the mana range of the spell you're holding. CUSTOMIZE:
+  EDIT ON SCREEN   drag to move it, corners resize, edges stretch. DONE when it fits.
+  X Y AND SIZE     the same, with numbers.
+  PICTURE / RESET  your own image, or back to how it was. The thin button next to PICTURE is its opacity.
+  HIDE             takes the picture away and keeps the spell ranges.
+  HOTBAR           FIND IT (AUTOMATIC) is usually enough. Or box all 12 slots by hand.
+  MANA BAR         FIND IT shows two lines: check they're on the bar's top and bottom, drag them if not, DONE.
+  TEACH SPELL      pick the spell, press its hotbar key so its slot turns CREAM, F1, box that cream slot. STAY OPEN
+                   keeps the list open for the next one. Right-click a taught spell to forget it.
+  TEACH RLTOOLS: ITEMS  does it all by itself: RLTools presses each hotbar key (1 to =) in the game, reads the slot's name and
+                   teaches every spell and potion it finds, and puts your race and class skills on Cd indicators with their slot. In the inventory it clicks each spell and
+                   potion for a moment, to learn how it looks selected (a fresh picture every time, so an old bad one is replaced).
+                   Then it opens the inventory (if it isn't open), reads every card's name and saves the pictures Subclass
+                   Automation needs for its ingredients. About 6 seconds: don't press anything meanwhile. Needs the HOTBAR set up.
+                   Also on the SETUP page and in Cd indicators' SETTINGS. With it you don't need TEACH SPELL for each spell.
+                   Teach again on each build: it adds what's new and never removes or doubles what it learnt before.
+  BRACKETS         your own pictures for the marks that show a spell's range.
+  OVERLAY TYPE     IMAGE = one picture. BUILDER = a bar made of parts. OPEN BUILDER opens the Mana Overlay
+                   Builder, where you add, draw, colour and move every part.
+  It's placed for each Roblox window size separately.
+
+GENERAL OVERLAY
+  Your own look over the health, hunger and toxicity bars. CUSTOMIZE > ADD ASSETS:
+  IMAGE       any picture. Animated GIFs play.
+  BAR TICKS   marks that divide a bar into parts. Their colour button recolours them all.
+  BAR RANGE   a see-through band on a bar from one % to another: click its 0-20 % button and type yours.
+  RECOLOUR    the health, hunger or toxicity bar, the temperature, or the lives or days number, in your own colour or
+              gradient. It follows the game by itself. TILE = the colour behind a number. It isn't in screenshots or
+              recordings, unless Settings > Options > GENERAL OVERLAY > "Live recolours in recordings" is on.
+  HOTBAR      (under RECOLOUR) all 12 slots, with a panel of its own (later: EDIT on its row). Click a part of the
+              sample slots or its box, then a colour: CARD, NAME, BORDER, KEY TEXT and KEY TAB (the 1 2 3 on top),
+              the same for the SELECTED slot, and a card per gem. GRADIENT, READY-MADE LOOKS and UNDO are there
+              too. Gems and the x20 counts stay as they are. The INVENTORY asset (ADD > INVENTORY) recolours the open inventory's cards
+              the same way: CARD, NAME, BORDER and the FRAME round it all. SYNC WITH HOTBAR (on at first) keeps it in your hotbar's
+              colours; change one here and it has its own. Item pictures, gems and the x2 count badges stay
+              the game's own. It comes and goes with the inventory, at every window size.
+  NAME        your name over the health bar in your own colour. It's the name in the game of the account you're on (page
+              ACCOUNTS) and changes along when you switch: type all of it there once, as the game shows it. TEXT can also
+              show another text. The three dots have its outline's colour.
+  MENU BUTTON (under RECOLOUR) the game's own Menu button at the top right. Its colour button is the button itself, BORDER
+              the line around it. On a dark colour the word Menu turns light.
+  DEF. FRAME  the game's own frame, so you can recolour it. The temperature's moving tick takes its colour too.
+              RECOLOUR > TEMPERATURE > TICK gives the tick a colour of its own.
+  % OVER HUNGER / TOX   (under RECOLOUR) how full the hunger or toxicity bar is, in %, while your mouse is over it. It
+              works with and without a recolour; C = the text's colour.
+  HEALTH TEXT the numbers the game shows on the health bar while your mouse is over it stay readable on a recoloured
+              bar. RECOLOUR > HEALTH > TEXT gives them a colour of their own.
+  PIXEL ART   DRAW ON A GRID, or DRAW ON SCREEN: on a close-up picture of your game, and
+              it then sits exactly where you drew it. Both have frames for animations, UNDO,
+              BRIGHTEN and DARKEN.
+  Click a layer to select it, then EDIT ON SCREEN to move or resize it. Layer 1 is on top: drag names or use the
+  arrows to change the order. Each layer can have its own opacity and colour, PICK FROM SCREEN, or a GRADIENT.
+  The three dots on a layer: KEEP ON SCREEN makes it always show and never fade. Pixel art also has DRAW ON SCREEN there.
+
+INVENTORY HIGHLIGHTING
+  Coloured frames around the items you choose while your inventory is open.
+  OPEN > ADD ITEM > type its name > open your inventory > F1 > box the item's WHOLE card, with its frame.
+  Each item has its own colour, a fill, ON / OFF, TEACH (again) and a remove button.
+  The frames don't show in screenshots or recordings. That is how RLTools can still see the items under them.
+  With credit to the Rogue Lineage Assist Tool by Super Gaian, which helped with this one (see Credits in README.txt).
+
+INVENTORY SEARCH
+  Finds an item in the open inventory by its name. Off by default. Every window size.
+  With it on, the open inventory has a search bar in the middle of its top border. Click it, or press its key (SETTINGS > HOTKEYS: none at first;
+  it opens the inventory too), and type a part of the name. What fits gets a gold frame, the other cards go dark. Scroll on and it reads the
+  new cards. A letter read wrong doesn't matter.
+  Enter     back to the game; the frames stay.
+  Esc, its key, or shutting the inventory     done.
+  It clicks nothing in the game. The bar takes your THEME's colours.
+
+COMPANION (A TALKING GEAR)
+  A small copper gear with a face (or your own companion) at the edge of your screen that talks, shown while Roblox is open: a line when a fight starts or ends, a kill, a new best life,
+  a life lost, your last life, a wipe, a life gained (Phoenix Down), a resurrection move, a new day, Castle Rock ready, a rare
+  gacha spell, frostbite, a clog (Roblox closed, or Escape L Enter, in a fight; with no Roblox left it stays to say it). Off by default. It never takes the game's focus and never shows in
+  recordings or the Death Log.
+  Click it     it says something random.
+  CUSTOMIZE    (its one button) the COMPANION panel, with every setting: what it looks like on the left, how it acts and where
+               it is on the right (PERSONALITY, RANDOM LINES, SIDE, SPEECH BUBBLE, GEAR'S COLOUR, TEST: SAY SOMETHING).
+               GEAR'S COLOUR: THEME, SILVER, GOLD, IRON or CUSTOM (any colour). FACE, EYES, CHEEKS: click to pick its colour,
+               right click for the one it was made with (the gear's; your own companions keep their pictures' colours).
+               WITH A GENERAL OVERLAY PRESET: KEEP THIS ONE WITH <the open preset> = opening that preset (or an account
+               that has it) puts this companion and its colours in. You can still change it after. ✕ STOP: not any more.
+               SIZE is exactly what it says (the gear used to jump in steps of 32 px).
+  Personality  FRIENDLY, CHILL, EDGY, HYPE or OLD MASTER.
+  Its pictures:
+               - Pick the GEAR or one of your own. + NEW makes one from your own pictures: a box for each mood (NORMAL, HAPPY,
+                 SAD, ALARMED) and each look (STILL, BLINK, TALK). Click a box to pick a picture (PNG with a see-through background
+                 is best; JPG, BMP, GIF too), right click to take it out. Only NORMAL STILL is needed: a missing TALK or BLINK uses
+                 that mood's STILL, a missing mood uses NORMAL. RENAME, DELETE (its pictures go to the Recycle Bin).
+               - It's HAPPY at a kill, a best, a Phoenix Down, a rare gacha spell, a fight survived and a new day; SAD at a life lost,
+                 your last life, a wipe and a clog; ALARMED when a fight starts, at frostbite and AFK; NORMAL the rest of the time.
+               - SIZE: the slider goes from tiny to as tall as the screen; the number box from 4 to 5000 px. 60 at first. Every
+                 picture is sized to it by itself (its see-through border is cut off when you pick it). ADVANCED: a size in % for
+                 each picture. Your companions are kept in data\companions and synced with OneDrive like your accounts.
+  Lines        OFF, RARELY (about every 15 minutes) or SOMETIMES (about every 5): random lines, never in a fight.
+  Drag it     put it anywhere on your screen, down over the taskbar too: it stays there, whatever your Roblox windows do (SIDE then reads MOVED;
+               LEFT or RIGHT puts it back at that edge of the monitor your Roblox window is on, above the mana bar on the left). Colour: THEME, SILVER, GOLD or IRON.
+               Over the open inventory it fades like the General Overlay (hidden with SETTINGS > OPTIONS: Hidden in the inventory).
+  Bubble       what it says shows in a small speech bubble in your theme's colours. LEFT, RIGHT, UP or DOWN: on that side of it,
+               always, unless there's no room on the screen there (then the other way). AUTO: beside it, on the side away from the
+               screen's edge. Beside it, it goes upwards (downwards at the top of the screen).
+  In a fight it only says fight lines, at most one every 20 seconds. Fights need Menu Macro's SET UP (IN DANGER); resurrection
+  moves need the Cd indicators on; lives and days need the game's counters read (ACCOUNTS).
+  LINES... (next to PERSONALITY): every moment it talks at, with how many lines it has. Click one, type its lines (one per row),
+  click away to keep them. In the lines, {day} = the day in game, {kills} = kills this life. Changing a personality RLTools
+  comes with marks that moment with a pencil; AS MADE (at the bottom of the list) puts its lines back.
+  Your own personality: + NEW PERSONALITY... at the bottom of the PERSONALITY list. It starts as a copy of the one you have,
+  then change its lines; RENAME and DELETE are in its LINES... list. Kept in data\companion-lines.txt.
+
+
+5. SETTINGS
+-----------
+UNDO (at the top, after a change): takes back the last change made on SETTINGS, up to 20, newest first. RLTools restarts so every
+          feature reads it again. Kills and counts are never taken back.
+LAYOUT    THE BASICS: the pages only show the mana overlay, key rebinds, the autoclicker and Gate Autofill, and every feature that's
+          on. The rest is hidden, not switched off: the search box finds it. EVERYTHING: all of it. A fresh install starts with THE
+          BASICS; change it any time.
+          HOW MUCH THE PAGES SHOW: SIMPLE (at first) or FULL. SIMPLE: ACCOUNTS shows each account as one small card (its name, its
+          alias or build, race and class, lives and day); its tags are in its sheet (click it), a folder's buttons under ... beside
+          its name, and a new folder in + ADD. SETUP has short texts, and the companion panel leaves out the gear's faces. FULL:
+          everything, as before.
+LOOK      how RLTools opens. ROGUE LINEAGE: the RL button (or the RLTOOLS tab), as before. ASSISTANT: a breathing orb with lines
+          to either side at the top middle; it turns red with a floating skull in a fight (Menu Macro's IN DANGER). Click it: QUICK ACCESS under it
+          (what the RLTOOLS tab has: CHECKLISTS, BANK, KILL COUNTER, OVERLAYS, + KILL, ANTI AFK / GACHA, ILLU ALT JOIN, QUICK
+          JOIN). The little tab under it, RLTOOLS, folds out the rest: tabs (YOU / IN GAME / RLTOOLS and that group's pages, then
+          the page's sections, e.g. SETTINGS' LAYOUT, THEME, HOTKEYS: click one to go there; those that don't fit are under MORE) and the window under them, without
+          the sidebar. LESS folds it back. Click the orb again: all shut.
+          It can't be dragged at first. Tray > "Unlock the opener (drag it)" lets you; tray > "Reset to default position" puts
+          it back. Colours from the THEME. Also from the tray: tray > Look.
+PAUSE ALL (HOTKEYS, no key at first): nothing of RLTools presses keys until you press it again: Backwards Run, Gate Autofill,
+          Anti AFK and the gacha farm, the autoclicker, recorded macros (one playing stops), the shield tech, Snap Trainer, the
+          Menu Macro, item keys and key rebinds.
+SOUNDS    (OTHER) a soft click up when you switch something on, down when off. Only for what you do, never on their own.
+THEME (at the top): RLTools in other colours. Pick a ready one, or change one colour (panels, borders, buttons, their text,
+          headings, small text, switched on). Each theme is a small palette of clearly different colours. UNDO goes back,
+          ROGUE LINEAGE is the game's own look. VINES: none, green, or the theme's. Green and red that mean something stay, and
+          so do the overlays in the game.
+INTERFACE "Swap hover and ON shades": buttons lighten under the mouse and turn dark when ON (at first: the other way).
+          "Smaller RLTOOLS tab": the tab at the edge and its panel at three quarters of their size.
+          How see-through each tab is (RLTOOLS, MACROS, LISTS, the autoclicker's button). Solid while the mouse is on it.
+HOTKEYS   Click a key's box, then press the new key within 8 seconds. Esc sets it to NONE; press nothing to keep the old one. They work in Roblox, and
+          not while you're typing in chat. A key the game, Roblox or Windows uses, or another RLTools key, is turned down.
+HOTKEYS & REBINDS PAGE (in the left bar, under SETTINGS): a full keyboard with every RLTools key on it (green), your rebinds (blue), the keys the game, Roblox and
+          Windows use (red line: WASD, Space, Shift, Esc, /, I, O, the arrows, F9, F11, the hotbar 1 to =) and keys you marked
+          as your game's (orange line). Click a key: put something on it, take it off, or mark it as one your game uses. Under it
+          every RLTools key in a list, each macro's too: click a box and press a key. Ctrl, Alt or Win with a key is always free.
+          Under that, KEY REBINDS: REBINDS ON / OFF, + ADD A REBIND, and each rebind with CHANGE THE KEY and REMOVE. Clicking a key on the
+          keyboard can rebind it too (REBIND IT). The Key rebinds row on COMBAT (SET THEM UP) opens this page.
+OPTIONS (in groups: INTERFACE, ACCOUNTS, OVERLAYS IN GAME, GENERAL OVERLAY, SPELLS & POTIONS, GATE AUTOFILL, EXTERNAL MACROS, AUTO-UPDATE):
+- Animated interface: the panel under your mouse leans towards it, with light, shadow and raised buttons. Only that panel
+  moves, and what's under the mouse stays under it. The button next to the switch sets how much: SUBTLE, LOW, MEDIUM, HIGH.
+  The RLTOOLS tab and the macro panel lean too, with their back flat on the screen's edge (in a corner: on both edges).
+  The Mana Overlay's and Subclass Automation's panels, the builder and the spell list stay flat.
+  PANEL SIZE: RLTools' panels go by the monitor they're on: 1080p as ever, 1440p a third bigger, 4K twice as big. Drag one to another monitor
+  and it changes there. There's nothing to set.
+- External macros: only work while Roblox is active: pauses their hotkeys outside Roblox.
+  (While you type in chat or the Gate box they're always paused.)
+- Hide overlays out of game: no overlays in the menus and loading screens.
+- Fade back speed: how fast the overlays are bright again when you close the inventory.
+- Live recolours in recordings: the recoloured bars and hotbar show in screenshots and recordings too. RLTools
+  then reads them from a copy of the Roblox window (a little more CPU).
+- Hidden in the inventory: with the inventory open the General Overlay is hidden completely instead of faded to 20 %.
+  The hotbar recolour stays.
+- Hotbar selection never late: RLTools holds a hotbar key (1-9, 0, -, =) back for a moment, puts your selection
+  colour in, then lets the game have the key. So the game's own selection never shows first. The key reaches the game a
+  few milliseconds later. Only in Roblox, not while typing in chat, and only once RLTools has seen that key's slot.
+- Hotbar recolour speed: how fast a recoloured hotbar follows the game. ULTRA uses the most CPU.
+- Selection Watching: how RLTools sees which spell or potion you're holding. LOW uses the least CPU, ULTRA
+  is nearly instant. OFF: no potion cooldown, and spells only count with the hotbar keys.
+- Auto-update: checks online at start, and always asks before it updates.
+SYNC, UPDATES & DISCORD: see UPDATES AND BACKUPS.
+
+
+6. MACROS
+---------
+Your own .ahk macros, with a switch each. ADD MACRO picks one or more files. They can stay where they are or be
+moved into RLTools. MORE on a row: edit, rename, move in, or put it in a group. REMOVE takes it off the list.
+Each one starts with the AutoHotkey it's written for, v1 or v2 (v1 scripts need AutoHotkey v1 installed).
+RLTools only starts them, it doesn't check them: only add macros you trust.
+
+CREATE A MACRO
+RECORD (or F7) first waits until shift lock is on (press it again to record without), then records your keyboard and mouse
+in Roblox until you press it again. For a route from a set spot use the macro panel's + > RECORD A ROUTE: it also sets the
+zoom first (all the way in, then some steps out; SETTINGS > EXTERNAL MACROS > "Zoom before recording a route"), and so does
+AGAIN on a macro that lines up first. The macro is added to the list and its settings open:
+  HOTKEY       starts the macro; the same key stops it.
+  PLAY W A S D  OFF: its W, A, S and D aren't played (it never walks; you move yourself).
+  CAMERA       LOCKED TO ROUTE: plays your camera turns, and your own mouse can't turn it meanwhile. For walking routes.
+               RECORDED: plays your turns, your mouse stays free. OFF: the macro never turns the camera.
+  CAMERA SPEED 100 % plays your turns exactly as recorded. Lower it if they go too far in game, raise it if they stop short
+               (your sensitivity in Roblox has to be the same as when you recorded).
+  MOUSE CLICKS plays your clicks and where the mouse was.
+  LINE UP FIRST  shows your screen from when you recorded, see-through over the game, with your INSTRUCTIONS. Walk and
+               look until both match, then START (or F7). PICTURE: over the game, in the corner, or off.
+  WASD STOPS IT  pressing W, A, S or D yourself stops the macro.
+  ANY OTHER KEY STOPS IT  every other key you press stops it too. W, A, S and D have their own switch.
+  ZOOM FIRST   sets the same zoom as when you recorded, before it starts. 0 leaves your zoom alone.
+  EXTRA WAIT FOR PING  after a pause, the next key or click waits this much longer, so the server can catch up. For menus and
+               shops. Use NONE for routes: if you're still falling or gliding then, each wait moves you further.
+  REPEAT       how many times in a row; 0 = until you stop it.
+  EDIT THE STEPS  opens the macro as text: one step a line, starting with the milliseconds since the step before.
+F8 stops a playing macro (SETTINGS > HOTKEYS), and so does leaving Roblox. All keys it held are let go.
+Waiting for something: while recording, put the mouse on it (a menu, a button) and press Insert. The macro then goes
+on there only when it sees that again. After 20 seconds it stops.
+For a good route: start standing still, at the same window size and FPS as later, and don't touch the mouse while it
+plays. The game's physics differ a little each time, so long routes can drift: walk against a wall now and then.
+BEST FOR ROUTES: turn shift lock ON before you record, and turn the camera only with the mouse. A macro that starts in shift lock
+turns the camera onto its start picture by itself before it goes, so you only have to stand in the right spot. Holding the
+right button to turn works too, but every press and release can lose a little of the turn.
+Start with the same mana: while lining up, RLTools shows how much you had and how much you have now.
+Shift lock: the macro starts only with shift lock (or first person) as it was when you recorded, and tells you which.
+Turn off other macros that press keys while you record. The macro's file holds the start picture: look at it before you
+share the macro.
+
+MACRO PANEL
+PANEL shows all your macros at the edge of the screen. The tab stays on the edge: click it and the panel slides
+out or back in. Drag the tab, or the panel's top, to move it along, or to any other edge: left, right, top or bottom. The tab's dot is green while
+a macro is on and red while you record.
+Every macro has an edit icon (settings, hotkey, group, rename, delete) and a run icon. With the mouse over a row you also get:
+  ARROWS       move it one place up or down.
+  PIN          keeps the macro or group at the very top.
+You can drag a row too: onto a group's macros or name to put it in that group, between others to take it out. A group
+moves with everything in it. Click a group's name to fold it. The three dots: ADD MACRO, NEW GROUP, turn the panel off.
+MORE > COLOURâ¦ gives a macro a colour.
+
+YOUR OWN MACROS WITH RLTOOLS
+  (The ? on the MACROS page opens this.) Any .ahk macro works as it is: ON starts it, OFF closes it like its tray's Exit,
+  and its hotkeys pause while Roblox isn't the window in front. Add these to it and RLTools can do more:
+  HOTKEY        MORE > HOTKEY gives it a key that turns it ON or OFF. For the key to run one of its functions while
+                it's ON instead, add one line near the top (MORE > COPY THE RLTOOLS KEY LINE), with your function's name:
+  AutoHotkey v2   OnMessage(0x8090, (*) => SetTimer(YourFunction, -1))
+  AutoHotkey v1   OnMessage(0x8090, "YourFunction")
+  THE API       AutoHotkey v2 only: add  #Include "<your RLTools folder>\features\External\RLToolsAPI.ahk"  near the top
+                (MORE > COPY THE RLTOOLS API LINE copies it with your folder in it). Then:
+  RLWait(ms)    waits ms plus this macro's EXTRA WAIT (MORE > EXTRA WAIT, 0 at first). Use it instead of Sleep: one
+                number then slows the whole macro down for a laggy server, or back.
+  RLMode()      the mode picked in MORE > MODE. Name the modes in one line anywhere in the macro:  ;@modes NORMAL|FAST|SAFE
+                (the first is used until you pick another; a change works at once).
+
+
+7. PRESETS
+----------
+GLOBAL PROFILES            everything: overlays, features, settings, which of your macros are on.
+MANA OVERLAY PRESETS       only the mana overlay.
+GENERAL OVERLAY PRESETS    only the General Overlay.
+EVERYTHING, on top: EXPORT EVERYTHING makes one .zip with all of it (the same as EXPORT ALL). IMPORT ANYTHING takes any RLTools
+file: a backup, a profile or preset, a checklist or a bank.
+Pick one in the list to load it (RLTools restarts). SAVE saves over the open one, NEW makes another.
+EXPORT saves the open one first, then makes a .zip with its pictures to share. A global profile's .zip also has its
+mana and general presets, highlighted items and moved-in macros. It asks first: FOR ME also takes your checklists, bank
+and the kills on all accounts along; TO SHARE is only the profile. IMPORT adds one; if you already have one with that
+name it asks: replace yours, or keep both. What you taught is never lost by switching.
+
+
+8. UPDATES AND BACKUPS
+----------------------
+UPDATE      CHECK ONLINE FOR AN UPDATE, or PICK A DOWNLOADED .ZIP. Your settings, presets, pictures and taught
+            items are kept. RLTools restarts by itself.
+EXPORT ALL  one .zip with your presets, profiles, pictures, taught items, checklists, bank, kills on all accounts
+            and moved-in macros.
+            On another PC: start RLTools there, UPDATE, PICK A DOWNLOADED .ZIP, and pick that file.
+
+SYNC BETWEEN COMPUTERS
+  SETTINGS > SYNC BETWEEN COMPUTERS keeps RLTools the same on all your computers, through your OneDrive: settings, profiles,
+  pictures, taught items, macros, checklists, bank, kills and the version. Turn it on at each computer, with
+  the same OneDrive. The second one asks whose settings to use.
+  - Checklists, the bank and kills change while you look. Other settings need a restart: RLTools does that by
+    itself when you aren't using it, or click SYNC NOW.
+  - OneDrive takes a few seconds to a minute to bring a change over. Before you walk away, give it that moment. Both computers
+    need internet and OneDrive running (the cloud icon by the clock).
+  - The same thing changed on both: the later change wins.
+  - Where windows and boxes are is only shared between computers with the same screen size.
+  - A newer RLTools on the other computer: it asks before it updates this one.
+  - What a sync replaces or deletes is kept for a while in the RLTools folder, under sync\replaced.
+  FOLDER picks another folder, e.g. one in another cloud drive.
+
+
+9. COMMON PROBLEMS
+------------------
+The RL button is gone
+    It only shows while Roblox or RLTools is the active window. Click into Roblox. If it's still gone, right-click
+    the tray icon: untick "Hide RLTools", or choose "Reset to default position".
+Everything of RLTools is gone, but it still works
+    That's "Hide RLTools" in the tray icon's menu: it hides every window and overlay of RLTools and leaves everything working.
+    Untick it, or choose "Open RLTools menu" there.
+A key does nothing
+    Look in SETTINGS > HOTKEYS that it has one. Keys don't work while you're typing in chat, or outside Roblox. If
+    it's Backwards Run or Gate Autofill, you may have paused them: press your PAUSE ALL key again.
+Something taught isn't found any more
+    Teach it again at the Roblox window size you play at now.
+"That slot isn't selected (it isn't cream)"
+    Press the spell's or potion's hotbar key first, so its slot turns cream, then box it.
+Spell ranges or the potion cooldown don't show
+    Set up HOTBAR and MANA BAR in the mana overlay's CUSTOMIZE, teach the spell or potion, and turn Selection
+    Watching on.
+No overlay shows at all
+    Is its switch ON? The overlays also hide when the game's Menu button and health bar aren't visible (SETTINGS >
+    OPTIONS > Hide overlays out of game).
+Subclass Automation can't find an item
+    Open the inventory so the item's card is on screen, and teach that item again.
+Subclass Automation misses clicks, or starts the next one too soon
+    Raise Click ms, or Brew ms / Forge ms. If only the second of two same ingredients is missed, raise Double ms.
+An ingredient count is wrong
+    Click it and type the real number.
+The recolours or highlight frames aren't in my screenshots
+    That's normal. They're left out of captures so that RLTools can still see the game under them. For the bar and
+    hotbar recolours, turn on Settings > Options > GENERAL OVERLAY > "Live recolours in recordings".
+Subclass Automation clicks the wrong place
+    You or the camera moved. Set the two spots again.
+It can't pull the handle or hit with the hammer
+    Your hands weren't empty. Keep an item in hotbar slot 1.
+
+Anything else: ask on the Discord, https://discord.gg/pZY9vdrXD
+The code and the changes in each version: https://github.com/zrinnx/RLTools

@@ -1,0 +1,174 @@
+WHAT CHANGED IN RLTOOLS
+=======================
+
+3.0.2
+-----
+- A smaller download: the code comes without its notes. Nothing else changed.
+
+3.0.1
+-----
+- Anti AFK no longer lets go of a right click you hold (it did every few seconds): it waits while you hold a mouse button.
+- The ping note asks on every join, also back into the same server (from the game's server list, or after leaving), and says
+  Shift+F3 (Roblox's ping), not Shift+F5.
+- Companion: leaving a fight by Escape, L, Enter is a clog too; with no Roblox left open it stays to say its line, then goes.
+
+1. NEW IN 3.0
+-------------
+The big one: new, or much better, since 0.2.42. ? > HELP explains each part.
+
+- A new main window: pages on the left, a search box for everything, SETUP with all that has to be shown once.
+- SIMPLE pages (at first): ACCOUNTS as small cards with the name, alias or build, class, lives and day; short SETUP texts, in
+  the order to do them. SETTINGS > LAYOUT > How much the pages show: FULL shows everything as before.
+- RLTOOLS tab: the RL button folds into a small tab at the edge of the screen.
+- Panels as big as they should be on a 1440p or 4K monitor.
+- THEME: your own colours for RLTools, at the top of SETTINGS. Ten ready ones, or every colour by itself.
+
+- MENU ALL: one hotkey sends every Roblox window to the menu.
+- Mana Shield tech: one key, Viribus or Ignis by what's in your hand.
+- Long cooldowns (a minute or more) and once-a-day ones (feed spells: NEXT DAY) are kept on the account: menu, other servers, restarts.
+- Snap Gate starts its cooldown at Enter, snap Gelidus at its aiming click (Gaia) or when you let go of the right button (Khei).
+- Checklists: all ingredients together, the 2x potions skill on at first, the Seer grip list with Choose mother skill after the Spy skill.
+- Less clutter: a row with several buttons has one OPTIONS ▾; on ACCOUNTS the counters and "goes with this account" fold away (click their headings).
+- SETTINGS > PERFORMANCE MODE: PERFORMANCE puts the looks at their lightest; CUSTOM puts yours back.
+- Themes: ON is clearly ON (a green edge) in every theme; MIDNIGHT's ON is brighter; TIDE instead of GOLD.
+- Themes are palettes now: quiet panels, buttons of their own, headings and ON in their own colours. Cards and the bank change with the theme too.
+- Task Manager shows RLTools' programs by name ("RLTools Animation", "RLTools Death Log", ...), not as AutoHotkey.
+- Snap Gate's cooldown also starts at Gate Autofill's own Enter. The shift lock display sits as close to the crosshair as the autoclicker's mark.
+- A macro on the MACROS page can't start twice or get stuck behind AutoHotkey's "older instance" box.
+- Housemates: several houses, each ON or OFF. Discord pings: the webhook steps, numbered.
+- Checklists: CRAFT ALL POTIONS (Subclass Automation makes what's left).
+- Cd indicators: a spell's normal cast (left click) no longer shows a 3 s cooldown; only snaps do.
+- Mana Shield tech: the click and F are timed to the millisecond, as in the Assist Tool (they could come late before), by a small program
+  of their own, so the cooldown shades never pause while it shields.
+- See-through tabs: MACROS, LISTS and the autoclicker's button fade again.
+- Silver: a count with a comma (1,422) is read whole, not as 1.
+- Bloodline goes on cooldown only when you use it under 10 % health.
+- Snaps: each snap has its own cooldown and puts every other snap on it (Ignis 10 s, Celeritas 5, Telorum 5, Sagitta Sol 3, Percutiens 10
+  and 5 for the others, Manus Dei only itself). Snap Gelidus' cooldown starts when it ends, also when it ends by itself.
+- Dashboard: LEANING DASHBOARD (its page) makes it lean like the other panels, its pictures still live (on Windows 10 with a yellow
+  border round the Roblox windows while it's open).
+- Windows 11: RLTools' windows keep their square corners, and its helper programs keep their precise timing there (the shield, the
+  autoclicker, held keys).
+- The tray's "Hide RLTools button" is now "Hide RLTools": every window and overlay is hidden, and everything keeps working.
+- Item keys: in shift lock it turns shift lock off to click the item in the inventory, then on again.
+- Themes are palettes now: a few clearly different colours instead of many in-between shades.
+- A macro of yours is never started a second time (one ran three times at once).
+- Sync between computers uses less CPU: it only looks through your files when Windows says something changed.
+- The help starts with where to begin, and its long parts are split up.
+- Mana Shield tech: Viribus' F now comes 500 ms after the cast, and YOUR PING moves it for your ping by itself. If you're holding F
+  yourself when it would let go, it stays held until you let go.
+- In a private server (the top right says "Server Name: Private") lives and days aren't read: they aren't your real ones there. Fixed: they were still read when the top right couldn't be read clearly; now they're only read when it plainly names a public server.
+- Cd indicators keep up with quick play: keys and clicks are seen in the order they happened (a click right after a key used to count
+  before it), and a click within 0.25 s of a cooldown's end counts, as in the Assist Tool.
+- Mana Shield tech: VIRIBUS F on its row (OPTIONS): when F starts after the cast and how long it's held.
+- Cd indicators: Demon Flip sometimes had two cooldowns at once; now one.
+- Recorded macros: PLAY W A S D in a macro's settings. OFF: it never walks.
+- Recording a macro (F7 / RECORD) no longer changes your zoom. A route from a set spot: the macro panel's + > RECORD A ROUTE.
+- Anti AFK: NO FF / MENU SIT waits its whole 15 minutes after you leave that window (it clicked 15 s after).
+- See-through for Loot Route's tab too (SETTINGS > INTERFACE).
+- Loot Route: its tab is LROUTE, a real tab: drag it along any edge, off the edge it's a window or a small button.
+- Words that didn't fit their box got cut into "…": now they get a little smaller, or go onto two lines.
+- Builds: GOAL (the tier you want) and NOW (wipes so far, the tier they make). Blademaster checklist: WIPES.
+
+2. ACCOUNTS
+-----------
+- ACCOUNTS: lives, days, kills, deaths, tags, folders and colours for every account. Works with Roblox Account Manager.
+- DASHBOARD: all your Roblox windows at once, with a warning when one is in danger.
+- BANK: silver, Phoenix Downs, artifacts and the rest, per account.
+- SNAPS per account: ACCOUNTS > an account > SNAPS. The spell ranges, the snap cooldowns and the Ignis shield follow the account you're on.
+- Companion: its mouth no longer sticks on one frame or repeats one while it talks. Its row has one button, CUSTOMIZE: every
+  setting is in the COMPANION panel now. The speech bubble goes LEFT, RIGHT, UP or DOWN as you choose (the other way only when
+  there's no room on the screen), and a dragged companion can go all the way down, over the taskbar. Your own colours for the
+  gear (CUSTOM, and its face, eyes and cheeks). A companion can be kept with a General Overlay preset: opening that preset puts it
+  in. The gear is now exactly the size you set (28 to 49 px all came out as 32, then it jumped to 64).
+- Cooldowns: after a snap (snap Ignis), the other snaps' shades drop over the wait they're in, not over their own cooldown
+  (they stayed full until their own seconds were left).
+- Companion: over the open inventory's frame it fades like the General Overlay (hidden, with HIDDEN IN THE INVENTORY on).
+- Inventory colours: its panel shows real inventory cards now, with the SELECTED colours and CARD BY GEM (a colour for each
+  item's badge colour), like the hotbar's.
+- Inventory names that reach the card's edge (Elven Cowl) are read better: each card is read twice, the better reading kept.
+- The inventory search bar is in your THEME's colours.
+- Autoclicker: the item lists only show item names (no "1 Amulet", "Pickaxe x2"), and what TEACH ITEMS read is kept per
+  account: another account's hotbar no longer shows up. Run TEACH ITEMS once on each account.
+- The snap star in the dynamic ranges' icon corner is bigger again.
+- Mana shield tech: snap Ignis while holding G: your keyboard's repeated G is kept back while RLTools does G and F (one could
+  slip in between and the shield missed now and then), as in the Assist Tool. G is timed from your click even when RLTools is
+  busy, and the shield key no longer waits for RLTools' hotbar reading.
+- Cooldowns: a CLEAR KEY (Cd indicators' SETTINGS) makes the card in your hand ready again. Snap Tenebris as in the Assist Tool:
+  the cast, 4 orbs, then its own cooldown, each right click counted by the mana. Snap Verdien 3 s, Snap Floresco 6 s; a snap whose
+  seconds aren't known yet has no cooldown (it was a 3 s guess). A right click on a snap that's still cooling no longer puts the
+  other snaps back to a full wait.
+- Less lag: RLTools' main part used a fifth to a third of a CPU core (Anti AFK read its settings 36 times a second, the
+  Death Log looked for IN DANGER over a big part of the screen every second). Now almost nothing.
+- Companion: your own personalities and lines. LINES... next to PERSONALITY changes what it says at each moment; + NEW
+  PERSONALITY... in the list makes one of your own.
+- Mana shield tech, Viribus: on a SUPER, ULTRA or UBER account, joining another server shows a small note under Menu: check your
+  ping (Shift+F3), click to change it. The wrong ping was the likeliest cause of a missed shield.
+- Mana shield tech, Viribus: F is timed from when the click really went out (a click that took longer to reach the game made F
+  early: the misses). The shades no longer stand still while RLTools is busy.
+- TEACH ITEMS: spells and potions in the inventory get a fresh picture every time, like those on the hotbar (a damaged old picture of Telorum was never replaced).
+- Dashboard: right clicking a tile no longer shows an error box.
+- Berserk Mode: a smaller, better fire, it starts the moment you use Soul Rip M2 (and now really does: the hotbar program's message to RLTools was dropped when RLTools was busy; it's sent again until it's taken), and after it the cooldown's seconds show on the game's rune coin.
+- Spell ranges: the star that marks a snap on the spell's icon is a bit larger.
+- Spell ranges: a mage class's own spells with a snap (Druid's, Crystal Sage's, Worm Bombs) always show their snap range; they're no longer in SNAPS.
+- Accounts: which Roblox window is which account is found again after RLTools restarts with Roblox open (Roblox's extra programs had their logs taken by mistake).
+- Accounts: STOP also ends Roblox programs Roblox left running without a window.
+- Companion: make your own from your own pictures (a picture for each mood, blinking and talking): COMBAT > Companion > CUSTOMIZE. Any size from tiny to as tall as the screen. The gear is drawn again with shading and a face for each mood.
+- Companion: a smaller speech bubble with a tail, beside its head, in your theme's colours; downwards at the top of the screen, or straight up or down (BUBBLE).
+- Anti AFK waits while the Roblox window you're in is in a fight (DASHBOARD > ANTI AFK WAITS WHILE YOU FIGHT, on at first).
+- Ignis shield: the key now really shields (its own click was refused), G comes on time even while RLTools is busy, and Anti AFK waits for it.
+- DASHBOARD tiles: a click shows that window where it is; a right click brings it onto your screen.
+- BUILDS: plan a character; RLTools works out the way there and makes its checklist. Share a build as a code.
+- Anti AFK: keeps accounts in their forcefield, or just in the game, until a day you pick.
+- Spell gacha farm: rolls by itself once a day on the accounts you choose.
+- Anti AFK and the gacha farm keep the PC awake and its screen on while they're on and that account's Roblox is open (a locked PC takes no key presses). Closing an account's Roblox turns its Anti AFK off after a minute (DASHBOARD > ANTI AFK STAYS ON WHEN CLOSED keeps it).
+- Death Log and CLIPS: KEEP (15 at first) is how many clips stay; older ones are deleted. ALL keeps every one. (It
+  was CARDS: how many were shown, while every clip stayed on the PC.) Logs and backups no longer grow without end.
+- Spell gacha farm: the minigame's creature is now told by its shape (it was its colour, which is random): 91 % right on 128
+  real examples, up from 49 %. The names are read better too. "You failed a minigame": it tries again 5 minutes later.
+- Anti AFK: the mouse moving on another screen (or drifting) no longer counts as you playing in Roblox. It held the rounds once until Roblox kicked the account.
+- Auto chair: Anti AFK and the gacha farm sit on your chair after every PLAY, so nobody can push you out of your forcefield.
+- Sync: your settings and lists on two computers, through OneDrive.
+- REFRESH ALL SIGN-INS (SETTINGS > ACCOUNT MANAGER): opens every Account Manager account once, 2 at a time, so sign-ins don't expire.
+  A reminder every 30 days.
+- Spell gacha farm: a roll never takes more than 80 s, also while it only reads the screen, so your other accounts keep their forcefields.
+
+3. IN GAME
+----------
+- Cd indicators: every known move on your hotbar gets its cooldown by itself, and a bar with the dodges left of a Fischeran or a Dzin.
+- Mana shields after Viribus or a snapped Ignis, and keys that take an item out of your inventory.
+- Discord pings: a key that sends for help with a picture, and an alert when the gacha farm rolls a rare spell.
+- Housemates: their health on your screen, yours on theirs.
+- Backfire protection: no casts or snaps while your mana is out of the spell's range.
+- Shift lock display: your spell and its cooldown, tiny, beside the crosshair.
+- Snap Trainer: casts one spell again and again, in its mana range.
+- Autoclicker: lists of items it skips, and a key for right clicks.
+- Gate Autofill: the next place in your route with "n", and it works in small windows.
+- Macros: record your own, with pictures to wait for.
+
+4. TRACKING AND OVERLAYS
+------------------------
+- Death Log: a video of every death. CLIPS: the last seconds as a video, with a hotkey.
+- CLIPS in a fight: the whole fight, as the Death Log keeps it, and AFTER (0 s at first, up to 30) after the key.
+- Key rebinds (on SETTINGS > HOTKEYS & REBINDS, with RLTools' own keys): your own keys for the game's, Alt and mouse buttons too (say Mouse 4 for Q). Only in Rogue Lineage, never while
+  you type; Esc, Enter, / and the left and right mouse buttons can't be taken.
+- PAUSE ALL (the old Suspend key, no key at first): nothing of RLTools presses keys until you press it again.
+- SETTINGS > LAYOUT: THE BASICS (a fresh install starts with it) or EVERYTHING. Change it any time; hidden features are still found by search.
+- SETTINGS > UNDO: the last 20 changes on SETTINGS, newest first.
+- SETTINGS > LAYOUT > LOOK: open RLTools from an ASSISTANT orb at the top (red with a skull in a fight). A click: quick access;
+  its RLTOOLS tab folds out the tabs, the page's sections and the window. The quick access buttons come with it. Locked in place at first (tray: unlock, reset). Also from the tray: tray > Look.
+- START WITH RLTOOLS: Account Manager opens with RLTools if you want.
+- K/D on each account, and a total (only ULTRA, UBER and MAIN accounts' deaths count). A NEW LINEAGE on an account: race and
+  edict kept. When the game's lives go from 0 up to 3 or more, RLTools asks if it's a new lineage (DON'T ASK AGAIN; back on in SETTINGS > ACCOUNTS).
+- Berserk Mode's flame starts when the game's rune count goes down by one (a Reaper: Soul Rip's right click), so no flame without a rune.
+- Companion (OVERLAYS): a small talking gear at the edge of your screen. Reacts to fights, kills, deaths, Castle Rock and more; FRIENDLY, CHILL,
+  EDGY, HYPE or OLD MASTER; click it for a random line. Shown on your screen while Roblox is open; drag it anywhere. Off at first.
+- Credits in README.txt: the Rogue Lineage Assist Tool by Super Gaian helped with several features. Thank you!
+- COMPAT CHECK at the bottom of SETUP.
+- Soft sounds when you switch something on or off (SETTINGS > OTHER turns them off).
+- Q, the hotbar keys, / and Enter never wait for RLTools any more, even while it's busy.
+- Checklists for every class, several as one.
+- The inventory recolour is its own asset in the General Overlay, with SYNC WITH HOTBAR and its frame, at every window size.
+- Inventory Search: a search bar in the inventory's border; type a name and its card lights up.
+- Grips count themselves from the lives your Scroom grip account loses.
+- Draw on the screen, gradients on everything, your own colours for bars, numbers, hotbar and inventory.
