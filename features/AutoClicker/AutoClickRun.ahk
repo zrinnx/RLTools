@@ -32,7 +32,7 @@ AKNoMana() {
 DllCall("QueryPerformanceFrequency", "int64*", &AKFreq := 0)
 if !DllCall("IsWindow", "ptr", AKHost)
     ExitApp
-OnExit((*) => (AKSwitch(false), 0))
+OnExit((*) => (AKSwitch(false), GetKeyState(AKSet.key) && !GetKeyState(AKSet.key, "P") ? Click("Up " AKSet.btn) : 0, 0))
 AKLoad()
 OnMessage(0x8092, AKState)
 OnMessage(0x8093, (*) => ExitApp())
@@ -166,6 +166,12 @@ AKGuard() {
         AKRelease()
     if AKRightHeld && A_TickCount - was > 1000 && !AKWantRight()
         AKRightUp()
+    static stray := 0
+    b := AKSet.key
+    if AKActive && !AKHeld && GetKeyState(b) && !GetKeyState(b, "P")
+        stray += 1, stray >= 2 ? (stray := 0, Click("Up " AKSet.btn)) : 0
+    else
+        stray := 0
     was := AKRightHeld ? (was ? was : A_TickCount) : 0
 }
 SetTimer AKGuard, 250

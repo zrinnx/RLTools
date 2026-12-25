@@ -10,7 +10,7 @@ SendMode "Event"
 SetKeyDelay 40, 40
 SetMouseDelay 15
 
-global RLTVersion := "3.0.2"
+global RLTVersion := "3.0.3"
 if A_Args.Length && A_Args[1] = "--preview"
     OnError((e, *) => (FileAppend("PREVIEW ERROR " e.Message " " e.Extra " (" e.What ", line " e.Line " in " e.File ")`n"
         , A_Temp "\rltools-preview-error.txt"), ExitApp(3)))

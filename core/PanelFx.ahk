@@ -1,6 +1,6 @@
 #Include %A_LineFile%\..\TiltLogic.ahk
 
-global ANOn := IniRead(RLTINI, "RLTools", "Animated", 0) = 1 && !(A_Args.Length && A_Args[1] = "--preview")
+global ANOn := IniRead(RLTINI, "RLTools", "Animated", 1) = 1
 global ANAmt := Max(0, Min(3, Integer(IniRead(RLTINI, "RLTools", "AnimatedTilt", 2))))
 global ANRun := {hwnd: 0, started: 0, tries: 0}, ANMaps := Map(), ANGhosts := Map()
 RL.bevel := ANOn

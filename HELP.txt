@@ -790,6 +790,7 @@ OPTIONS (in groups: INTERFACE, ACCOUNTS, OVERLAYS IN GAME, GENERAL OVERLAY, SPEL
   moves, and what's under the mouse stays under it. The button next to the switch sets how much: SUBTLE, LOW, MEDIUM, HIGH.
   The RLTOOLS tab and the macro panel lean too, with their back flat on the screen's edge (in a corner: on both edges).
   The Mana Overlay's and Subclass Automation's panels, the builder and the spell list stay flat.
+  On at first, at MEDIUM. Off: SETTINGS > INTERFACE (or PERFORMANCE MODE).
   PANEL SIZE: RLTools' panels go by the monitor they're on: 1080p as ever, 1440p a third bigger, 4K twice as big. Drag one to another monitor
   and it changes there. There's nothing to set.
 - External macros: only work while Roblox is active: pauses their hotkeys outside Roblox.

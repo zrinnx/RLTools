@@ -1,6 +1,11 @@
 WHAT CHANGED IN RLTOOLS
 =======================
 
+3.0.3
+-----
+- Autoclicker: a click of its own left down (let go while it was clicking) is let go within half a second.
+- Animated panels are on at first (MEDIUM) for whoever never set them. Off: SETTINGS > INTERFACE.
+
 3.0.2
 -----
 - A smaller download: the code comes without its notes. Nothing else changed.
